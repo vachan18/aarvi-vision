@@ -217,7 +217,46 @@ pytest -v
 
 ---
 
-## 11. Documentation Index
+---
+
+## 11. Cloud Deployment & Custom Domain Setup
+
+### Live Production Domain
+- **Configured Custom Domain:** `https://vachaisoftware.indevs.in`
+
+### Option A: 1-Click Deployment on Render
+1. Push this repository to GitHub.
+2. Sign in to [Render](https://render.com) and click **New +** -> **Blueprint** (or **Web Service**).
+3. Connect `https://github.com/vachan18/ai-person-recognition`.
+4. Render will automatically detect `render.yaml` or you can configure:
+   - **Environment:** Python
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `gunicorn --bind 0.0.0.0:$PORT run:app`
+5. Once deployed, note your service URL (e.g., `ai-person-recognition.onrender.com`).
+
+### Option B: Docker Container Deployment
+Run the pre-configured production Docker container:
+```bash
+docker build -t ai-person-recognition .
+docker run -d -p 5000:5000 --name ai-recognition ai-person-recognition
+```
+
+### Linking the Custom Domain (`vachaisoftware.indevs.in`)
+To connect your `vachaisoftware.indevs.in` domain:
+1. Open your DNS management portal for `indevs.in` (e.g. Stackryze / Cloudflare).
+2. Add a **CNAME** DNS record:
+   - **Type:** `CNAME`
+   - **Name / Host:** `vachaisoftware`
+   - **Target / Value:** `<your-render-or-cloud-app-url>` (e.g. `ai-person-recognition.onrender.com`)
+   - **Proxy status:** DNS Only (or Proxied if using Cloudflare SSL)
+3. In your Render / hosting dashboard:
+   - Navigate to **Settings** -> **Custom Domains**.
+   - Add `vachaisoftware.indevs.in`.
+   - Verify DNS and SSL certificate auto-generation.
+
+---
+
+## 12. Documentation Index
 
 - [docs/architecture.md](docs/architecture.md): Complete system architecture, component breakdown, data flow, API endpoints, and Mermaid diagrams.
 - [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md): Quantitative benchmark data, test environment, threshold analysis, and accessibility audit.
@@ -225,7 +264,7 @@ pytest -v
 
 ---
 
-## 12. License & Academic Attribution
+## 13. License & Academic Attribution
 
 This project is developed for educational and academic research purposes as part of the College Mini-Project curriculum.
 - Models: SFace, YuNet, and MobileFaceNet are provided by OpenCV Zoo under Apache 2.0 / BSD licensing.

@@ -1,0 +1,12 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.benchmarks
+.git
+.github
+data/app.db
+data/faces/*
+!data/faces/.gitkeep
+tests/
