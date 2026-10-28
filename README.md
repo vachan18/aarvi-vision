@@ -1,10 +1,19 @@
 # AI Person and Facial Expression Recognition
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
+  <img src="https://img.shields.io/badge/Flask-3.1.3-black.svg?logo=flask&logoColor=white" alt="Flask 3.1.3" />
+  <img src="https://img.shields.io/badge/OpenCV-4.13.0-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
+  <img src="https://img.shields.io/badge/Tests-131%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="131 Passed Tests" />
+  <img src="https://img.shields.io/badge/Accessibility-WCAG%20AA%20%2F%20AAA-blueviolet.svg" alt="WCAG AA/AAA" />
+  <img src="https://img.shields.io/badge/Deployment-vachaisoftware.indevs.in-success.svg" alt="Live Deployment" />
+</p>
+
 An intelligent, accessible assistive web application designed to help blind and visually impaired individuals recognize familiar people, identify unfamiliar individuals, and perceive visible facial cues in real time through spoken audio feedback.
 
 Everything runs **100% locally on your computer** using lightweight deep learning models on CPU. No camera frames, facial embeddings, or voice outputs are ever transmitted to external cloud services or third-party APIs.
 
-**Current status: Phase 7 (Final Testing, Evaluation, and Project Documentation Complete).**
+**Current status: Phase 7 (Final Testing, Evaluation, Accessible Design System & Complete Project Documentation).**  
 Academic project developed in accordance with the specifications in `MINI PROJECT HCB.pdf`.
 
 ---
@@ -15,13 +24,13 @@ Academic project developed in accordance with the specifications in `MINI PROJEC
 Visual impairment creates significant barriers in recognizing acquaintances, identifying unknown persons, and interpreting non-verbal facial expressions during everyday social interactions. While commercial cloud solutions exist, they frequently suffer from network latency, ongoing subscription costs, and severe biometric privacy risks.
 
 ### Project Objectives
-1. **Real-time Face Detection:** Locate human faces in camera frames using a lightweight, locally executed deep learning model.
-2. **Identity Recognition:** Compare detected facial representations against registered identities using cosine similarity.
-3. **Unknown-Person Handling:** Accurately flag and announce un-registered individuals when matching is below threshold.
-4. **Facial Expression Estimation:** Classify visible facial expressions into 7 universal categories using an independent classifier.
+1. **Real-time Face Detection:** Locate human faces in camera frames using a lightweight, locally executed deep learning model (YuNet).
+2. **Identity Recognition:** Compare detected facial representations against registered identities using cosine similarity (SFace).
+3. **Unknown-Person Handling:** Accurately flag and announce un-registered individuals when matching is below confidence thresholds.
+4. **Facial Expression Estimation:** Classify visible facial expressions into 7 universal categories using an independent classifier (MobileFaceNet).
 5. **Spoken Audio Feedback:** Convert recognition and expression results into natural spoken announcements via browser speech synthesis.
 6. **Accessible Profile Management:** Provide accessible web interfaces to register consented individuals, upload/validate photos, and manage profiles.
-7. **Accessibility-First Design:** Full keyboard accessibility (visible 3px focus rings), high contrast, polite screen-reader announcements, and graceful hardware error handling.
+7. **Accessibility & Visual Design System:** Full keyboard accessibility (visible 3px focus rings), Dark and Light theme toggle, WCAG AA/AAA contrast compliance, polite screen-reader announcements, and graceful hardware error handling.
 8. **Rigorous Local Evaluation:** Quantitatively evaluate latency, matching thresholds, memory/CPU footprint, and reliability on CPU.
 
 ---
@@ -76,9 +85,12 @@ The application combines three pre-trained, open-source computer vision models i
 
 - **Backend:** Python 3.12, Flask 3.1.3, SQLite 3
 - **Computer Vision & ML:** OpenCV 4.13.0 (`cv2.FaceDetectorYN`, `cv2.FaceRecognizerSF`, `cv2.dnn`), NumPy 2.2.6, Pillow 11.1.0
-- **Frontend:** Vanilla HTML5, Accessible CSS3 (custom design system, no bloated frameworks), Vanilla JavaScript (strict CSP, no inline handlers)
+- **Frontend Architecture:** 
+  - Vanilla HTML5 semantic structure with strict Content Security Policy (`script-src 'self'`).
+  - Accessible CSS3 design system with full Dark/Light theme custom property tokens.
+  - Client-side theme manager with `localStorage` persistence, OS `prefers-color-scheme` auto-detection, and cross-tab synchronization.
 - **Audio Feedback:** Web Speech Synthesis API (`window.speechSynthesis`, `SpeechSynthesisUtterance`)
-- **Testing:** Pytest 9.0.3 (115 automated tests)
+- **Automated Testing:** Pytest 9.0.3 (**131 automated tests** covering security, computer vision, database, validators, and WCAG AA/AAA contrast ratios)
 
 ---
 
@@ -147,14 +159,18 @@ python run.py
 
 ## 7. How to Use the System
 
-### 1. Register a Person
+### 1. Dark/Light Theme Switching
+- Click the **Theme Toggle** button in the top navigation bar at any time to switch between Dark mode (Midnight-Navy & Slate) and Light mode (Crisp Slate & Porcelain).
+- Your preference is automatically stored in `localStorage` and respects system-level OS preferences (`prefers-color-scheme`).
+
+### 2. Register a Person
 1. Navigate to **Register Person** (`/register`).
 2. Enter the person's name (e.g., "Alice").
 3. Upload a clear, front-facing reference photo (JPEG, PNG, or WebP).
 4. Review and check the **Informed Biometric Consent** checkbox.
 5. Select **Save Person**. The system computes and stores the 128-dimensional embedding in the local SQLite database.
 
-### 2. Live Face Recognition & Spoken Feedback
+### 3. Live Face Recognition & Spoken Feedback
 1. On the **Dashboard** (`/`), select **Start Camera**.
 2. Allow camera permissions when prompted by your browser.
 3. Click **Recognize Face** for single-frame recognition, or toggle **Continuous mode (1.2s)** for live automated announcements.
@@ -165,7 +181,7 @@ python run.py
    - Multi-face scenes: *"Detected 2 people: Recognized Alice, 1 unrecognized person."*
 5. Use the **Voice Controls** to mute, change speech speed (0.8x to 1.2x), adjust repeat cooldown (4s, 6s, 10s), or manually replay the announcement.
 
-### 3. Testing Without a Physical Webcam
+### 4. Testing Without a Physical Webcam
 If no webcam is attached or camera access is blocked in your environment, use the **"Test photo upload"** button on the dashboard. Select any photo with faces to test the full pipeline offline.
 
 ---
@@ -175,14 +191,14 @@ If no webcam is attached or camera access is blocked in your environment, use th
 Follow this 10-step sequence for a complete college or project demonstration:
 1. **Start Application:** Execute `python run.py` and open `http://127.0.0.1:5000/api/health` to confirm Phase 7 status.
 2. **Open Dashboard:** Navigate to `http://127.0.0.1:5000`.
-3. **Register Consenting Participant:** Go to `/register`, enter name "Test Participant", upload a clear reference photo, check the consent box, and submit.
-4. **Verify Database Record:** Go to `/manage` to confirm the profile is listed, its thumbnail is visible, and the embedding count is updated.
-5. **Start Camera Preview:** Return to the Dashboard and select "Start camera".
-6. **Demonstrate Registered Recognition:** Stand in front of the camera (or upload the participant photo). Select "Recognize Face". The system displays a green badge and speaks: *"Recognized Test Participant."*
-7. **Demonstrate Expression Analysis:** Smile or show an expression; confirm the audio announcements updates: *"Estimated visible expression: smiling."*
-8. **Demonstrate Unknown Person:** Have an unregistered person face the camera. The system draws a red bounding box and announces: *"An unrecognized person is in front of you."*
-9. **Demonstrate Voice Controls & Duplicate Suppression:** Enable continuous mode (1.2s). Show that identical frames are suppressed during the cooldown window. Click **Mute voice** to immediately cancel audio; click **Repeat announcement** to replay.
-10. **Demonstrate Profile Management & Deletion:** Return to `/manage`, delete the test profile, and confirm cascade deletion cleans up disk images and SQLite embeddings.
+3. **Toggle Theme:** Select the sun/moon icon in the navigation header to show instant, flash-free transition between Dark and Light mode.
+4. **Register Consenting Participant:** Go to `/register`, enter name "Test Participant", upload a clear reference photo, check the consent box, and submit.
+5. **Verify Database Record:** Go to `/manage` to confirm the profile is listed, its thumbnail is visible, and the embedding count is updated.
+6. **Start Camera Preview:** Return to the Dashboard and select "Start camera".
+7. **Demonstrate Registered Recognition:** Stand in front of the camera (or upload the participant photo). Select "Recognize Face". The system displays a green badge and speaks: *"Recognized Test Participant."*
+8. **Demonstrate Expression Analysis:** Smile or show an expression; confirm the audio announcements updates: *"Estimated visible expression: smiling."*
+9. **Demonstrate Unknown Person:** Have an unregistered person face the camera. The system draws a red bounding box and announces: *"An unrecognized person is in front of you."*
+10. **Demonstrate Voice Controls & Duplicate Suppression:** Enable continuous mode (1.2s). Show that identical frames are suppressed during the cooldown window. Click **Mute voice** to immediately cancel audio; click **Repeat announcement** to replay.
 
 ---
 
@@ -193,7 +209,7 @@ Run the full automated test suite:
 pytest -v
 ```
 
-**Results:** **115 passed tests in 5.43s** (100% pass rate).
+**Results:** **131 passed tests in ~5.6s** (100% pass rate).
 
 ### Measured Latency & Footprint on Local CPU:
 - **YuNet Face Detection:** 13.95 ms
@@ -203,6 +219,13 @@ pytest -v
 - **Total Pipeline Inference:** **26.68 ms (~37.5 FPS potential on CPU)**
 - **Process Memory Footprint:** 159.48 MB RSS post-inference
 - **Process CPU Load:** ~16.6% during active recognition
+
+### Accessibility Contrast Audit (WCAG 2.1 AA / AAA):
+- **Light Theme Primary Text on White:** `15.9:1` (Exceeds WCAG AAA `7.0:1`)
+- **Light Theme Secondary Text on White:** `9.6:1` (Exceeds WCAG AAA `7.0:1`)
+- **Light Theme Semantic Status Inks:** `7.3:1` to `8.1:1` (Exceeds WCAG AAA `7.0:1`)
+- **Dark Theme Primary Text on Surface:** `15.2:1` (Exceeds WCAG AAA `7.0:1`)
+- **Keyboard Navigation:** High-visibility `3px` solid focus rings with offset (`outline-offset: 2px`)
 
 ---
 
@@ -217,12 +240,10 @@ pytest -v
 
 ---
 
----
-
 ## 11. Cloud Deployment & Custom Domain Setup
 
 ### Live Production Domain
-- **Configured Custom Domain:** `https://vachaisoftware.indevs.in`
+- **Configured Custom Domain:** [https://vachaisoftware.indevs.in](https://vachaisoftware.indevs.in)
 
 ### Option A: 1-Click Deployment on Render
 1. Push this repository to GitHub.
