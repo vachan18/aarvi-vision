@@ -6,6 +6,7 @@
   <title>{% block title %}{{ config.APP_NAME }}{% endblock %} | {{ config.APP_NAME }}</title>
   <meta name="description" content="An assistive web app that will describe the people and expressions in front of the camera for visually impaired users.">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -23,9 +24,20 @@
           <li><a href="{{ url_for('pages.manage_people') }}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
         </ul>
       </nav>
-      <div class="system-status-indicator" role="status" aria-label="System status: On-device models active">
-        <span class="status-dot status-dot--ready" aria-hidden="true"></span>
-        <span class="status-label">Local Processing</span>
+      <div class="header-controls">
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to light theme" aria-pressed="false" title="Switch to light theme">
+          <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="system-status-indicator" role="status" aria-label="System status: On-device models active">
+          <span class="status-dot status-dot--ready" aria-hidden="true"></span>
+          <span class="status-label">Local Processing</span>
+        </div>
       </div>
     </div>
   </header>
