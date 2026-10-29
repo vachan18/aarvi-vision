@@ -5,11 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ config.APP_NAME }}{% endblock %} | {{ config.APP_NAME }}</title>
   <meta name="description" content="An assistive web app that will describe the people and expressions in front of the camera for visually impaired users.">
+  <meta name="theme-color" content="#0a0f1d">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/transitions.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/shortcuts.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/onboarding.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/audio_feedback.js') }}" defer></script>
 </head>
 <body>
+  <!-- PWA Install Banner ([C11] Issue #36) -->
+  <aside id="pwa-install-banner" class="pwa-banner" hidden aria-label="Install App Prompt">
+    <div class="pwa-banner__content">
+      <span class="pwa-banner__icon" aria-hidden="true">&#128241;</span>
+      <span class="pwa-banner__text">Install {{ config.APP_NAME }} on your device for offline, fullscreen access.</span>
+    </div>
+    <div class="pwa-banner__actions">
+      <button type="button" id="pwa-install-btn" class="btn btn--small btn--primary">Install App</button>
+      <button type="button" id="close-pwa-banner-btn" class="btn btn--small btn--ghost" aria-label="Dismiss install banner">&times;</button>
+    </div>
+  </aside>
   <div id="page-progress" class="page-progress" role="progressbar" aria-hidden="true">
     <div class="page-progress__bar"></div>
   </div>
@@ -30,6 +47,12 @@
         </ul>
       </nav>
       <div class="header-controls">
+        <button type="button" id="start-tutorial-btn" class="btn btn--ghost btn--small nav-tutorial-btn" aria-label="Interactive Tutorial" title="Interactive Tutorial">
+          Tour
+        </button>
+        <button type="button" id="open-shortcuts-btn" class="btn btn--ghost btn--small nav-shortcuts-btn" aria-label="Keyboard Shortcuts (press ?)" title="Keyboard Shortcuts (press ?)">
+          <kbd>?</kbd> Shortcuts
+        </button>
         <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to light theme" aria-pressed="false" title="Switch to light theme">
           <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -54,6 +77,97 @@
   <footer class="site-footer">
     <p>Version {{ config.APP_VERSION }}. Runs 100% locally on this computer. Assistive web application for person recognition and facial expression analysis.</p>
   </footer>
+
+  <!-- Keyboard Shortcuts Cheat Sheet Modal ([C5] Issue #30) -->
+  <div id="shortcuts-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>
+    <div class="modal-card shortcuts-modal-card">
+      <div class="modal-header">
+        <h3 id="shortcuts-title">Keyboard Shortcuts</h3>
+        <button type="button" class="modal-close-btn" id="close-shortcuts-btn" aria-label="Close shortcuts dialog">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-text">Quick keys designed for fast, accessible control across all views.</p>
+        <table class="shortcuts-table" aria-label="Keyboard Shortcuts List">
+          <thead>
+            <tr>
+              <th scope="col">Key</th>
+              <th scope="col">Action</th>
+              <th scope="col">Context</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><kbd>Space</kbd></td>
+              <td>Trigger Face Recognition</td>
+              <td>Dashboard</td>
+            </tr>
+            <tr>
+              <td><kbd>C</kbd></td>
+              <td>Toggle Camera On / Off</td>
+              <td>Dashboard</td>
+            </tr>
+            <tr>
+              <td><kbd>M</kbd></td>
+              <td>Toggle Mute Voice Feedback</td>
+              <td>Global</td>
+            </tr>
+            <tr>
+              <td><kbd>R</kbd></td>
+              <td>Repeat Last Spoken Announcement</td>
+              <td>Global</td>
+            </tr>
+            <tr>
+              <td><kbd>?</kbd></td>
+              <td>Open This Shortcuts Cheat Sheet</td>
+              <td>Global</td>
+            </tr>
+            <tr>
+              <td><kbd>Esc</kbd></td>
+              <td>Close Any Open Dialog / Modal</td>
+              <td>Global</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="shortcuts-toggle-group">
+          <label class="toggle-control" for="toggle-shortcuts-enabled">
+            <input type="checkbox" id="toggle-shortcuts-enabled" class="toggle-checkbox" checked />
+            <span>Enable keyboard shortcuts</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="shortcuts-announcer" class="visually-hidden" role="status" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Onboarding & First-Run Tutorial Modal ([C12] Issue #37) -->
+  <div id="onboarding-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-step-title" hidden>
+    <div class="modal-card onboarding-modal-card">
+      <div class="modal-header">
+        <div class="onboarding-header-left">
+          <span id="onboarding-step-badge" class="badge badge--pill">Step 1 of 3: Camera &amp; Privacy</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="onboarding-close-btn" aria-label="Close tutorial">&times;</button>
+      </div>
+      <div class="modal-body onboarding-modal-body">
+        <div id="onboarding-step-icon" class="onboarding-icon" aria-hidden="true">&#128247;</div>
+        <h3 id="onboarding-step-title" class="onboarding-title">Local &amp; Offline Vision</h3>
+        <p id="onboarding-step-desc" class="onboarding-desc">Select "Start camera" on the dashboard to activate your webcam. Camera frames are processed 100% locally on this computer using deep learning on CPU. No data is ever sent to cloud services.</p>
+        <div class="onboarding-dots-container" role="tablist" aria-label="Tour progress">
+          <span class="onboarding-dot onboarding-dot--active" aria-current="step"></span>
+          <span class="onboarding-dot"></span>
+          <span class="onboarding-dot"></span>
+        </div>
+      </div>
+      <div class="modal-footer onboarding-footer">
+        <button type="button" id="onboarding-skip-btn" class="btn btn--ghost btn--small">Skip Tour</button>
+        <div class="onboarding-nav-actions">
+          <button type="button" id="onboarding-prev-btn" class="btn btn--secondary btn--small" disabled>Back</button>
+          <button type="button" id="onboarding-next-btn" class="btn btn--primary btn--small">Next Step</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   {% block scripts %}{% endblock %}
 </body>

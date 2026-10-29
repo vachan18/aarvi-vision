@@ -23,3 +23,33 @@ def manage_people():
 @pages_bp.get("/history")
 def history():
     return render_template("history.html", active="history")
+
+
+@pages_bp.get("/person/<int:person_id>")
+def person_detail(person_id: int):
+    """Individual person profile dossier view ([C8] Issue #33)."""
+    from flask import abort
+    from app.services.person_service import PersonService
+    from app.services.recognition_log_service import RecognitionLogService
+
+    person = PersonService.get_person(person_id)
+    if not person:
+        abort(404)
+
+    history_data = RecognitionLogService.list_logs(person_id=person_id, limit=50)
+    return render_template("person_detail.html", person=person, history=history_data, active="manage")
+
+
+@pages_bp.get("/diagnostics")
+def diagnostics():
+    """System Diagnostics & Model Telemetry view ([C10] Issue #35)."""
+    return render_template("diagnostics.html", active="diagnostics")
+
+
+@pages_bp.get("/offline")
+def offline():
+    """PWA Offline Fallback page ([C11] Issue #36)."""
+    return render_template("offline.html")
+
+
+

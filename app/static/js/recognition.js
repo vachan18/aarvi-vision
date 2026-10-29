@@ -13,6 +13,9 @@
   const recognizeBtn = document.getElementById('recognize-btn');
   const liveToggle = document.getElementById('live-recognition-toggle');
   const uploadInput = document.getElementById('upload-image-input');
+  const snapshotBtn = document.getElementById('snapshot-btn');
+  const autoSnapshotToggle = document.getElementById('auto-snapshot-toggle');
+  let lastAutoSnapshotTime = 0;
 
   // Recognition Results panel elements
   const resultPerson = document.getElementById('result-person');
@@ -21,6 +24,11 @@
   const resultLatency = document.getElementById('result-latency');
   const resultExpression = document.getElementById('result-expression');
   const announcement = document.getElementById('recognition-announcement');
+  const telemetryKnownCount = document.getElementById('telemetry-known-count');
+  const telemetryUnknownCount = document.getElementById('telemetry-unknown-count');
+  const confidenceDialRing = document.getElementById('confidence-dial-ring');
+  const confidenceDialText = document.getElementById('confidence-dial-text');
+  const confidenceZoneBadge = document.getElementById('confidence-zone-badge');
 
   // Phase 6 Status & Breakdown elements
   const recognitionModeBadge = document.getElementById('recognition-mode-badge');
@@ -71,6 +79,44 @@
     if (repeatBtn) repeatBtn.disabled = true;
   }
 
+  // Visual Recognition Confidence Dial Animation ([C7] Issue #32)
+  const DIAL_CIRCUMFERENCE = 301.59;
+  function updateConfidenceDial(sim) {
+    if (!confidenceDialRing || !confidenceDialText || !confidenceZoneBadge) return;
+
+    if (sim === null || sim === undefined || isNaN(sim) || sim <= 0) {
+      confidenceDialRing.setAttribute('stroke-dashoffset', DIAL_CIRCUMFERENCE.toString());
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring');
+      confidenceDialText.textContent = '0%';
+      confidenceZoneBadge.className = 'badge badge--neutral';
+      confidenceZoneBadge.textContent = 'Idle';
+      return;
+    }
+
+    const pct = Math.min(Math.max(sim, 0), 1);
+    const offset = DIAL_CIRCUMFERENCE * (1 - pct);
+    confidenceDialRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    confidenceDialText.textContent = `${(pct * 100).toFixed(0)}%`;
+
+    if (pct >= 0.70) {
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--green');
+      confidenceZoneBadge.className = 'badge badge--success';
+      confidenceZoneBadge.textContent = 'High confidence';
+    } else if (pct >= 0.50) {
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--amber');
+      confidenceZoneBadge.className = 'badge badge--warning';
+      confidenceZoneBadge.textContent = 'Moderate match';
+    } else if (pct >= 0.363) {
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--orange');
+      confidenceZoneBadge.className = 'badge badge--warning';
+      confidenceZoneBadge.textContent = 'Threshold match';
+    } else {
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--red');
+      confidenceZoneBadge.className = 'badge badge--danger';
+      confidenceZoneBadge.textContent = 'Unmatched';
+    }
+  }
+
   function clearOverlay() {
     overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
   }
@@ -80,6 +126,9 @@
     if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No faces detected</span>';
     if (resultSimilarity) resultSimilarity.textContent = '—';
     if (resultFacesCount) resultFacesCount.textContent = '0';
+    if (telemetryKnownCount) telemetryKnownCount.textContent = '0';
+    if (telemetryUnknownCount) telemetryUnknownCount.textContent = '0';
+    updateConfidenceDial(0);
     if (resultLatency) resultLatency.textContent = '—';
     if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">—</span>';
     if (facesDetailContainer) facesDetailContainer.hidden = true;
@@ -90,9 +139,43 @@
     previousPeopleInScene = [];
   }
 
+  function captureAnnotatedSnapshot() {
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    const snapCanvas = document.createElement('canvas');
+    snapCanvas.width = video.videoWidth;
+    snapCanvas.height = video.videoHeight;
+    const snapCtx = snapCanvas.getContext('2d');
+
+    // Draw camera frame
+    snapCtx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
+
+    // Composite overlay annotations if available
+    if (overlay && overlay.width && overlay.height) {
+      snapCtx.drawImage(overlay, 0, 0, snapCanvas.width, snapCanvas.height);
+    }
+
+    // Timestamp & watermark banner
+    snapCtx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    snapCtx.fillRect(10, snapCanvas.height - 35, 340, 25);
+    snapCtx.font = 'bold 12px sans-serif';
+    snapCtx.fillStyle = '#ffffff';
+    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    snapCtx.fillText(`AI Person Recognition • ${nowStr}`, 18, snapCanvas.height - 18);
+
+    const dataUrl = snapCanvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `recognition-snapshot-${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
   function setCameraControlsState(isOn) {
     recognizeBtn.disabled = !isOn || isProcessing;
     liveToggle.disabled = !isOn;
+    if (snapshotBtn) snapshotBtn.disabled = !isOn;
     if (!isOn) {
       if (liveToggle.checked) {
         liveToggle.checked = false;
@@ -285,6 +368,21 @@
 
     // Check if new person entered the scene
     const hasNewPerson = currentPeople.some(p => !previousPeopleInScene.includes(p));
+    const isFirstDetection = previousPeopleInScene.length === 0;
+
+    let announcementToSpeak = newAnnouncement;
+    if (hasNewPerson && !isFirstDetection) {
+      const newRecognizedNames = (data.faces || [])
+        .filter(f => f.status === 'recognized' && !previousPeopleInScene.includes(`person_${f.person_id}`))
+        .map(f => f.name);
+      const newUnknowns = currentPeople.filter(p => (p === 'unknown' || p === 'uncertain') && !previousPeopleInScene.includes(p));
+      if (newRecognizedNames.length > 0) {
+        announcementToSpeak = `${newRecognizedNames.join(' and ')} entered the view. ${newAnnouncement}`;
+      } else if (newUnknowns.length > 0) {
+        announcementToSpeak = `A new visitor entered the view. ${newAnnouncement}`;
+      }
+    }
+
     previousPeopleInScene = currentPeople;
 
     const now = Date.now();
@@ -296,13 +394,13 @@
     // 2. If message changed and at least 3s passed: announce change
     // 3. If exact same message: announce only if cooldown has expired
     if (hasNewPerson) {
-      speakAnnouncement(newAnnouncement);
-    } else if (newAnnouncement !== lastSpokenMessage) {
+      speakAnnouncement(announcementToSpeak);
+    } else if (announcementToSpeak !== lastSpokenMessage) {
       if (elapsed >= 3000) {
-        speakAnnouncement(newAnnouncement);
+        speakAnnouncement(announcementToSpeak);
       }
     } else if (elapsed >= cooldownMs) {
-      speakAnnouncement(newAnnouncement);
+      speakAnnouncement(announcementToSpeak);
     }
   }
 
@@ -424,6 +522,9 @@
       if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No faces detected</span>';
       if (resultSimilarity) resultSimilarity.textContent = '—';
       if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">—</span>';
+      if (telemetryKnownCount) telemetryKnownCount.textContent = '0';
+      if (telemetryUnknownCount) telemetryUnknownCount.textContent = '0';
+      updateConfidenceDial(0);
       if (facesDetailContainer) facesDetailContainer.hidden = true;
       if (facesDetailList) facesDetailList.innerHTML = '';
       if (emotionBarsContainer) emotionBarsContainer.hidden = true;
@@ -437,23 +538,35 @@
     const uncertainList = faces.filter(f => f.status === 'uncertain');
     const unknownList = faces.filter(f => f.status === 'unknown');
 
+    if (telemetryKnownCount) telemetryKnownCount.textContent = recognizedList.length.toString();
+    if (telemetryUnknownCount) telemetryUnknownCount.textContent = (uncertainList.length + unknownList.length).toString();
+
     let personHtml = '';
     if (recognizedList.length > 0) {
+      updateConfidenceDial(recognizedList[0].similarity);
       personHtml = recognizedList
         .map(f => `<span class="badge badge--success">${f.name} (${(f.similarity * 100).toFixed(0)}%)</span>`)
         .join(' ');
       if (resultSimilarity) {
         resultSimilarity.textContent = `${(recognizedList[0].similarity * 100).toFixed(1)}%`;
       }
+      if (window.AIAudioFeedback) {
+        window.AIAudioFeedback.playMatch(recognizedList[0].person_id);
+      }
     } else if (uncertainList.length > 0) {
+      updateConfidenceDial(uncertainList[0].similarity);
       personHtml = `<span class="badge badge--warning">Uncertain match</span>`;
       if (resultSimilarity) {
         resultSimilarity.textContent = `${(uncertainList[0].similarity * 100).toFixed(1)}%`;
       }
     } else {
+      updateConfidenceDial(unknownList.length > 0 ? (unknownList[0].similarity || 0) : 0);
       personHtml = `<span class="badge badge--danger">Unknown person</span>`;
       if (resultSimilarity) {
         resultSimilarity.textContent = unknownList[0].similarity > 0 ? `${(unknownList[0].similarity * 100).toFixed(1)}%` : '—';
+      }
+      if (window.AIAudioFeedback && unknownList.length > 0) {
+        window.AIAudioFeedback.playUnknown();
       }
     }
 
@@ -469,6 +582,15 @@
         resultExpression.innerHTML = `<span class="badge badge--warning">Uncertain${candidate}</span>`;
       } else {
         resultExpression.innerHTML = '<span class="badge badge--neutral">Unusable crop</span>';
+      }
+
+      // Auto-save snapshot on high-confidence recognition ([C9] Issue #34)
+      if (autoSnapshotToggle && autoSnapshotToggle.checked && recognizedList.length > 0 && recognizedList[0].similarity >= 0.70) {
+        const nowTime = Date.now();
+        if (nowTime - lastAutoSnapshotTime >= 8000) {
+          lastAutoSnapshotTime = nowTime;
+          setTimeout(captureAnnotatedSnapshot, 100);
+        }
       }
 
       // Redesign: Dynamic Emotion Softmax Probability Bars
@@ -529,7 +651,7 @@
         }
 
         const box = face.box || {};
-        const boxLabel = box.width ? `<span class="text-muted" style="margin-left: 0.5rem; font-size: 0.8125rem;">${box.width}×${box.height}px</span>` : '';
+        const boxLabel = box.width ? `<span class="badge badge--pill">${box.width}&times;${box.height}px</span>` : '';
 
         return `<div class="face-detail-card">
           <div class="face-detail-card__identity">
@@ -546,6 +668,9 @@
 
     // Dispatch announcement policy
     processSpeechPolicy(data);
+
+    // Periodically check for recurrent unknown face enrollment recommendations ([C14] Issue #39)
+    checkUnknownSuggestions();
   }
 
   // Single-flight network request with backpressure and stale cancellation
@@ -743,6 +868,112 @@
       reader.readAsDataURL(file);
     });
   }
+
+  // Snapshot Controls ([C9] Issue #34)
+  if (snapshotBtn) {
+    snapshotBtn.addEventListener('click', captureAnnotatedSnapshot);
+  }
+
+  if (autoSnapshotToggle) {
+    const savedAuto = localStorage.getItem('ai_person_auto_snapshot') === 'true';
+    autoSnapshotToggle.checked = savedAuto;
+    autoSnapshotToggle.addEventListener('change', function () {
+      localStorage.setItem('ai_person_auto_snapshot', autoSnapshotToggle.checked ? 'true' : 'false');
+    });
+  }
+
+  // ---- Unknown Face Suggestions UI & Quick Enrollment ([C14] Issue #39) -------
+  const unknownBanner = document.getElementById('unknown-suggestion-banner');
+  const unknownDetail = document.getElementById('unknown-suggestion-detail');
+  const unknownThumbWrap = document.getElementById('unknown-suggestion-thumb-wrap');
+  const unknownQuickName = document.getElementById('unknown-quick-name');
+  const unknownQuickEnrollBtn = document.getElementById('unknown-quick-enroll-btn');
+  const unknownDismissBtn = document.getElementById('unknown-dismiss-btn');
+
+  let activeUnknownClusterId = null;
+  let lastCheckSuggestionTime = 0;
+
+  async function checkUnknownSuggestions() {
+    const now = Date.now();
+    if (now - lastCheckSuggestionTime < 5000) return;
+    lastCheckSuggestionTime = now;
+
+    try {
+      const resp = await fetch('/api/suggestions/unknown');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const suggestions = data.suggestions || [];
+      if (suggestions.length > 0 && unknownBanner) {
+        const top = suggestions[0];
+        activeUnknownClusterId = top.cluster_id;
+        if (unknownDetail) {
+          unknownDetail.textContent = `Seen ${top.sightings_count} times recently. Would you like to register this person?`;
+        }
+        if (unknownThumbWrap) {
+          if (top.thumbnail) {
+            unknownThumbWrap.innerHTML = `<img src="${top.thumbnail}" class="unknown-suggestion-thumb" alt="Unrecognized person" />`;
+          } else {
+            unknownThumbWrap.innerHTML = '<span class="unknown-suggestion-thumb-placeholder">&#128100;</span>';
+          }
+        }
+        unknownBanner.hidden = false;
+      } else if (unknownBanner) {
+        unknownBanner.hidden = true;
+      }
+    } catch (e) {}
+  }
+
+  if (unknownQuickEnrollBtn && unknownQuickName) {
+    unknownQuickEnrollBtn.addEventListener('click', async function () {
+      const name = unknownQuickName.value.trim();
+      if (!name || !activeUnknownClusterId) return;
+
+      unknownQuickEnrollBtn.disabled = true;
+      unknownQuickEnrollBtn.textContent = 'Registering...';
+
+      try {
+        const resp = await fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/enroll`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name }),
+        });
+        const data = await resp.json();
+
+        if (resp.ok && data.status === 'ok') {
+          if (unknownBanner) unknownBanner.hidden = true;
+          unknownQuickName.value = '';
+          speakAnnouncement(`Successfully registered ${data.person.name}.`);
+          if (window.AIAudioFeedback) {
+            window.AIAudioFeedback.playMatch(data.person.id);
+          }
+        } else {
+          alert(data.error && data.error.message ? data.error.message : 'Registration failed.');
+        }
+      } catch (err) {
+        alert('Could not enroll person. Check network connection.');
+      } finally {
+        unknownQuickEnrollBtn.disabled = false;
+        unknownQuickEnrollBtn.textContent = 'Register';
+      }
+    });
+  }
+
+  if (unknownDismissBtn) {
+    unknownDismissBtn.addEventListener('click', async function () {
+      if (!activeUnknownClusterId) {
+        if (unknownBanner) unknownBanner.hidden = true;
+        return;
+      }
+      try {
+        await fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/dismiss`, { method: 'POST' });
+      } catch (e) {}
+      if (unknownBanner) unknownBanner.hidden = true;
+      activeUnknownClusterId = null;
+    });
+  }
+
+  // Initial check for any pending suggestions
+  setTimeout(checkUnknownSuggestions, 1500);
 
   // Clean cancellation on unload
   window.addEventListener('beforeunload', cancelSpeech);

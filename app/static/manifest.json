@@ -1,0 +1,25 @@
+{
+  "name": "AI Person Recognition & Voice Assistant",
+  "short_name": "VisionAI",
+  "description": "On-device, offline facial recognition and expression analysis with spoken voice feedback for accessibility.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0f1d",
+  "theme_color": "#0ea5e9",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["accessibility", "utilities", "photo"]
+}

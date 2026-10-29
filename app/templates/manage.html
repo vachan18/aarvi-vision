@@ -16,12 +16,32 @@
       </p>
     </div>
     <div class="command-header__meta">
-      <a href="{{ url_for('pages.register_person') }}" class="btn btn--primary">
-        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-        </svg>
-        Register New Person
-      </a>
+      <div class="manage-header-actions">
+        <a href="/api/database/export" class="btn btn--ghost btn--small" id="export-backup-btn" download>
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Export Backup
+        </a>
+        <button type="button" class="btn btn--ghost btn--small" id="open-restore-modal-btn">
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Restore Backup
+        </button>
+        <button type="button" class="btn btn--ghost btn--small" id="open-batch-modal-btn">
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 16v1a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1m-4-8-4-4m0 0L8 8m4-4v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Batch Register (ZIP)
+        </button>
+        <a href="{{ url_for('pages.register_person') }}" class="btn btn--primary">
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          Register New Person
+        </a>
+      </div>
     </div>
   </header>
 
@@ -213,6 +233,68 @@
       <button type="button" class="btn btn--ghost" data-close-modal>Cancel</button>
       <button type="button" id="confirm-delete-btn" class="btn btn--danger">Delete Permanently</button>
     </div>
+  </div>
+</div>
+
+<!-- 4. Restore Backup Modal ([C4] Issue #29) -->
+<div id="restore-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="restore-modal-title">Restore Database Backup</h3>
+      <button type="button" class="modal-close-btn" id="close-restore-modal-btn" aria-label="Close dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>
+        Upload a valid backup ZIP archive. This will restore registered profiles, biometric embeddings, and facial photos.
+      </p>
+      <form id="restore-backup-form" novalidate enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="backup-file-input" class="form-label">
+            Backup ZIP File (.zip) <span class="required" aria-hidden="true">*</span>
+          </label>
+          <input type="file" id="backup-file-input" name="backup" class="form-input" accept=".zip,application/zip" required />
+        </div>
+        <div id="restore-error" class="banner banner--error" role="alert" hidden>
+          <span id="restore-error-text"></span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--ghost" id="cancel-restore-btn">Cancel</button>
+          <button type="submit" id="submit-restore-btn" class="btn btn--primary" disabled>Start Restore</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Batch Identity Registration Modal ([C13] Issue #38) -->
+<div id="batch-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title" hidden>
+  <div class="modal-card batch-modal-card">
+    <div class="modal-header">
+      <h3 id="batch-modal-title">Batch Identity Registration</h3>
+      <button type="button" class="modal-close-btn" id="close-batch-modal-btn" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="batch-form" novalidate enctype="multipart/form-data">
+      <div class="modal-body">
+        <p class="modal-text">
+          Upload a ZIP archive containing images grouped by person name (either inside subfolders named after each person, or flat image files named like <code>Jane Doe.jpg</code>).
+        </p>
+        <div class="batch-upload-zone" id="batch-drop-zone">
+          <div class="batch-upload-icon" aria-hidden="true">&#128193;</div>
+          <p class="batch-upload-title" id="batch-file-label">Select or drop a ZIP archive here</p>
+          <p class="batch-upload-hint">Supported formats: .zip containing .jpg, .png, .webp (up to 50MB)</p>
+          <input type="file" id="batch-file-input" name="batch" accept=".zip,application/zip" class="batch-file-input" />
+        </div>
+        <div id="batch-feedback" class="feedback-region" aria-live="polite">
+          <div id="batch-error" class="banner banner--error" hidden></div>
+          <div id="batch-progress" class="banner banner--info" hidden>Processing batch registration...</div>
+        </div>
+        <div id="batch-results" class="batch-results-container" hidden></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn--ghost" id="cancel-batch-btn">Cancel</button>
+        <button type="submit" class="btn btn--primary" id="start-batch-btn" disabled>Process Batch</button>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}

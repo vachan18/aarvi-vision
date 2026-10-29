@@ -145,6 +145,11 @@ def test_static_assets_served(client):
     assert client.get("/static/js/theme.js").status_code == 200
     assert client.get("/static/js/transitions.js").status_code == 200
     assert client.get("/static/js/history.js").status_code == 200
+    assert client.get("/static/js/shortcuts.js").status_code == 200
+    assert client.get("/static/js/person_detail.js").status_code == 200
+    assert client.get("/static/js/diagnostics.js").status_code == 200
+    assert client.get("/static/js/pwa.js").status_code == 200
+    assert client.get("/static/manifest.json").status_code == 200
 
 
 

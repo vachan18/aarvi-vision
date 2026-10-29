@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-3.1.3-black.svg?logo=flask&logoColor=white" alt="Flask 3.1.3" />
   <img src="https://img.shields.io/badge/OpenCV-4.13.0-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
-  <img src="https://img.shields.io/badge/Tests-153%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="153 Passed Tests" />
+  <img src="https://img.shields.io/badge/Tests-171%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="171 Passed Tests" />
   <img src="https://img.shields.io/badge/Accessibility-WCAG%20AA%20%2F%20AAA-blueviolet.svg" alt="WCAG AA/AAA" />
   <img src="https://img.shields.io/badge/Deployment-vachaisoftware.indevs.in-success.svg" alt="Live Deployment" />
 </p>
@@ -92,8 +92,21 @@ The application combines three pre-trained, open-source computer vision models i
   - Smooth page transition animations with CSS View Transitions API (`@view-transition`), enter/exit CSS keyframes, top viewport navigation progress bar, and comprehensive `prefers-reduced-motion` accessibility support.
   - Dedicated Recognition History & Activity Log (`/history`) with debounced local audit tracking, face thumbnail generation, date/identity filters, telemetry summary, and CSV export.
   - Multi-Photo Registration Wizard (`/register`) supporting 1 to 5 guided poses (frontal, slight left, slight right, smile), live webcam snapshot studio, drag-and-drop batch assignment, and multi-embedding centroid & nearest-exemplar similarity matching.
-- **Audio Feedback:** Web Speech Synthesis API (`window.speechSynthesis`, `SpeechSynthesisUtterance`)
-- **Automated Testing:** Pytest 9.0.3 (**153 automated tests** covering security, computer vision, database, validators, WCAG AA/AAA contrast ratios, view transitions, recognition history audit logging, multi-photo enrollment, and multi-embedding centroid matching)
+  - Live face count telemetry HUD with recognized vs. unknown breakdown and dynamic entry voice announcements ([C3] #28).
+  - Secure SQLite and face photo backup export and restore with SHA-256 verification and zip-slip protection ([C4] #29).
+  - Accessible global keyboard shortcuts (`Space`, `C`, `M`, `R`, `?`, `Esc`) with ARIA live announcements ([C5] #30).
+  - Live webcam device selector dropdown with in-memory switching without page reloads ([C6] #31).
+  - SVG radial confidence gauge meter with 36.3% threshold cutoff indicator and color-coded certainty bands ([C7] #32).
+  - Individual profile dossier page (`/person/<id>`) with multi-pose gallery, per-photo deletion, and activity timeline ([C8] #33).
+  - Single-click annotated snapshot capture and debounced auto-save on high confidence matches ([C9] #34).
+  - System diagnostics and model telemetry dashboard (`/diagnostics`) with embedding recomputation ([C10] #35).
+  - Progressive Web App (PWA) with service worker offline fallback and installation banner ([C11] #36).
+  - Interactive onboarding tutorial walkthrough with persistent completion status ([C12] #37).
+  - Batch identity registration via folder and ZIP archive upload with automated face extraction ([C13] #38).
+  - Recurrent unknown face grouping with clustering and one-click enrollment recommendation banner ([C14] #39).
+  - Procedural Web Audio API chimes and discrete sound effects for face match and unknown visitor detection ([C15] #40).
+- **Audio Feedback:** Web Speech Synthesis API and Web Audio API synthesizer
+- **Automated Testing:** Pytest 9.0.3 (**171 automated tests** covering security, computer vision, database, backup/restore, batch enrollment, unknown clustering, diagnostics, PWA, accessibility, and audio feedback)
 
 ---
 

@@ -150,6 +150,33 @@ class RecognitionService:
                 matched_id = None
                 matched_name = "Unknown"
 
+            # If unrecognized, record into unknown face tracker for clustering ([C14] Issue #39)
+            if face_status in ("unknown", "uncertain") and probe_embedding is not None:
+                try:
+                    import base64
+                    import cv2
+                    from app.services.unknown_face_service import get_unknown_tracker
+                    crop_b64 = None
+                    crop_bytes = None
+                    bx, by, bw, bh = box
+                    ih, iw = image_bgr.shape[:2]
+                    x1, y1 = max(0, bx), max(0, by)
+                    x2, y2 = min(iw, bx + bw), min(ih, by + bh)
+                    if x2 > x1 and y2 > y1:
+                        crop = image_bgr[y1:y2, x1:x2]
+                        if crop.size > 0:
+                            ret, enc = cv2.imencode(".jpg", crop)
+                            if ret:
+                                crop_bytes = enc.tobytes()
+                                crop_b64 = "data:image/jpeg;base64," + base64.b64encode(crop_bytes).decode("ascii")
+                    get_unknown_tracker().add_unknown_face(
+                        embedding=probe_embedding,
+                        crop_bytes=crop_bytes,
+                        crop_b64=crop_b64,
+                    )
+                except Exception as unk_err:
+                    log.warning("Could not track unknown face: %s", unk_err)
+
             results.append(
                 {
                     "box": box,

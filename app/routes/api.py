@@ -470,3 +470,175 @@ def clear_history():
     return jsonify(
         {"status": "ok", "message": f"{count} recognition log entries cleared.", "count": count}
     )
+
+
+# ---- Database Export & Import (Backup & Restore) ([C4] Issue #29) ------------
+
+@api_bp.get("/database/export")
+def export_database():
+    """Generate and download a complete ZIP archive backup of the SQLite database and enrolled images."""
+    try:
+        from app.services.backup_service import BackupService
+        buf, filename = BackupService.export_backup()
+        resp = send_file(
+            buf,
+            mimetype="application/zip",
+            as_attachment=True,
+            download_name=filename,
+            max_age=0,
+        )
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return resp
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+    except Exception:
+        current_app.logger.exception("Unexpected error exporting database backup.")
+        return _error_response("Failed to generate database backup. Please try again.", 500)
+
+
+@api_bp.post("/database/import")
+def import_database():
+    """Safely restore or merge profiles from an uploaded backup ZIP archive."""
+    file_storage = request.files.get("backup") or request.files.get("file")
+    if not file_storage:
+        return _error_response("A backup ZIP archive file is required.", 400)
+
+    try:
+        from app.services.backup_service import BackupService
+        raw_bytes = file_storage.read()
+        mode = request.form.get("mode", "restore")
+        result = BackupService.import_backup(raw_bytes, mode=mode)
+        return jsonify(result), 200
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+    except Exception:
+        current_app.logger.exception("Unexpected error importing database backup.")
+        return _error_response("Failed to import database backup. Please check archive integrity.", 500)
+
+
+# ---- System Diagnostics & Telemetry ([C10] Issue #35) ------------------------
+
+@api_bp.get("/diagnostics")
+def get_diagnostics():
+    """Retrieve full system diagnostics, model runtime health, and database metrics."""
+    try:
+        from app.services.diagnostics_service import DiagnosticsService
+        stats = DiagnosticsService.get_system_diagnostics()
+        return jsonify(stats), 200
+    except Exception:
+        current_app.logger.exception("Error gathering diagnostics telemetry.")
+        return _error_response("Could not retrieve system diagnostics.", 500)
+
+
+@api_bp.post("/diagnostics/recompute")
+def recompute_embeddings():
+    """Recompute all face embeddings across the database."""
+    try:
+        from app.services.diagnostics_service import DiagnosticsService
+        result = DiagnosticsService.recompute_embeddings()
+        return jsonify(result), 200
+    except Exception:
+        current_app.logger.exception("Error recomputing embeddings.")
+        return _error_response("Failed to recompute embeddings.", 500)
+
+
+@api_bp.post("/diagnostics/clear-cache")
+def clear_diagnostics_cache():
+    """Clear memory caches and reset temporary buffers."""
+    try:
+        import gc
+        gc.collect()
+        return jsonify({"status": "ok", "message": "Memory cache cleared successfully."}), 200
+    except Exception:
+        return _error_response("Failed to clear cache.", 500)
+
+
+# ---- Batch Identity Registration via ZIP Upload ([C13] Issue #38) -----------
+
+@api_bp.post("/people/batch")
+@api_bp.post("/persons/batch")
+def batch_register_people():
+    """Process a ZIP archive containing face images organized by person for batch enrollment."""
+    file_storage = (
+        request.files.get("batch")
+        or request.files.get("file")
+        or request.files.get("archive")
+    )
+    if not file_storage:
+        return _error_response("A ZIP archive file containing images is required.", 400)
+
+    require_face = request.form.get("require_face", "true").lower() != "false"
+    if request.args.get("require_face"):
+        require_face = request.args.get("require_face", "true").lower() != "false"
+
+    try:
+        from app.services.batch_enrollment_service import process_batch_zip
+        zip_bytes = file_storage.read()
+        summary = process_batch_zip(zip_bytes, require_face=require_face)
+        return jsonify(summary), 200
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+    except Exception:
+        current_app.logger.exception("Unexpected error processing batch ZIP enrollment.")
+        return _error_response("Failed to process batch registration archive.", 500)
+
+
+# ---- Unknown Face Grouping & Enrollment Suggestions ([C14] Issue #39) -------
+
+@api_bp.get("/suggestions/unknown")
+def get_unknown_suggestions():
+    """List recurring unknown face clusters recommended for enrollment."""
+    from app.services.unknown_face_service import get_unknown_tracker
+    tracker = get_unknown_tracker()
+    suggestions = tracker.get_suggestions()
+    return jsonify({"status": "ok", "suggestions": suggestions}), 200
+
+
+@api_bp.post("/suggestions/unknown/<cluster_id>/enroll")
+def enroll_unknown_suggestion(cluster_id: str):
+    """Enroll a recurring unknown face cluster with a name."""
+    from app.services.unknown_face_service import get_unknown_tracker
+    tracker = get_unknown_tracker()
+
+    data = request.get_json(silent=True) or {}
+    name = data.get("name") or request.form.get("name")
+    if not name:
+        return _error_response("A name is required for registration.", 400)
+
+    require_face = request.args.get("require_face", "true").lower() != "false"
+    try:
+        person = tracker.enroll_suggestion(cluster_id, name, require_face=require_face)
+        return jsonify({
+            "status": "ok",
+            "message": f"Successfully enrolled {person['name']}.",
+            "person": person,
+        }), 201
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+    except Exception:
+        current_app.logger.exception("Failed to enroll unknown suggestion %s", cluster_id)
+        return _error_response("Failed to enroll unknown face cluster.", 500)
+
+
+@api_bp.post("/suggestions/unknown/<cluster_id>/dismiss")
+def dismiss_unknown_suggestion(cluster_id: str):
+    """Dismiss an unknown cluster suggestion."""
+    from app.services.unknown_face_service import get_unknown_tracker
+    tracker = get_unknown_tracker()
+    dismissed = tracker.dismiss_suggestion(cluster_id)
+    if not dismissed:
+        return _error_response("Suggestion cluster not found.", 404)
+    return jsonify({"status": "ok", "message": "Suggestion dismissed."}), 200
+
+
+@api_bp.post("/suggestions/unknown/clear")
+def clear_unknown_suggestions():
+    """Clear all unknown face clusters."""
+    from app.services.unknown_face_service import get_unknown_tracker
+    tracker = get_unknown_tracker()
+    count = tracker.clear()
+    return jsonify({"status": "ok", "message": f"{count} unknown clusters cleared."}), 200
+
+
+
+

@@ -516,6 +516,244 @@
     }
   });
 
+  // Restore Backup Modal Handlers ([C4] Issue #29)
+  const openRestoreBtn = document.getElementById('open-restore-modal-btn');
+  const closeRestoreBtn = document.getElementById('close-restore-modal-btn');
+  const cancelRestoreBtn = document.getElementById('cancel-restore-btn');
+  const restoreModal = document.getElementById('restore-modal');
+  const restoreForm = document.getElementById('restore-backup-form');
+  const backupFileInput = document.getElementById('backup-file-input');
+  const submitRestoreBtn = document.getElementById('submit-restore-btn');
+  const restoreError = document.getElementById('restore-error');
+  const restoreErrorText = document.getElementById('restore-error-text');
+
+  if (openRestoreBtn && restoreModal) {
+    openRestoreBtn.addEventListener('click', function () {
+      if (restoreError) restoreError.hidden = true;
+      if (restoreForm) restoreForm.reset();
+      if (submitRestoreBtn) submitRestoreBtn.disabled = true;
+      openModal(restoreModal, backupFileInput);
+    });
+  }
+
+  if (closeRestoreBtn) {
+    closeRestoreBtn.addEventListener('click', closeModal);
+  }
+  if (cancelRestoreBtn) {
+    cancelRestoreBtn.addEventListener('click', closeModal);
+  }
+
+  if (backupFileInput && submitRestoreBtn) {
+    backupFileInput.addEventListener('change', function () {
+      submitRestoreBtn.disabled = !(backupFileInput.files && backupFileInput.files.length > 0);
+    });
+  }
+
+  if (restoreForm) {
+    restoreForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (restoreError) restoreError.hidden = true;
+
+      const file = backupFileInput && backupFileInput.files ? backupFileInput.files[0] : null;
+      if (!file) {
+        if (restoreError && restoreErrorText) {
+          restoreErrorText.textContent = 'Please choose a backup ZIP file.';
+          restoreError.hidden = false;
+        }
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('backup', file);
+
+      if (submitRestoreBtn) {
+        submitRestoreBtn.disabled = true;
+        submitRestoreBtn.textContent = 'Restoring...';
+      }
+
+      try {
+        const resp = await fetch('/api/database/import', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await resp.json();
+
+        if (resp.status === 200 && data.status === 'ok') {
+          closeModal();
+          showSuccess(`Backup restored successfully (${data.persons_restored} people, ${data.images_restored} images).`);
+          loadPeople();
+        } else {
+          const msg = data.error && data.error.message ? data.error.message : 'Restore failed.';
+          if (restoreError && restoreErrorText) {
+            restoreErrorText.textContent = msg;
+            restoreError.hidden = false;
+          }
+        }
+      } catch {
+        if (restoreError && restoreErrorText) {
+          restoreErrorText.textContent = 'Network error or server unavailable during restore.';
+          restoreError.hidden = false;
+        }
+      } finally {
+        if (submitRestoreBtn) {
+          submitRestoreBtn.disabled = false;
+          submitRestoreBtn.textContent = 'Start Restore';
+        }
+      }
+    });
+  }
+
+  // ---- 5. Batch Identity Registration ([C13] Issue #38) ----------------------
+  const openBatchBtn = document.getElementById('open-batch-modal-btn');
+  const closeBatchBtn = document.getElementById('close-batch-modal-btn');
+  const cancelBatchBtn = document.getElementById('cancel-batch-btn');
+  const batchModal = document.getElementById('batch-modal');
+  const batchForm = document.getElementById('batch-form');
+  const batchFileInput = document.getElementById('batch-file-input');
+  const batchDropZone = document.getElementById('batch-drop-zone');
+  const batchFileLabel = document.getElementById('batch-file-label');
+  const startBatchBtn = document.getElementById('start-batch-btn');
+  const batchError = document.getElementById('batch-error');
+  const batchProgress = document.getElementById('batch-progress');
+  const batchResults = document.getElementById('batch-results');
+
+  if (openBatchBtn && batchModal) {
+    openBatchBtn.addEventListener('click', function () {
+      if (batchError) batchError.hidden = true;
+      if (batchProgress) batchProgress.hidden = true;
+      if (batchResults) {
+        batchResults.hidden = true;
+        batchResults.innerHTML = '';
+      }
+      if (batchForm) batchForm.reset();
+      if (batchFileLabel) batchFileLabel.textContent = 'Select or drop a ZIP archive here';
+      if (startBatchBtn) startBatchBtn.disabled = true;
+      openModal(batchModal, batchFileInput);
+    });
+  }
+
+  if (closeBatchBtn) closeBatchBtn.addEventListener('click', closeModal);
+  if (cancelBatchBtn) cancelBatchBtn.addEventListener('click', closeModal);
+
+  if (batchDropZone && batchFileInput) {
+    batchDropZone.addEventListener('click', function () {
+      batchFileInput.click();
+    });
+
+    batchDropZone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      batchDropZone.classList.add('batch-upload-zone--active');
+    });
+
+    batchDropZone.addEventListener('dragleave', function () {
+      batchDropZone.classList.remove('batch-upload-zone--active');
+    });
+
+    batchDropZone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      batchDropZone.classList.remove('batch-upload-zone--active');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        batchFileInput.files = e.dataTransfer.files;
+        handleBatchFileSelect();
+      }
+    });
+
+    batchFileInput.addEventListener('change', handleBatchFileSelect);
+  }
+
+  function handleBatchFileSelect() {
+    const file = batchFileInput && batchFileInput.files ? batchFileInput.files[0] : null;
+    if (file) {
+      if (batchFileLabel) batchFileLabel.textContent = `Selected: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      if (startBatchBtn) startBatchBtn.disabled = false;
+      if (batchError) batchError.hidden = true;
+    } else {
+      if (batchFileLabel) batchFileLabel.textContent = 'Select or drop a ZIP archive here';
+      if (startBatchBtn) startBatchBtn.disabled = true;
+    }
+  }
+
+  if (batchForm) {
+    batchForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const file = batchFileInput && batchFileInput.files ? batchFileInput.files[0] : null;
+      if (!file) return;
+
+      if (batchError) batchError.hidden = true;
+      if (batchProgress) batchProgress.hidden = false;
+      if (startBatchBtn) {
+        startBatchBtn.disabled = true;
+        startBatchBtn.textContent = 'Processing...';
+      }
+
+      const formData = new FormData();
+      formData.append('batch', file);
+
+      try {
+        const resp = await fetch('/api/people/batch', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await resp.json();
+
+        if (batchProgress) batchProgress.hidden = true;
+
+        if (resp.ok && data.status === 'success') {
+          const s = data.summary;
+          if (batchResults) {
+            batchResults.hidden = false;
+            let resultsHtml = `
+              <div class="batch-summary-stats">
+                <div class="batch-stat-badge">
+                  <span class="batch-stat-val">${s.persons_created}</span>
+                  <span class="batch-stat-lbl">New People</span>
+                </div>
+                <div class="batch-stat-badge">
+                  <span class="batch-stat-val">${s.images_enrolled}</span>
+                  <span class="batch-stat-lbl">Photos Added</span>
+                </div>
+                <div class="batch-stat-badge">
+                  <span class="batch-stat-val">${s.skipped_files}</span>
+                  <span class="batch-stat-lbl">Skipped</span>
+                </div>
+              </div>
+              <div class="batch-items-list">
+            `;
+            (data.results || []).forEach(function (r) {
+              resultsHtml += `
+                <div class="batch-item-row">
+                  <strong>${r.person}</strong>
+                  <span class="badge ${r.action === 'created' ? 'badge--ready' : 'badge--pill'}">${r.images_enrolled} enrolled</span>
+                </div>
+              `;
+            });
+            resultsHtml += `</div>`;
+            batchResults.innerHTML = resultsHtml;
+          }
+          showSuccess(`Batch registration complete: ${s.persons_created} new profiles registered.`);
+          loadPeople();
+        } else {
+          const errMsg = data.error && data.error.message ? data.error.message : (data.message || 'Batch registration failed.');
+          if (batchError) {
+            batchError.textContent = errMsg;
+            batchError.hidden = false;
+          }
+        }
+      } catch {
+        if (batchProgress) batchProgress.hidden = true;
+        if (batchError) {
+          batchError.textContent = 'Network or server error during batch registration.';
+          batchError.hidden = false;
+        }
+      } finally {
+        if (startBatchBtn) {
+          startBatchBtn.disabled = false;
+          startBatchBtn.textContent = 'Process Batch';
+        }
+      }
+    });
+  }
+
   // Initial load
   loadPeople();
 })();

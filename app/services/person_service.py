@@ -188,12 +188,15 @@ class PersonService:
         metadata: Optional[Dict[str, Any]] = None,
         require_face: bool = True,
         photos: Optional[List[Tuple[bytes, str, Dict[str, Any]]]] = None,
+        photo_list: Optional[List[Tuple[bytes, str, Dict[str, Any]]]] = None,
     ) -> Dict[str, Any]:
         """Create a new person record, validate face presence, and store embeddings transactionally.
         Supports single photo or multi-photo registration (1 to 5 photos).
         """
         if photos is not None:
             photo_list = list(photos)
+        elif photo_list is not None:
+            photo_list = list(photo_list)
         elif image_bytes is not None:
             photo_list = [(image_bytes, extension or "jpg", metadata or {})]
         else:

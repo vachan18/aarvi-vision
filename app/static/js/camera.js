@@ -15,8 +15,11 @@
     statusText: document.getElementById('camera-status-text'),
     error: document.getElementById('camera-error'),
     start: document.getElementById('start-camera'),
-    stop: document.getElementById('stop-camera')
+    stop: document.getElementById('stop-camera'),
+    deviceSelect: document.getElementById('camera-device-select')
   };
+
+  var preferredDeviceId = '';
 
   // Nothing to do on pages without the camera UI.
   if (!els.video || !els.start || !els.stop) { return; }
@@ -98,6 +101,31 @@
            'Edge, Chrome, Firefox or Safari.';
   }
 
+  function updateDeviceList() {
+    if (!els.deviceSelect || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+
+    navigator.mediaDevices.enumerateDevices().then(function (devices) {
+      var videoDevices = devices.filter(function (d) { return d.kind === 'videoinput'; });
+      var currentVal = els.deviceSelect.value || preferredDeviceId;
+
+      els.deviceSelect.innerHTML = '';
+      var defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = 'Default Camera';
+      els.deviceSelect.appendChild(defaultOpt);
+
+      videoDevices.forEach(function (device, idx) {
+        var opt = document.createElement('option');
+        opt.value = device.deviceId;
+        opt.textContent = device.label || ('Camera ' + (idx + 1));
+        if (device.deviceId === currentVal) {
+          opt.selected = true;
+        }
+        els.deviceSelect.appendChild(opt);
+      });
+    }).catch(function () {});
+  }
+
   function startCamera() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       setState('error', unsupportedMessage());
@@ -110,8 +138,14 @@
     // The Start button is now disabled; move focus so keyboard users keep their place.
     els.stop.focus();
 
+    var chosenId = (els.deviceSelect && els.deviceSelect.value) || preferredDeviceId || '';
+    var videoConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    if (chosenId) {
+      videoConstraints.deviceId = { exact: chosenId };
+    }
+
     navigator.mediaDevices
-      .getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+      .getUserMedia({ video: videoConstraints, audio: false })
       .then(function (newStream) {
         // User pressed Stop (or started again) while the prompt was open: discard.
         if (myRequest !== requestId) {
@@ -131,6 +165,7 @@
         });
         els.video.srcObject = stream;
         setState('on');
+        updateDeviceList();
         var playing = els.video.play();
         if (playing && typeof playing.catch === 'function') {
           playing.catch(function () { /* muted autoplay; ignore benign interruptions */ });
@@ -149,6 +184,23 @@
     releaseStream();
     setState('off');
     els.start.focus();
+  }
+
+  if (els.deviceSelect) {
+    els.deviceSelect.addEventListener('change', function () {
+      preferredDeviceId = els.deviceSelect.value || '';
+      // If camera is currently active, switch video stream seamlessly without full page reload
+      var currentState = els.status ? els.status.getAttribute('data-state') : 'off';
+      if (currentState === 'on') {
+        releaseStream();
+        startCamera();
+      }
+    });
+
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', updateDeviceList);
+    }
+    updateDeviceList();
   }
 
   // Release the camera when the page is left, without touching the UI.

@@ -71,6 +71,12 @@
           <div class="buttons">
             <button type="button" class="btn btn--primary" id="start-camera">Start camera</button>
             <button type="button" class="btn" id="stop-camera" disabled>Stop camera</button>
+            <div class="camera-device-select-wrapper">
+              <label for="camera-device-select" class="visually-hidden">Camera Device</label>
+              <select id="camera-device-select" class="form-select form-select--small camera-device-select" title="Select camera device">
+                <option value="">Default Camera</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -87,6 +93,17 @@
               <input type="checkbox" id="live-recognition-toggle" class="toggle-checkbox" disabled />
               <span>Continuous mode (1.2s)</span>
             </label>
+            <button type="button" class="btn btn--small btn--ghost" id="snapshot-btn" title="Save annotated snapshot image" disabled>
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" fill="none" stroke="currentColor" stroke-width="2"/>
+                <circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+              </svg>
+              <span>Save Snapshot</span>
+            </button>
+            <label class="toggle-control" for="auto-snapshot-toggle" title="Automatically save snapshot image on high-confidence match">
+              <input type="checkbox" id="auto-snapshot-toggle" class="toggle-checkbox" />
+              <span>Auto-save match</span>
+            </label>
           </div>
           <div class="recognition-bar__upload">
             <label for="upload-image-input" class="btn btn--small btn--ghost">Test photo upload</label>
@@ -96,6 +113,25 @@
       </div>
 
       <p class="camera-error" id="camera-error" role="alert" hidden></p>
+
+      <!-- Unknown Face Grouping & Enrollment Suggestions ([C14] Issue #39) -->
+      <aside id="unknown-suggestion-banner" class="unknown-suggestion-card" hidden aria-label="Enrollment suggestion">
+        <div class="unknown-suggestion-info">
+          <div id="unknown-suggestion-thumb-wrap">
+            <span class="unknown-suggestion-thumb-placeholder">&#128100;</span>
+          </div>
+          <div class="unknown-suggestion-text">
+            <p class="unknown-suggestion-title">Frequent Unrecognized Visitor</p>
+            <p class="unknown-suggestion-sub" id="unknown-suggestion-detail">Seen 3 times recently. Would you like to register this person?</p>
+          </div>
+        </div>
+        <div class="unknown-suggestion-actions">
+          <label for="unknown-quick-name" class="visually-hidden">Person Name</label>
+          <input type="text" id="unknown-quick-name" class="form-input form-input--small unknown-quick-input" placeholder="Enter name..." />
+          <button type="button" class="btn btn--small btn--primary" id="unknown-quick-enroll-btn">Register</button>
+          <button type="button" class="btn btn--small btn--ghost" id="unknown-dismiss-btn" aria-label="Dismiss recommendation">&times;</button>
+        </div>
+      </aside>
     </section>
 
     <!-- Side Command Panels -->
@@ -123,9 +159,53 @@
               <span class="badge badge--neutral">—</span>
             </div>
           </div>
-          <div class="observation-summary__item observation-summary__item--count">
-            <span class="observation-summary__label">Faces in Frame</span>
-            <span id="result-faces-count" class="observation-summary__count">0</span>
+          <div class="observation-summary__item observation-summary__item--count" id="telemetry-people-widget" role="region" aria-label="People in view telemetry">
+            <span class="observation-summary__label">People in View</span>
+            <div class="telemetry-hud-count-wrap">
+              <span id="result-faces-count" class="observation-summary__count">0</span>
+              <div class="telemetry-hud-breakdown" id="telemetry-hud-breakdown">
+                <span class="telemetry-badge telemetry-badge--known" id="telemetry-known-badge" title="Recognized known persons">
+                  <span class="telemetry-badge__dot" aria-hidden="true"></span>
+                  <span id="telemetry-known-count">0</span> known
+                </span>
+                <span class="telemetry-badge telemetry-badge--unknown" id="telemetry-unknown-badge" title="Unrecognized visitors">
+                  <span class="telemetry-badge__dot" aria-hidden="true"></span>
+                  <span id="telemetry-unknown-count">0</span> unknown
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Recognition Confidence Radial Meter ([C7] Issue #32) -->
+        <div class="confidence-dial-container" id="confidence-dial-container" role="region" aria-label="Recognition confidence gauge">
+          <div class="confidence-dial-card">
+            <div class="confidence-dial-header">
+              <span class="confidence-dial-title">Recognition Confidence</span>
+              <span id="confidence-zone-badge" class="badge badge--neutral">Idle</span>
+            </div>
+            <div class="confidence-dial-body">
+              <div class="confidence-dial-svg-wrap">
+                <svg class="confidence-dial-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                  <circle class="confidence-dial-track" cx="60" cy="60" r="48" fill="none" stroke-width="10" />
+                  <circle class="confidence-dial-threshold" cx="60" cy="60" r="48" fill="none" stroke-width="10" stroke-dasharray="3 298" stroke-dashoffset="192" title="36.3% Match Cutoff" />
+                  <circle id="confidence-dial-ring" class="confidence-dial-ring" cx="60" cy="60" r="48" fill="none" stroke-width="10" stroke-dasharray="301.59" stroke-dashoffset="301.59" stroke-linecap="round" />
+                  <text id="confidence-dial-text" class="confidence-dial-text" x="60" y="65" text-anchor="middle">0%</text>
+                  <text class="confidence-dial-subtext" x="60" y="77" text-anchor="middle">Certainty</text>
+                </svg>
+              </div>
+              <div class="confidence-dial-legend">
+                <div class="legend-threshold-row">
+                  <span class="legend-marker" aria-hidden="true"></span>
+                  <span class="legend-text">&ge; 36.3% SFace Cosine Cutoff</span>
+                </div>
+                <div class="legend-scale-bars">
+                  <span class="scale-item scale-item--red">&lt;50% Unmatched</span>
+                  <span class="scale-item scale-item--amber">50-70% Moderate</span>
+                  <span class="scale-item scale-item--green">&gt;70% High</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -229,6 +309,16 @@
               <option value="10000">10 seconds</option>
             </select>
           </div>
+        </div>
+
+        <!-- Auditory Chimes & Sound Feedback Settings ([C15] Issue #40) -->
+        <div class="audio-controls-group">
+          <label class="toggle-control" for="toggle-chimes-enabled" title="Play synthesized audio chimes when people are recognized">
+            <input type="checkbox" id="toggle-chimes-enabled" class="toggle-checkbox" checked />
+            <span>Audio Chimes</span>
+          </label>
+          <label for="chime-volume-slider" class="visually-hidden">Chime Volume</label>
+          <input type="range" id="chime-volume-slider" class="audio-volume-slider" min="0" max="1" step="0.05" value="0.7" title="Chime volume" />
         </div>
 
         <p class="hint">Spoken announcements describe visible facial cues as probabilistic estimates, not definitive emotional states.</p>
