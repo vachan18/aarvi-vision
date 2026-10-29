@@ -129,7 +129,7 @@ def test_manage_page_renders(client):
 
 def test_no_inline_scripts_or_styles(client):
     # Required by the Content-Security-Policy (script-src 'self').
-    for path in ("/", "/register", "/manage"):
+    for path in ("/", "/register", "/manage", "/history"):
         html = client.get(path).get_data(as_text=True)
         assert not re.search(r"<script(?![^>]*\bsrc=)", html)
         assert "style=" not in html
@@ -144,6 +144,7 @@ def test_static_assets_served(client):
     assert client.get("/static/js/recognition.js").status_code == 200
     assert client.get("/static/js/theme.js").status_code == 200
     assert client.get("/static/js/transitions.js").status_code == 200
+    assert client.get("/static/js/history.js").status_code == 200
 
 
 

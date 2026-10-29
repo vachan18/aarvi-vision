@@ -26,6 +26,7 @@
           <li><a href="{{ url_for('pages.dashboard') }}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a></li>
           <li><a href="{{ url_for('pages.register_person') }}"{% if active == 'register' %} aria-current="page"{% endif %}>Register Person</a></li>
           <li><a href="{{ url_for('pages.manage_people') }}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
+          <li><a href="{{ url_for('pages.history') }}"{% if active == 'history' %} aria-current="page"{% endif %}>History</a></li>
         </ul>
       </nav>
       <div class="header-controls">

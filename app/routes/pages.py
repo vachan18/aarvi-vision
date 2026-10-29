@@ -18,3 +18,8 @@ def register_person():
 @pages_bp.get("/manage")
 def manage_people():
     return render_template("manage.html", active="manage")
+
+
+@pages_bp.get("/history")
+def history():
+    return render_template("history.html", active="history")

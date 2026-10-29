@@ -34,9 +34,21 @@ CREATE TABLE IF NOT EXISTS face_embeddings (
     FOREIGN KEY (facial_image_id) REFERENCES facial_images (id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS recognition_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id INTEGER,
+    timestamp TEXT NOT NULL,
+    confidence REAL,
+    expression TEXT,
+    thumbnail TEXT,
+    FOREIGN KEY (person_id) REFERENCES persons (id) ON DELETE SET NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_facial_images_person_id ON facial_images (person_id);
 CREATE INDEX IF NOT EXISTS idx_persons_name ON persons (name);
 CREATE INDEX IF NOT EXISTS idx_face_embeddings_person_id ON face_embeddings (person_id);
+CREATE INDEX IF NOT EXISTS idx_recognition_logs_timestamp ON recognition_logs (timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_recognition_logs_person_id ON recognition_logs (person_id);
 """
 
 

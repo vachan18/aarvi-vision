@@ -17,8 +17,8 @@ def test_theme_static_assets_served(client):
 
 
 def test_theme_toggle_markup_in_all_templates(client):
-    """All main views (/, /register, /manage) must include the theme-toggle button and theme.js script."""
-    for path in ("/", "/register", "/manage"):
+    """All main views (/, /register, /manage, /history) must include the theme-toggle button and theme.js script."""
+    for path in ("/", "/register", "/manage", "/history"):
         html = client.get(path).get_data(as_text=True)
 
         # theme.js in <head>

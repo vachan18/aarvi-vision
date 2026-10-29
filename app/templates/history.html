@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Recognition History &bull; Activity Log{% endblock %}
+
+{% block content %}
+<div class="page recognition-history">
+  <!-- Command Header & Actions -->
+  <header class="command-header">
+    <div class="command-header__intro">
+      <div class="command-tag">
+        <span class="command-tag__dot" aria-hidden="true"></span>
+        <span>Biometric Activity Log</span>
+      </div>
+      <h1 id="page-title">Recognition History</h1>
+      <p class="lead">
+        Audit trail of recognized acquaintances and detected individuals over time with confidence metrics, expressions, and face thumbnails.
+      </p>
+    </div>
+    <div class="command-header__meta">
+      <a href="{{ url_for('api.export_history_csv') }}" id="export-csv-btn" class="btn btn--secondary" download>
+        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Export CSV
+      </a>
+      <button type="button" id="clear-logs-btn" class="btn btn--danger">
+        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Clear History
+      </button>
+    </div>
+  </header>
+
+  <!-- Telemetry Metrics Summary Grid -->
+  <section class="history-stats-grid" aria-label="Recognition statistics">
+    <div class="card stat-card">
+      <span class="stat-card__label">Total Recognitions</span>
+      <span id="stat-total-logs" class="stat-card__value">0</span>
+      <span class="stat-card__hint">Lifetime audit events</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-card__label">Recognized Matches</span>
+      <span id="stat-recognized-count" class="stat-card__value text-success">0</span>
+      <span class="stat-card__hint">Known identity matches</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-card__label">Unknown Faces</span>
+      <span id="stat-unknown-count" class="stat-card__value text-warning">0</span>
+      <span class="stat-card__hint">Unregistered detections</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-card__label">Unique Persons</span>
+      <span id="stat-unique-persons" class="stat-card__value text-primary">0</span>
+      <span class="stat-card__hint">Distinct identities seen</span>
+    </div>
+  </section>
+
+  <!-- Live Status Region -->
+  <div id="history-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
+    <div id="history-error" class="banner banner--error" role="alert" hidden>
+      <span class="banner__icon" aria-hidden="true">&#9888;</span>
+      <span id="history-error-text"></span>
+    </div>
+    <div id="history-success" class="banner banner--success" role="status" hidden>
+      <span class="banner__icon" aria-hidden="true">&#10003;</span>
+      <span id="history-success-text"></span>
+    </div>
+  </div>
+
+  <!-- Search & Filter Controls Bar -->
+  <section class="card controls-bar history-controls" aria-labelledby="filter-heading">
+    <h2 id="filter-heading" class="visually-hidden">Search and filter history</h2>
+
+    <div class="history-controls__group">
+      <!-- Search Input -->
+      <div class="search-box">
+        <label for="history-search" class="visually-hidden">Search by person name or visible expression</label>
+        <div class="search-input-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M21 21l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input
+            type="search"
+            id="history-search"
+            class="form-input search-input"
+            placeholder="Search by name or expression..."
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <!-- Person Filter Dropdown -->
+      <div class="filter-select-wrapper">
+        <label for="person-filter" class="visually-hidden">Filter by identity</label>
+        <select id="person-filter" class="form-input filter-select">
+          <option value="">All Identities</option>
+          <option value="recognized">Recognized Only</option>
+          <option value="unknown">Unknown Faces Only</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Date Range Filters -->
+    <div class="history-controls__dates">
+      <div class="date-input-group">
+        <label for="start-date" class="date-label">From</label>
+        <input type="date" id="start-date" class="form-input date-input" />
+      </div>
+      <div class="date-input-group">
+        <label for="end-date" class="date-label">To</label>
+        <input type="date" id="end-date" class="form-input date-input" />
+      </div>
+
+      <!-- Quick Date Preset Buttons -->
+      <div class="quick-dates-group" role="group" aria-label="Quick date filters">
+        <button type="button" class="btn btn--sm btn--ghost" data-quick-date="today">Today</button>
+        <button type="button" class="btn btn--sm btn--ghost" data-quick-date="week">Last 7d</button>
+        <button type="button" class="btn btn--sm btn--ghost" data-quick-date="all">All</button>
+      </div>
+
+      <button type="button" id="reset-filters-btn" class="btn btn--sm btn--ghost" title="Reset all search and date filters">
+        Reset
+      </button>
+    </div>
+  </section>
+
+  <!-- History Log Table & Feed -->
+  <section class="card history-table-card" aria-labelledby="table-heading">
+    <h2 id="table-heading" class="visually-hidden">Recognition events list</h2>
+
+    <div class="table-responsive">
+      <table class="history-table" id="history-table" aria-describedby="history-table-caption">
+        <caption id="history-table-caption" class="visually-hidden">Historical facial recognition occurrences</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="th-thumb">Thumbnail</th>
+            <th scope="col" class="th-person">Person / Identity</th>
+            <th scope="col" class="th-time">Timestamp</th>
+            <th scope="col" class="th-conf">Confidence</th>
+            <th scope="col" class="th-expr">Observed Expression</th>
+            <th scope="col" class="th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="history-table-body">
+          <!-- Dynamically populated via history.js -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty State (Shown when no logs match) -->
+    <div id="history-empty-state" class="empty-state" hidden>
+      <div class="empty-state__icon-wrap">
+        <svg class="empty-state__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M24 14v10l6 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h3 class="empty-state__title">No Recognition Events Found</h3>
+      <p class="empty-state__desc">
+        No recognition occurrences match your current filters. Start recognition on the Dashboard to build up your local activity log.
+      </p>
+    </div>
+
+    <!-- Table Pagination Controls -->
+    <footer class="history-pagination" id="history-pagination">
+      <span id="page-info" class="page-info" aria-live="polite">Showing 0 of 0 records</span>
+      <div class="pagination-buttons">
+        <button type="button" id="prev-page-btn" class="btn btn--sm btn--secondary" disabled>
+          &larr; Previous
+        </button>
+        <button type="button" id="next-page-btn" class="btn btn--sm btn--secondary" disabled>
+          Next &rarr;
+        </button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<!-- Clear History Confirmation Modal -->
+<div id="clear-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title" hidden>
+  <div class="modal-card modal-card--danger">
+    <div class="modal-header">
+      <h3 id="clear-modal-title">Clear Recognition History</h3>
+      <button type="button" class="modal-close-btn" data-close-modal aria-label="Close dialog">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>Are you sure you want to clear the entire recognition activity log?</p>
+      <p class="danger-warning">
+        This will permanently remove all historical recognition events, confidence records, and captured thumbnails. Registered person profiles will remain intact.
+      </p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--ghost" data-close-modal>Cancel</button>
+      <button type="button" id="confirm-clear-btn" class="btn btn--danger">Clear All History</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/history.js') }}" defer></script>
+{% endblock %}

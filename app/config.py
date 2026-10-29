@@ -72,6 +72,10 @@ class Config:
     FER_CONFIDENCE_THRESHOLD = _env_float("FER_CONFIDENCE_THRESHOLD", 0.45)
     FER_MIN_FACE_SIZE = _env_int("FER_MIN_FACE_SIZE", 24)
 
+    # Recognition Activity Logging & Debounce Settings ([C1] Issue #26)
+    RECOGNITION_LOG_ENABLED = _env_bool("RECOGNITION_LOG_ENABLED", True)
+    RECOGNITION_LOG_DEBOUNCE_SECONDS = _env_int("RECOGNITION_LOG_DEBOUNCE_SECONDS", 60)
+
     # Image upload restrictions
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB max request size
     MAX_IMAGE_SIZE_BYTES = _env_int("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)

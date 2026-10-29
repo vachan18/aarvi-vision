@@ -5,11 +5,12 @@ from datetime import datetime, timezone
 
 import cv2
 import numpy as np
-from flask import Blueprint, current_app, jsonify, request, send_file
+from flask import Blueprint, Response, current_app, jsonify, request, send_file
 
 from app.services.expressions import ModelNotLoadedError as FERModelNotLoadedError
 from app.services.face_detector import ModelNotLoadedError
 from app.services.person_service import PersonService
+from app.services.recognition_log_service import RecognitionLogService
 from app.services.recognition_service import RecognitionService
 from app.validators import (
     ValidationError,
@@ -207,9 +208,130 @@ def recognize():
 
     try:
         result = RecognitionService.recognize_faces(img_bgr)
+
+        # Automatic debounced activity logging ([C1] Issue #26)
+        if current_app.config.get("RECOGNITION_LOG_ENABLED", True):
+            for face in result.get("faces", []):
+                try:
+                    exp_obj = face.get("expression")
+                    exp_label = (
+                        exp_obj.get("label")
+                        if isinstance(exp_obj, dict)
+                        else str(exp_obj or "neutral")
+                    )
+                    RecognitionLogService.log_recognition(
+                        person_id=face.get("person_id"),
+                        confidence=face.get("similarity") or face.get("detection_confidence"),
+                        expression=exp_label,
+                        image_bgr=img_bgr,
+                        box=face.get("box"),
+                    )
+                except Exception as log_exc:
+                    current_app.logger.warning("Could not record recognition event: %s", log_exc)
+
         return jsonify(result), 200
     except (ModelNotLoadedError, FERModelNotLoadedError) as err:
         return _error_response(str(err), 503)
     except Exception as exc:
         current_app.logger.exception("Unexpected error during face recognition: %s", exc)
         return _error_response("Internal error during face recognition processing.", 500)
+
+
+# ==========================================================================
+# Recognition History & Activity Log Endpoints ([C1] Issue #26)
+# ==========================================================================
+
+@api_bp.get("/history")
+def list_history():
+    """List recognition history records with optional search, person, and date range filters."""
+    query = request.args.get("q")
+    person_id_raw = request.args.get("person_id")
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+    expression = request.args.get("expression")
+    limit = request.args.get("limit", default=50, type=int)
+    offset = request.args.get("offset", default=0, type=int)
+
+    person_id = None
+    if person_id_raw is not None and person_id_raw != "":
+        try:
+            person_id = int(person_id_raw)
+        except ValueError:
+            return _error_response("Invalid person_id parameter.", 400)
+
+    data = RecognitionLogService.list_logs(
+        query=query,
+        person_id=person_id,
+        start_date=start_date,
+        end_date=end_date,
+        expression=expression,
+        limit=min(max(1, limit), 500),
+        offset=max(0, offset),
+    )
+    return jsonify({"status": "ok", **data})
+
+
+@api_bp.get("/history/export")
+def export_history_csv():
+    """Export recognition history records matching the given filters as a downloadable CSV."""
+    query = request.args.get("q")
+    person_id_raw = request.args.get("person_id")
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+    expression = request.args.get("expression")
+
+    person_id = None
+    if person_id_raw is not None and person_id_raw != "":
+        try:
+            person_id = int(person_id_raw)
+        except ValueError:
+            return _error_response("Invalid person_id parameter.", 400)
+
+    csv_data = RecognitionLogService.export_csv(
+        query=query,
+        person_id=person_id,
+        start_date=start_date,
+        end_date=end_date,
+        expression=expression,
+    )
+
+    now_str = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    filename = f"recognition-history-{now_str}.csv"
+    response = Response(csv_data, mimetype="text/csv; charset=utf-8")
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@api_bp.get("/history/stats")
+def history_stats():
+    """Retrieve telemetry metrics for the recognition activity history."""
+    stats = RecognitionLogService.get_stats()
+    return jsonify({"status": "ok", "stats": stats})
+
+
+@api_bp.get("/history/<int:log_id>")
+def get_history_item(log_id: int):
+    """Retrieve details for a single recognition log entry."""
+    entry = RecognitionLogService.get_log(log_id)
+    if not entry:
+        return _error_response("Recognition log entry not found.", 404)
+    return jsonify({"status": "ok", "log": entry})
+
+
+@api_bp.delete("/history/<int:log_id>")
+def delete_history_item(log_id: int):
+    """Delete a specific recognition log entry."""
+    deleted = RecognitionLogService.delete_log(log_id)
+    if not deleted:
+        return _error_response("Recognition log entry not found.", 404)
+    return jsonify({"status": "ok", "message": "Recognition log entry deleted successfully."})
+
+
+@api_bp.delete("/history")
+def clear_history():
+    """Delete all recognition history records."""
+    count = RecognitionLogService.clear_logs()
+    return jsonify(
+        {"status": "ok", "message": f"{count} recognition log entries cleared.", "count": count}
+    )
