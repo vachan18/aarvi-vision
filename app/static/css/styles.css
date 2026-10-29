@@ -2075,6 +2075,262 @@ main:focus {
   margin-top: 0.35rem;
 }
 
+/* Multi-Photo Enrollment Studio ([C2] Issue #27) */
+.enrollment-coverage-card {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.enrollment-coverage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+}
+
+.enrollment-coverage-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.enrollment-coverage-desc {
+  font-size: 0.775rem;
+  color: var(--muted);
+  margin: 0 0 0.5rem;
+}
+
+.progress-bar-track {
+  width: 100%;
+  height: 6px;
+  background: var(--line);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--primary) 0%, #38bdf8 100%);
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.progress-bar-fill--0 { width: 0%; }
+.progress-bar-fill--1 { width: 25%; }
+.progress-bar-fill--2 { width: 50%; }
+.progress-bar-fill--3 { width: 75%; }
+.progress-bar-fill--4 { width: 100%; }
+
+.multi-upload-dropzone {
+  min-height: 8rem;
+  padding: 1.25rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.dropzone-action-buttons {
+  margin-top: 0.25rem;
+}
+
+/* 4-Pose Slot Grid */
+.enrollment-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 48rem) {
+  .enrollment-slots-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.photo-slot-card {
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.photo-slot-card:hover {
+  border-color: var(--line-focus);
+}
+
+.photo-slot-card--required {
+  border-left: 3px solid var(--primary);
+}
+
+.photo-slot-card--filled {
+  border-color: rgba(16, 185, 129, 0.6);
+  background: rgba(16, 185, 129, 0.05);
+}
+
+.slot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.slot-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.slot-title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.slot-status-indicator {
+  font-size: 0.725rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.slot-status-indicator--ready {
+  color: #10b981;
+}
+
+.slot-viewport {
+  position: relative;
+  height: 8.5rem;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--line);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-slot-card--filled .slot-viewport {
+  border-style: solid;
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.slot-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.slot-guide-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.slot-placeholder-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.slot-preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.slot-browse-label {
+  cursor: pointer;
+  margin: 0;
+}
+
+/* In-Studio Camera Capture Modal */
+.camera-modal-card {
+  max-width: 34rem;
+  width: 100%;
+}
+
+.camera-modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.camera-modal-pose-desc {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.camera-modal-pose-desc strong {
+  color: var(--primary);
+}
+
+.camera-viewport-container {
+  position: relative;
+  width: 100%;
+  height: 20rem;
+  background: #000000;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin: 0.75rem 0 1rem;
+}
+
+.studio-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-viewfinder-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.viewfinder-ellipse {
+  width: 11rem;
+  height: 14rem;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+}
+
+.camera-studio-error {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  margin: 0;
+}
+
+.camera-studio-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  align-items: center;
+}
+
 /* Specs & Guidance Box */
 .specs-box {
   margin-top: 1.25rem;
@@ -2628,6 +2884,25 @@ main:focus {
 }
 
 [data-theme="light"] .upload-dropzone {
+  background: #f8fafc;
+}
+
+[data-theme="light"] .photo-slot-card {
+  background: #ffffff;
+  border-color: var(--line);
+}
+
+[data-theme="light"] .photo-slot-card--filled {
+  background: #f0fdf4;
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+[data-theme="light"] .slot-viewport {
+  background: #f1f5f9;
+  border-color: var(--line);
+}
+
+[data-theme="light"] .enrollment-coverage-card {
   background: #f8fafc;
 }
 

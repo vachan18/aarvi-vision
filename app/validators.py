@@ -121,3 +121,23 @@ def validate_image_file(
 
     except (UnidentifiedImageError, OSError, SyntaxError) as exc:
         raise ValidationError("Uploaded file is corrupt or not a valid, decodable image.") from exc
+
+
+def validate_image_bytes(
+    data: bytes,
+    filename: str = "portrait.jpg",
+    max_size_bytes: int = 5 * 1024 * 1024,
+    allowed_extensions: Set[str] = None,
+) -> Tuple[bytes, str, Dict[str, Any]]:
+    """Validate image bytes for format, integrity, and dimensions.
+
+    Wraps a raw bytes buffer in a FileStorage-compatible stream and validates it.
+    """
+    if not data:
+        raise ValidationError("Uploaded image file is empty.")
+
+    bio = io.BytesIO(data)
+    bio.filename = filename
+    return validate_image_file(
+        bio, max_size_bytes=max_size_bytes, allowed_extensions=allowed_extensions
+    )

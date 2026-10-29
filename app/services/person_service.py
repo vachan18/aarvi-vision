@@ -69,10 +69,10 @@ class PersonService:
                 p.name, 
                 p.created_at, 
                 p.updated_at,
-                i.id AS image_id,
+                (SELECT id FROM facial_images WHERE person_id = p.id ORDER BY id ASC LIMIT 1) AS image_id,
+                (SELECT COUNT(*) FROM facial_images WHERE person_id = p.id) AS images_count,
                 (SELECT COUNT(*) FROM face_embeddings WHERE person_id = p.id) AS embeddings_count
             FROM persons p
-            LEFT JOIN facial_images i ON p.id = i.person_id
         """
         params: List[Any] = []
 
@@ -86,6 +86,7 @@ class PersonService:
         result = []
         for row in rows:
             has_image = row["image_id"] is not None
+            img_count = row["images_count"] or 0
             result.append(
                 {
                     "id": row["id"],
@@ -94,7 +95,10 @@ class PersonService:
                     "updated_at": row["updated_at"],
                     "has_image": has_image,
                     "image_url": f"/api/persons/{row['id']}/image" if has_image else None,
+                    "images_count": img_count,
+                    "has_multiple_photos": img_count > 1,
                     "has_embedding": row["embeddings_count"] > 0,
+                    "embeddings_count": row["embeddings_count"] or 0,
                 }
             )
         return result
@@ -110,11 +114,10 @@ class PersonService:
                 p.name, 
                 p.created_at, 
                 p.updated_at,
-                i.id AS image_id,
-                i.metadata AS image_metadata,
+                (SELECT id FROM facial_images WHERE person_id = p.id ORDER BY id ASC LIMIT 1) AS image_id,
+                (SELECT COUNT(*) FROM facial_images WHERE person_id = p.id) AS images_count,
                 (SELECT COUNT(*) FROM face_embeddings WHERE person_id = p.id) AS embeddings_count
             FROM persons p
-            LEFT JOIN facial_images i ON p.id = i.person_id
             WHERE p.id = ?
             """,
             (person_id,),
@@ -123,14 +126,45 @@ class PersonService:
         if not row:
             return None
 
-        metadata = None
-        if row["image_metadata"]:
-            try:
-                metadata = json.loads(row["image_metadata"])
-            except (json.JSONDecodeError, TypeError):
-                metadata = None
+        # Fetch all registered photos for this identity
+        img_rows = db.execute(
+            """
+            SELECT id, file_path, created_at, metadata
+            FROM facial_images
+            WHERE person_id = ?
+            ORDER BY id ASC
+            """,
+            (person_id,),
+        ).fetchall()
 
-        has_image = row["image_id"] is not None
+        images_list = []
+        primary_metadata = None
+        for img in img_rows:
+            meta = None
+            if img["metadata"]:
+                try:
+                    meta = json.loads(img["metadata"])
+                except (json.JSONDecodeError, TypeError):
+                    meta = None
+            if primary_metadata is None and meta is not None:
+                primary_metadata = meta
+
+            is_primary = len(images_list) == 0
+            pose = (meta or {}).get("pose", "frontal" if is_primary else "unspecified")
+
+            images_list.append(
+                {
+                    "id": img["id"],
+                    "url": f"/api/persons/{person_id}/images/{img['id']}",
+                    "created_at": img["created_at"],
+                    "metadata": meta,
+                    "pose": pose,
+                    "is_primary": is_primary,
+                }
+            )
+
+        has_image = len(images_list) > 0
+        img_count = row["images_count"] or len(images_list)
         return {
             "id": row["id"],
             "name": row["name"],
@@ -138,106 +172,151 @@ class PersonService:
             "updated_at": row["updated_at"],
             "has_image": has_image,
             "image_url": f"/api/persons/{row['id']}/image" if has_image else None,
-            "image_metadata": metadata,
+            "image_metadata": primary_metadata,
+            "images_count": img_count,
+            "has_multiple_photos": img_count > 1,
+            "images": images_list,
             "has_embedding": row["embeddings_count"] > 0,
+            "embeddings_count": row["embeddings_count"] or 0,
         }
 
     @staticmethod
     def create_person(
         name: str,
-        image_bytes: bytes,
-        extension: str,
-        metadata: Dict[str, Any],
+        image_bytes: Optional[bytes] = None,
+        extension: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
         require_face: bool = True,
+        photos: Optional[List[Tuple[bytes, str, Dict[str, Any]]]] = None,
     ) -> Dict[str, Any]:
-        """Create a new person record, validate face presence, and store embedding transactionally."""
-        # 1. Face detection & feature extraction
-        embedding_blob = None
-        face_info = None
+        """Create a new person record, validate face presence, and store embeddings transactionally.
+        Supports single photo or multi-photo registration (1 to 5 photos).
+        """
+        if photos is not None:
+            photo_list = list(photos)
+        elif image_bytes is not None:
+            photo_list = [(image_bytes, extension or "jpg", metadata or {})]
+        else:
+            raise ValidationError("At least one facial photo is required for person registration.")
 
-        if require_face:
-            nparr = np.frombuffer(image_bytes, np.uint8)
-            img_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-            if img_bgr is None:
-                raise ValidationError("Uploaded file could not be decoded as an image for face analysis.")
+        if not photo_list:
+            raise ValidationError("At least one facial photo is required for person registration.")
 
-            try:
-                detector = get_face_detector()
-                faces = detector.detect_faces(img_bgr)
-            except ModelNotLoadedError as err:
-                log.warning("Face detector model not loaded: %s", err)
-                faces = []
+        if len(photo_list) > 5:
+            raise ValidationError("Maximum 5 photos allowed per person enrollment.")
 
-            if not faces:
-                raise ValidationError(
-                    "No face was detected in the uploaded photo. "
-                    "Please provide a clear frontal portrait with a visible face."
-                )
-
-            if len(faces) > 1:
-                raise ValidationError(
-                    f"Multiple faces ({len(faces)}) detected. "
-                    "Please upload a portrait containing only one person."
-                )
-
-            face_detected = faces[0]
-            face_info = {
-                "box": face_detected["box"],
-                "confidence": face_detected["confidence"],
-            }
-
-            try:
-                recognizer = get_face_recognizer()
-                embedding = recognizer.extract_feature(img_bgr, face_detected["raw_face"])
-                embedding_blob = embedding.tobytes()
-            except ModelNotLoadedError as err:
-                log.warning("Face recognizer model not loaded: %s", err)
-                embedding_blob = None
-
+        detector = get_face_detector() if require_face else None
+        recognizer = get_face_recognizer() if require_face else None
         upload_dir = _get_upload_dir()
-        safe_filename = f"{uuid.uuid4().hex}.{extension}"
-        file_path = os.path.join(upload_dir, safe_filename)
 
-        # Write file to disk
-        with open(file_path, "wb") as f:
-            f.write(image_bytes)
+        processed_photos = []
+        written_files = []
 
-        if face_info:
-            metadata["face_detected"] = face_info
-
-        db = get_db()
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         try:
+            for idx, item in enumerate(photo_list):
+                p_bytes, p_ext, p_meta = item
+                p_meta_copy = dict(p_meta or {})
+
+                if require_face:
+                    nparr = np.frombuffer(p_bytes, np.uint8)
+                    img_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+                    if img_bgr is None:
+                        raise ValidationError(
+                            f"Photo {idx + 1} could not be decoded as an image for face analysis."
+                        )
+
+                    try:
+                        faces = detector.detect_faces(img_bgr) if detector else []
+                    except ModelNotLoadedError as err:
+                        log.warning("Face detector model not loaded: %s", err)
+                        faces = []
+
+                    if not faces:
+                        raise ValidationError(
+                            f"No face was detected in photo {idx + 1}. "
+                            "Please provide a clear frontal portrait with a visible face."
+                            if len(photo_list) > 1
+                            else "No face was detected in the uploaded photo. Please provide a clear frontal portrait with a visible face."
+                        )
+
+                    if len(faces) > 1:
+                        raise ValidationError(
+                            f"Multiple faces ({len(faces)}) detected in photo {idx + 1}. "
+                            "Please upload a portrait containing only one person."
+                            if len(photo_list) > 1
+                            else f"Multiple faces ({len(faces)}) detected. Please upload a portrait containing only one person."
+                        )
+
+                    face_detected = faces[0]
+                    p_meta_copy["face_detected"] = {
+                        "box": face_detected["box"],
+                        "confidence": face_detected["confidence"],
+                    }
+
+                    try:
+                        embedding = (
+                            recognizer.extract_feature(img_bgr, face_detected["raw_face"])
+                            if recognizer
+                            else None
+                        )
+                        embedding_blob = embedding.tobytes() if embedding is not None else None
+                    except ModelNotLoadedError as err:
+                        log.warning("Face recognizer model not loaded: %s", err)
+                        embedding_blob = None
+                else:
+                    embedding_blob = None
+
+                safe_filename = f"{uuid.uuid4().hex}.{p_ext}"
+                file_path = os.path.join(upload_dir, safe_filename)
+                with open(file_path, "wb") as f:
+                    f.write(p_bytes)
+                written_files.append(file_path)
+
+                processed_photos.append(
+                    {
+                        "filename": safe_filename,
+                        "metadata": p_meta_copy,
+                        "embedding_blob": embedding_blob,
+                    }
+                )
+
+            # Insert into database in a single transaction
+            db = get_db()
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             cursor = db.execute(
                 "INSERT INTO persons (name, created_at, updated_at) VALUES (?, ?, ?)",
                 (name, now, now),
             )
             person_id = cursor.lastrowid
 
-            img_cursor = db.execute(
-                """
-                INSERT INTO facial_images (person_id, file_path, created_at, metadata)
-                VALUES (?, ?, ?, ?)
-                """,
-                (person_id, safe_filename, now, json.dumps(metadata)),
-            )
-            img_id = img_cursor.lastrowid
-
-            if embedding_blob is not None:
-                db.execute(
+            for photo in processed_photos:
+                img_cursor = db.execute(
                     """
-                    INSERT INTO face_embeddings 
-                    (person_id, facial_image_id, embedding, model_name, model_version, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO facial_images (person_id, file_path, created_at, metadata)
+                    VALUES (?, ?, ?, ?)
                     """,
-                    (person_id, img_id, embedding_blob, "SFace", "2021dec", now),
+                    (person_id, photo["filename"], now, json.dumps(photo["metadata"])),
                 )
+                img_id = img_cursor.lastrowid
+
+                if photo["embedding_blob"] is not None:
+                    db.execute(
+                        """
+                        INSERT INTO face_embeddings 
+                        (person_id, facial_image_id, embedding, model_name, model_version, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (person_id, img_id, photo["embedding_blob"], "SFace", "2021dec", now),
+                    )
 
             db.commit()
+
         except Exception:
+            db = get_db()
             db.rollback()
-            _safe_remove_file(file_path)
-            log.exception("Failed to insert person into database, rolled back and removed file.")
+            for fp in written_files:
+                _safe_remove_file(fp)
+            log.exception("Failed to insert person with photos into database, rolled back.")
             raise
 
         person = PersonService.get_person(person_id)
@@ -471,3 +550,233 @@ class PersonService:
                 }
             )
         return results
+
+    @staticmethod
+    def get_registered_identities_gallery() -> List[Dict[str, Any]]:
+        """Fetch all registered persons and their embeddings grouped by identity,
+        calculating the L2-normalized mean centroid for multi-photo matching."""
+        db = get_db()
+        rows = db.execute(
+            """
+            SELECT fe.person_id, p.name, fe.embedding, fe.facial_image_id, fe.model_name
+            FROM face_embeddings fe
+            JOIN persons p ON fe.person_id = p.id
+            ORDER BY fe.person_id ASC, fe.id ASC
+            """
+        ).fetchall()
+
+        grouped: Dict[int, Dict[str, Any]] = {}
+        for row in rows:
+            pid = row["person_id"]
+            emb = np.frombuffer(row["embedding"], dtype=np.float32).reshape(1, 128)
+            if pid not in grouped:
+                grouped[pid] = {
+                    "person_id": pid,
+                    "name": row["name"],
+                    "embeddings": [],
+                }
+            grouped[pid]["embeddings"].append(emb)
+
+        results = []
+        for pid, data in grouped.items():
+            embs = data["embeddings"]
+            if not embs:
+                continue
+
+            # Calculate L2-normalized mean centroid across all registered photos
+            stacked = np.vstack(embs)
+            mean_vec = np.mean(stacked, axis=0, keepdims=True)
+            norm = np.linalg.norm(mean_vec)
+            centroid = mean_vec / norm if norm > 1e-6 else mean_vec
+
+            results.append(
+                {
+                    "person_id": pid,
+                    "name": data["name"],
+                    "embeddings": embs,
+                    "centroid": centroid,
+                    "photos_count": len(embs),
+                }
+            )
+        return results
+
+    @staticmethod
+    def add_person_photo(
+        person_id: int,
+        image_bytes: bytes,
+        extension: str,
+        metadata: Dict[str, Any],
+        require_face: bool = True,
+    ) -> Dict[str, Any]:
+        """Add an additional facial photo and embedding to an existing person profile."""
+        db = get_db()
+        person_row = db.execute("SELECT id FROM persons WHERE id = ?", (person_id,)).fetchone()
+        if not person_row:
+            raise ValidationError("Person not found.")
+
+        # Check existing count
+        count = db.execute(
+            "SELECT COUNT(*) FROM facial_images WHERE person_id = ?", (person_id,)
+        ).fetchone()[0]
+        if count >= 10:
+            raise ValidationError("Maximum photo limit reached (10 photos max per person).")
+
+        detector = get_face_detector() if require_face else None
+        recognizer = get_face_recognizer() if require_face else None
+        meta_copy = dict(metadata or {})
+        embedding_blob = None
+
+        if require_face:
+            nparr = np.frombuffer(image_bytes, np.uint8)
+            img_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            if img_bgr is None:
+                raise ValidationError(
+                    "Uploaded file could not be decoded as an image for face analysis."
+                )
+
+            faces = detector.detect_faces(img_bgr) if detector else []
+            if not faces:
+                raise ValidationError(
+                    "No face was detected in the uploaded photo. Please provide a clear portrait."
+                )
+            if len(faces) > 1:
+                raise ValidationError(
+                    f"Multiple faces ({len(faces)}) detected. Please upload a portrait containing one person."
+                )
+
+            face_detected = faces[0]
+            meta_copy["face_detected"] = {
+                "box": face_detected["box"],
+                "confidence": face_detected["confidence"],
+            }
+            if recognizer:
+                emb = recognizer.extract_feature(img_bgr, face_detected["raw_face"])
+                embedding_blob = emb.tobytes()
+
+        upload_dir = _get_upload_dir()
+        safe_filename = f"{uuid.uuid4().hex}.{extension}"
+        file_path = os.path.join(upload_dir, safe_filename)
+        with open(file_path, "wb") as f:
+            f.write(image_bytes)
+
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        try:
+            img_cursor = db.execute(
+                """
+                INSERT INTO facial_images (person_id, file_path, created_at, metadata)
+                VALUES (?, ?, ?, ?)
+                """,
+                (person_id, safe_filename, now, json.dumps(meta_copy)),
+            )
+            img_id = img_cursor.lastrowid
+
+            if embedding_blob is not None:
+                db.execute(
+                    """
+                    INSERT INTO face_embeddings 
+                    (person_id, facial_image_id, embedding, model_name, model_version, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (person_id, img_id, embedding_blob, "SFace", "2021dec", now),
+                )
+
+            db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))
+            db.commit()
+        except Exception:
+            db.rollback()
+            _safe_remove_file(file_path)
+            raise
+
+        person = PersonService.get_person(person_id)
+        if not person:
+            raise RuntimeError("Person was updated but could not be retrieved.")
+        return person
+
+    @staticmethod
+    def get_person_images(person_id: int) -> List[Dict[str, Any]]:
+        """List all facial images for a person."""
+        db = get_db()
+        rows = db.execute(
+            """
+            SELECT id, file_path, created_at, metadata
+            FROM facial_images
+            WHERE person_id = ?
+            ORDER BY id ASC
+            """,
+            (person_id,),
+        ).fetchall()
+        result = []
+        for r in rows:
+            meta = None
+            if r["metadata"]:
+                try:
+                    meta = json.loads(r["metadata"])
+                except Exception:
+                    meta = None
+            is_primary = len(result) == 0
+            pose = (meta or {}).get("pose", "frontal" if is_primary else "unspecified")
+            result.append(
+                {
+                    "id": r["id"],
+                    "person_id": person_id,
+                    "url": f"/api/persons/{person_id}/images/{r['id']}",
+                    "created_at": r["created_at"],
+                    "metadata": meta,
+                    "pose": pose,
+                    "is_primary": is_primary,
+                }
+            )
+        return result
+
+    @staticmethod
+    def get_person_image_by_id(person_id: int, image_id: int) -> Optional[Tuple[str, str]]:
+        """Serve a specific facial image for a person."""
+        db = get_db()
+        row = db.execute(
+            "SELECT file_path FROM facial_images WHERE person_id = ? AND id = ?",
+            (person_id, image_id),
+        ).fetchone()
+        if not row or not row["file_path"]:
+            return None
+
+        full_path = _resolve_safe_file_path(row["file_path"])
+        if not full_path or not os.path.isfile(full_path):
+            return None
+
+        mime_type, _ = mimetypes.guess_type(full_path)
+        if not mime_type:
+            mime_type = "image/jpeg"
+        return full_path, mime_type
+
+    @staticmethod
+    def delete_person_image(person_id: int, image_id: int) -> bool:
+        """Delete an individual facial image and its embedding, ensuring at least one remains."""
+        db = get_db()
+        rows = db.execute(
+            "SELECT id, file_path FROM facial_images WHERE person_id = ? ORDER BY id ASC",
+            (person_id,),
+        ).fetchall()
+
+        if len(rows) <= 1:
+            raise ValidationError(
+                "Cannot delete the only reference photo. A person must have at least one photo."
+            )
+
+        target = None
+        for r in rows:
+            if r["id"] == image_id:
+                target = r
+                break
+
+        if not target:
+            return False
+
+        file_path = _resolve_safe_file_path(target["file_path"])
+        db.execute("DELETE FROM facial_images WHERE id = ?", (image_id,))
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))
+        db.commit()
+
+        if file_path:
+            _safe_remove_file(file_path)
+        return True

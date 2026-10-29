@@ -15,6 +15,7 @@ from app.services.recognition_service import RecognitionService
 from app.validators import (
     ValidationError,
     validate_consent,
+    validate_image_bytes,
     validate_image_file,
     validate_person_name,
 )
@@ -59,24 +60,71 @@ def list_persons():
 
 @api_bp.post("/persons")
 def create_person():
-    """Register a new person with name, biometric consent, and facial image."""
-    name_raw = request.form.get("name")
-    consent_raw = request.form.get("consent")
-    file_storage = request.files.get("image")
+    """Register a new person with name, biometric consent, and 1 to 5 facial images ([C2] Issue #27)."""
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        name_raw = data.get("name")
+        consent_raw = data.get("consent")
+        images_raw = data.get("images") or data.get("image")
+        if isinstance(images_raw, str):
+            images_raw = [images_raw]
+    else:
+        data = {}
+        name_raw = request.form.get("name")
+        consent_raw = request.form.get("consent")
+        # Support multiple photos via getlist or individual keys
+        images_raw = request.files.getlist("images")
+        if not images_raw:
+            images_raw = request.files.getlist("image")
+        if not images_raw and "image" in request.files:
+            images_raw = [request.files["image"]]
 
     try:
         name = validate_person_name(name_raw)
         validate_consent(consent_raw)
+
+        if not images_raw or not any(images_raw):
+            return _error_response("An image file is required.", 400)
+
         max_size = current_app.config.get("MAX_IMAGE_SIZE_BYTES", 5 * 1024 * 1024)
         allowed_exts = current_app.config.get(
             "ALLOWED_IMAGE_EXTENSIONS", {"jpg", "jpeg", "png", "webp"}
         )
-        img_bytes, ext, metadata = validate_image_file(file_storage, max_size, allowed_exts)
-    except ValidationError as exc:
-        return _error_response(str(exc), 400)
 
-    try:
-        person = PersonService.create_person(name, img_bytes, ext, metadata)
+        validated_photos = []
+        for idx, item in enumerate(images_raw):
+            if not item:
+                continue
+            if isinstance(item, str):
+                b64_content = item
+                if "," in b64_content:
+                    b64_content = b64_content.split(",", 1)[1]
+                try:
+                    raw_b = base64.b64decode(b64_content)
+                except Exception:
+                    return _error_response(f"Invalid base64 encoding in photo {idx + 1}.", 400)
+                img_bytes, ext, metadata = validate_image_bytes(
+                    raw_b, f"photo_{idx + 1}.jpg", max_size, allowed_exts
+                )
+            else:
+                img_bytes, ext, metadata = validate_image_file(item, max_size, allowed_exts)
+
+            pose_val = request.form.get(f"pose_{idx}") or (
+                data.get(f"pose_{idx}") if request.is_json else None
+            )
+            if pose_val:
+                metadata["pose"] = pose_val
+
+            validated_photos.append((img_bytes, ext, metadata))
+
+        if not validated_photos:
+            return _error_response("An image file is required.", 400)
+
+        if len(validated_photos) > 5:
+            return _error_response("Maximum 5 photos allowed per person enrollment.", 400)
+
+        person = PersonService.create_person(name=name, photos=validated_photos)
+
     except ValidationError as exc:
         return _error_response(str(exc), 400)
     except Exception:
@@ -174,6 +222,93 @@ def get_person_image(person_id: int):
     resp.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
+
+
+@api_bp.get("/persons/<int:person_id>/images")
+def list_person_images(person_id: int):
+    """List all registered facial images for a person ([C2] Issue #27)."""
+    person = PersonService.get_person(person_id)
+    if not person:
+        return _error_response("Person not found.", 404)
+    images = PersonService.get_person_images(person_id)
+    return jsonify({"status": "ok", "person_id": person_id, "images": images})
+
+
+@api_bp.post("/persons/<int:person_id>/images")
+def add_person_image(person_id: int):
+    """Add an additional facial photo and embedding to an existing person ([C2] Issue #27)."""
+    existing = PersonService.get_person(person_id)
+    if not existing:
+        return _error_response("Person not found.", 404)
+
+    file_storage = request.files.get("image")
+    if not file_storage and "images" in request.files:
+        file_storage = request.files.get("images")
+
+    raw_bytes = None
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        img_data = data.get("image")
+        if img_data:
+            if "," in img_data:
+                img_data = img_data.split(",", 1)[1]
+            try:
+                raw_bytes = base64.b64decode(img_data)
+            except Exception:
+                return _error_response("Invalid base64 image data.", 400)
+
+    try:
+        max_size = current_app.config.get("MAX_IMAGE_SIZE_BYTES", 5 * 1024 * 1024)
+        allowed_exts = current_app.config.get(
+            "ALLOWED_IMAGE_EXTENSIONS", {"jpg", "jpeg", "png", "webp"}
+        )
+        if raw_bytes is not None:
+            img_bytes, ext, metadata = validate_image_bytes(
+                raw_bytes, "photo.jpg", max_size, allowed_exts
+            )
+        else:
+            img_bytes, ext, metadata = validate_image_file(file_storage, max_size, allowed_exts)
+
+        pose_val = request.form.get("pose")
+        if pose_val:
+            metadata["pose"] = pose_val
+
+        person = PersonService.add_person_photo(person_id, img_bytes, ext, metadata)
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+    except Exception:
+        current_app.logger.exception("Unexpected error adding photo to person %s", person_id)
+        return _error_response("Could not add photo. Please try again.", 500)
+
+    return jsonify({"status": "ok", "message": "Photo added successfully.", "person": person})
+
+
+@api_bp.get("/persons/<int:person_id>/images/<int:image_id>")
+def get_specific_person_image(person_id: int, image_id: int):
+    """Serve a specific registered facial image file ([C2] Issue #27)."""
+    file_info = PersonService.get_person_image_by_id(person_id, image_id)
+    if not file_info:
+        return _error_response("Image not found.", 404)
+
+    full_path, mime_type = file_info
+    resp = send_file(full_path, mimetype=mime_type, max_age=0)
+    resp.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@api_bp.delete("/persons/<int:person_id>/images/<int:image_id>")
+def delete_specific_person_image(person_id: int, image_id: int):
+    """Delete an individual facial image and its associated embedding ([C2] Issue #27)."""
+    try:
+        deleted = PersonService.delete_person_image(person_id, image_id)
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+
+    if not deleted:
+        return _error_response("Image not found.", 404)
+
+    return jsonify({"status": "ok", "message": "Photo deleted successfully."})
 
 
 @api_bp.post("/recognize")

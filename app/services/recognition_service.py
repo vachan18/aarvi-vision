@@ -53,8 +53,8 @@ class RecognitionService:
                 "message": "No faces detected in the provided image.",
             }
 
-        # 2. Retrieve registered gallery embeddings
-        registered_people = PersonService.get_all_registered_embeddings()
+        # 2. Retrieve registered gallery with multi-photo centroids and exemplars
+        registered_gallery = PersonService.get_registered_identities_gallery()
 
         results: List[Dict[str, Any]] = []
 
@@ -99,17 +99,37 @@ class RecognitionService:
                 )
                 continue
 
-            # Compare probe against registered gallery
+            # Compare probe against registered gallery using multi-embedding matching
             best_person_id: Optional[int] = None
             best_person_name: Optional[str] = None
             highest_similarity: float = -1.0
+            best_match_meta: Dict[str, Any] = {}
 
-            for candidate in registered_people:
-                sim = recognizer.compute_similarity(probe_embedding, candidate["embedding"])
-                if sim > highest_similarity:
-                    highest_similarity = sim
+            for candidate in registered_gallery:
+                # 1. Similarity to normalized mean centroid
+                sim_centroid = recognizer.compute_similarity(
+                    probe_embedding, candidate["centroid"]
+                )
+
+                # 2. Similarity to individual exemplar photos (handles off-angles & expressions)
+                exemplar_sims = [
+                    recognizer.compute_similarity(probe_embedding, emb)
+                    for emb in candidate["embeddings"]
+                ]
+                sim_exemplar_max = max(exemplar_sims) if exemplar_sims else sim_centroid
+
+                # 3. Multi-embedding similarity: maximum of centroid and nearest exemplar
+                candidate_sim = max(sim_centroid, sim_exemplar_max)
+
+                if candidate_sim > highest_similarity:
+                    highest_similarity = candidate_sim
                     best_person_id = candidate["person_id"]
                     best_person_name = candidate["name"]
+                    best_match_meta = {
+                        "photos_count": candidate["photos_count"],
+                        "centroid_sim": round(float(sim_centroid), 4),
+                        "exemplar_sim": round(float(sim_exemplar_max), 4),
+                    }
 
             # Classification based on validated threshold
             # SFace cosine threshold: >= 0.363 -> recognized
@@ -117,11 +137,11 @@ class RecognitionService:
             # < 0.30 -> unknown
             sim_rounded = round(max(0.0, highest_similarity), 4)
 
-            if registered_people and highest_similarity >= cosine_threshold:
+            if registered_gallery and highest_similarity >= cosine_threshold:
                 face_status = "recognized"
                 matched_id = best_person_id
                 matched_name = best_person_name
-            elif registered_people and highest_similarity >= uncertain_threshold:
+            elif registered_gallery and highest_similarity >= uncertain_threshold:
                 face_status = "uncertain"
                 matched_id = None
                 matched_name = "Uncertain"
@@ -139,6 +159,8 @@ class RecognitionService:
                     "name": matched_name,
                     "similarity": sim_rounded,
                     "expression": expression_info,
+                    "multi_photo": best_match_meta.get("photos_count", 1) > 1,
+                    "photos_count": best_match_meta.get("photos_count", 1),
                 }
             )
 
