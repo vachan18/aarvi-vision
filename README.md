@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-3.1.3-black.svg?logo=flask&logoColor=white" alt="Flask 3.1.3" />
   <img src="https://img.shields.io/badge/OpenCV-4.13.0-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
-  <img src="https://img.shields.io/badge/Tests-131%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="131 Passed Tests" />
+  <img src="https://img.shields.io/badge/Tests-135%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="135 Passed Tests" />
   <img src="https://img.shields.io/badge/Accessibility-WCAG%20AA%20%2F%20AAA-blueviolet.svg" alt="WCAG AA/AAA" />
   <img src="https://img.shields.io/badge/Deployment-vachaisoftware.indevs.in-success.svg" alt="Live Deployment" />
 </p>
@@ -89,8 +89,9 @@ The application combines three pre-trained, open-source computer vision models i
   - Vanilla HTML5 semantic structure with strict Content Security Policy (`script-src 'self'`).
   - Accessible CSS3 design system with full Dark/Light theme custom property tokens.
   - Client-side theme manager with `localStorage` persistence, OS `prefers-color-scheme` auto-detection, and cross-tab synchronization.
+  - Smooth page transition animations with CSS View Transitions API (`@view-transition`), enter/exit CSS keyframes, top viewport navigation progress bar, and comprehensive `prefers-reduced-motion` accessibility support.
 - **Audio Feedback:** Web Speech Synthesis API (`window.speechSynthesis`, `SpeechSynthesisUtterance`)
-- **Automated Testing:** Pytest 9.0.3 (**131 automated tests** covering security, computer vision, database, validators, and WCAG AA/AAA contrast ratios)
+- **Automated Testing:** Pytest 9.0.3 (**135 automated tests** covering security, computer vision, database, validators, WCAG AA/AAA contrast ratios, and view transitions)
 
 ---
 

@@ -143,6 +143,7 @@ def test_static_assets_served(client):
     assert client.get("/static/js/manage.js").status_code == 200
     assert client.get("/static/js/recognition.js").status_code == 200
     assert client.get("/static/js/theme.js").status_code == 200
+    assert client.get("/static/js/transitions.js").status_code == 200
 
 
 

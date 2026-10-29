@@ -7,8 +7,12 @@
   <meta name="description" content="An assistive web app that will describe the people and expressions in front of the camera for visually impaired users.">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/transitions.js') }}" defer></script>
 </head>
 <body>
+  <div id="page-progress" class="page-progress" role="progressbar" aria-hidden="true">
+    <div class="page-progress__bar"></div>
+  </div>
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <header class="site-header">
