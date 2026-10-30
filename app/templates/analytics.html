@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Analytics &amp; Insights Dashboard{% endblock %}
+
+{% block content %}
+<div class="page analytics-page">
+  <!-- Header -->
+  <header class="command-header">
+    <div class="command-header__intro">
+      <div class="command-tag">
+        <span class="command-tag__dot" aria-hidden="true"></span>
+        <span>Operational Intelligence &bull; Real-Time Analytics</span>
+      </div>
+      <h1 class="page-title">Analytics &amp; Insights Dashboard</h1>
+      <p class="lead">
+        Aggregated recognition metrics, emotional expression distributions, latency trends, and presence tracking.
+      </p>
+    </div>
+    <div class="command-header__meta">
+      <button type="button" class="btn btn--secondary btn--small" id="refresh-analytics-btn">
+        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Refresh Metrics</span>
+      </button>
+      <a href="{{ url_for('api.analytics_presence_export') }}" class="btn btn--primary btn--small" id="export-all-presence-btn">
+        <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Export Presence Log</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Live Status Region -->
+  <div id="analytics-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
+    <div id="analytics-error" class="banner banner--error" role="alert" hidden>
+      <span class="banner__icon" aria-hidden="true">&#9888;</span>
+      <span id="analytics-error-text"></span>
+    </div>
+  </div>
+
+  <!-- Section 1: Daily Summary Metrics Cards ([G1] Issue #65) -->
+  <section class="analytics-metrics-grid" aria-label="Daily Summary Key Metrics">
+    <!-- Total Recognitions -->
+    <div class="metric-card card" id="card-total-recognitions">
+      <div class="metric-card__header">
+        <span class="metric-card__label">Total Recognitions</span>
+        <span class="badge badge--primary">Today</span>
+      </div>
+      <div class="metric-card__body">
+        <span class="metric-card__value" id="metric-total-recognitions">--</span>
+      </div>
+      <div class="metric-card__footer">
+        <span class="badge metric-card__change" id="metric-total-change">--</span>
+        <span class="metric-card__comparison">vs yesterday</span>
+      </div>
+    </div>
+
+    <!-- Unique People Identified -->
+    <div class="metric-card card" id="card-unique-people">
+      <div class="metric-card__header">
+        <span class="metric-card__label">Unique People</span>
+        <span class="badge badge--success">Identified</span>
+      </div>
+      <div class="metric-card__body">
+        <span class="metric-card__value" id="metric-unique-people">--</span>
+      </div>
+      <div class="metric-card__footer">
+        <span class="badge metric-card__change" id="metric-unique-change">--</span>
+        <span class="metric-card__comparison">vs yesterday</span>
+      </div>
+    </div>
+
+    <!-- Average Match Confidence -->
+    <div class="metric-card card" id="card-avg-confidence">
+      <div class="metric-card__header">
+        <span class="metric-card__label">Avg Match Confidence</span>
+        <span class="badge badge--info">SFace</span>
+      </div>
+      <div class="metric-card__body">
+        <span class="metric-card__value" id="metric-avg-confidence">--</span>
+      </div>
+      <div class="metric-card__footer">
+        <span class="badge metric-card__change" id="metric-confidence-change">--</span>
+        <span class="metric-card__comparison">vs yesterday</span>
+      </div>
+    </div>
+
+    <!-- Peak Activity Hour -->
+    <div class="metric-card card" id="card-peak-hour">
+      <div class="metric-card__header">
+        <span class="metric-card__label">Peak Activity Hour</span>
+        <span class="badge badge--warning">Hourly</span>
+      </div>
+      <div class="metric-card__body">
+        <span class="metric-card__value metric-card__value--compact" id="metric-peak-hour">--</span>
+      </div>
+      <div class="metric-card__footer">
+        <span class="metric-card__subtext" id="metric-peak-count">-- events</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Expression Distribution & Real-Time Latency (2 Columns) -->
+  <div class="analytics-charts-grid">
+    <!-- Left: Expression Distribution ([G2] Issue #66) -->
+    <section class="card chart-panel" aria-labelledby="expression-chart-heading">
+      <div class="panel-header">
+        <div class="panel-header__title-group">
+          <h2 id="expression-chart-heading" class="panel-title">Expression Distribution</h2>
+          <span class="panel-subtitle">Mood &amp; Affective Breakdown</span>
+        </div>
+        <div class="range-selector-group" role="group" aria-label="Select Date Range">
+          <button type="button" class="btn btn--small btn--ghost range-btn" data-range="today">Today</button>
+          <button type="button" class="btn btn--small btn--primary range-btn is-active" data-range="7d">7 Days</button>
+          <button type="button" class="btn btn--small btn--ghost range-btn" data-range="30d">30 Days</button>
+          <button type="button" class="btn btn--small btn--ghost range-btn" data-range="all">All Time</button>
+        </div>
+      </div>
+
+      <div class="expression-chart-container">
+        <!-- SVG Donut Chart Visual -->
+        <div class="expression-donut-wrap">
+          <svg id="expression-donut-svg" class="expression-donut-svg" viewBox="0 0 160 160" role="img" aria-label="Expression distribution donut chart">
+            <circle class="donut-bg" cx="80" cy="80" r="60" fill="none" stroke="var(--line)" stroke-width="24"/>
+            <g id="donut-segments"></g>
+          </svg>
+          <div class="expression-donut-center">
+            <span id="expression-donut-total" class="donut-center-total">--</span>
+            <span class="donut-center-label">Detections</span>
+          </div>
+        </div>
+
+        <!-- Expression Legend / Breakdown List -->
+        <div class="expression-breakdown-list" id="expression-breakdown-list">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Real-Time Latency Trends ([G3] Issue #67) -->
+    <section class="card chart-panel" aria-labelledby="latency-chart-heading">
+      <div class="panel-header">
+        <div class="panel-header__title-group">
+          <h2 id="latency-chart-heading" class="panel-title">System Latency Trends</h2>
+          <span class="panel-subtitle">Rolling 30 Inference Cycles</span>
+        </div>
+        <div class="latency-status-badges">
+          <span class="badge badge--success" id="realtime-fps-badge">-- FPS</span>
+          <span class="badge badge--neutral" id="latency-avg-badge">-- ms avg</span>
+        </div>
+      </div>
+
+      <div class="latency-chart-container">
+        <!-- Latency Threshold Legend -->
+        <div class="latency-legend">
+          <span class="latency-legend-item">
+            <span class="latency-dot latency-dot--detect" aria-hidden="true"></span>
+            Detection (YuNet)
+          </span>
+          <span class="latency-legend-item">
+            <span class="latency-dot latency-dot--recognize" aria-hidden="true"></span>
+            Recognition (SFace)
+          </span>
+          <span class="latency-legend-item">
+            <span class="latency-dot latency-dot--threshold" aria-hidden="true"></span>
+            Threshold (200ms)
+          </span>
+        </div>
+
+        <!-- Latency Trend Sparkline SVG -->
+        <div class="latency-svg-wrap">
+          <svg id="latency-trend-svg" class="latency-trend-svg" viewBox="0 0 400 140" preserveAspectRatio="none" role="img" aria-label="Inference latency trend line graph">
+            <line x1="0" y1="28" x2="400" y2="28" class="latency-threshold-line" stroke-dasharray="4,4"/>
+            <text x="395" y="24" text-anchor="end" class="latency-threshold-text">200ms limit</text>
+            <path id="latency-detect-path" class="latency-path latency-path--detect" d=""/>
+            <path id="latency-total-path" class="latency-path latency-path--total" d=""/>
+            <g id="latency-data-points"></g>
+          </svg>
+        </div>
+
+        <div class="latency-meta-row">
+          <div class="latency-stat">
+            <span class="latency-stat__label">Avg Detection</span>
+            <span class="latency-stat__val" id="stat-avg-detection">-- ms</span>
+          </div>
+          <div class="latency-stat">
+            <span class="latency-stat__label">Avg Recognition</span>
+            <span class="latency-stat__val" id="stat-avg-recognition">-- ms</span>
+          </div>
+          <div class="latency-stat">
+            <span class="latency-stat__label">Latency Spikes</span>
+            <span class="latency-stat__val" id="stat-latency-spikes">0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Section 3: Person Presence & Interaction Timeline ([G4] Issue #68) -->
+  <section class="card presence-panel" aria-labelledby="presence-heading">
+    <div class="panel-header presence-panel-header">
+      <div class="panel-header__title-group">
+        <h2 id="presence-heading" class="panel-title">Person Interaction Timeline &amp; Presence</h2>
+        <span class="panel-subtitle">Attendance, frequency, and chronological sightings</span>
+      </div>
+      <div class="presence-filter-controls">
+        <label for="presence-person-select" class="visually-hidden">Filter by person</label>
+        <select id="presence-person-select" class="form-input form-input--compact">
+          <option value="">All Registered People</option>
+        </select>
+        <label for="presence-search-input" class="visually-hidden">Search person</label>
+        <input 
+          type="search" 
+          id="presence-search-input" 
+          class="form-input form-input--compact" 
+          placeholder="Filter by name..." 
+          aria-label="Filter presence list by name"
+        />
+      </div>
+    </div>
+
+    <!-- Active Filter Banner (when specific person is selected) -->
+    <div id="presence-person-detail-banner" class="presence-detail-banner" hidden>
+      <div class="presence-detail-info">
+        <h3 id="presence-detail-name" class="presence-detail-title">--</h3>
+        <p class="presence-detail-desc" id="presence-detail-desc">--</p>
+      </div>
+      <div class="presence-detail-actions">
+        <button type="button" class="btn btn--small btn--ghost" id="clear-person-filter-btn">
+          Show All People
+        </button>
+        <a href="#" class="btn btn--small btn--secondary" id="export-individual-csv-btn">
+          Export Person CSV
+        </a>
+      </div>
+    </div>
+
+    <!-- Presence List Table / Cards -->
+    <div class="presence-table-wrap">
+      <table class="table presence-table" id="presence-table">
+        <thead>
+          <tr>
+            <th scope="col">Person</th>
+            <th scope="col">Status</th>
+            <th scope="col">Today Sightings</th>
+            <th scope="col">Total Seen</th>
+            <th scope="col">Last Sighted</th>
+            <th scope="col">Hourly Presence (Today)</th>
+            <th scope="col" class="table-actions-header">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="presence-table-body">
+          <!-- Populated via JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty State -->
+    <div id="presence-empty-state" class="empty-state" hidden>
+      <span class="empty-state__icon" aria-hidden="true">&#128100;</span>
+      <h3 class="empty-state__title">No Presence Records Found</h3>
+      <p class="empty-state__description">No individuals have been sighted or match your current search query.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/analytics.js') }}" defer></script>
+{% endblock %}
+

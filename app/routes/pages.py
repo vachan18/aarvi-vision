@@ -46,6 +46,12 @@ def diagnostics():
     return render_template("diagnostics.html", active="diagnostics")
 
 
+@pages_bp.get("/analytics")
+def analytics():
+    """Analytics & Insights Dashboard view ([G1-G4] Issue #64)."""
+    return render_template("analytics.html", active="analytics")
+
+
 @pages_bp.get("/offline")
 def offline():
     """PWA Offline Fallback page ([C11] Issue #36)."""

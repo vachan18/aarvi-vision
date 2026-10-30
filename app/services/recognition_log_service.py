@@ -194,6 +194,12 @@ class RecognitionLogService:
         )
         db.commit()
 
+        try:
+            from app.services.analytics_service import AnalyticsService
+            AnalyticsService.invalidate_metrics_cache()
+        except Exception:
+            pass
+
         log_id = cursor.lastrowid
         key = f"person:{person_id}" if person_id is not None else "person:unknown"
         _LAST_LOGGED[key] = time.time()

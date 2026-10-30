@@ -894,6 +894,80 @@ def admin_status():
     ), 200
 
 
+# ==============================================================================
+# Phase 10: Analytics & Insights Dashboard (G1 - G4)
+# ==============================================================================
+
+@api_bp.get("/analytics/metrics")
+def analytics_metrics():
+    """Retrieve daily summary telemetry metrics with period comparisons ([G1] Issue #65)."""
+    from app.services.analytics_service import AnalyticsService
+    refresh = request.args.get("refresh", "false").lower() in ("true", "1", "yes")
+    metrics = AnalyticsService.get_daily_metrics(force_refresh=refresh)
+    return jsonify(metrics), 200
+
+
+@api_bp.get("/analytics/expressions")
+def analytics_expressions():
+    """Retrieve aggregated emotion and facial expression distribution ([G2] Issue #66)."""
+    from app.services.analytics_service import AnalyticsService
+    date_range = request.args.get("range", "7d")
+    dist = AnalyticsService.get_expression_distribution(date_range=date_range)
+    return jsonify(dist), 200
+
+
+@api_bp.get("/analytics/latency")
+def analytics_latency():
+    """Retrieve rolling inference latency samples and trends ([G3] Issue #67)."""
+    from app.services.analytics_service import AnalyticsService
+    trends = AnalyticsService.get_latency_trends()
+    return jsonify(trends), 200
+
+
+@api_bp.get("/analytics/presence")
+def analytics_presence():
+    """Retrieve individual or global person presence summaries and interaction timelines ([G4] Issue #68)."""
+    from app.services.analytics_service import AnalyticsService
+    person_id_raw = request.args.get("person_id")
+    person_id = None
+    if person_id_raw and str(person_id_raw).strip():
+        try:
+            person_id = int(person_id_raw)
+        except (ValueError, TypeError):
+            return _error_response("Invalid person_id parameter.", 400)
+
+    presence = AnalyticsService.get_presence_overview(person_id=person_id)
+    if presence.get("status") == "error":
+        return _error_response(presence.get("message", "Error"), 404)
+    return jsonify(presence), 200
+
+
+@api_bp.get("/analytics/presence/export")
+def analytics_presence_export():
+    """Export presence and recognition log history as downloadable CSV ([G4] Issue #68)."""
+    from app.services.analytics_service import AnalyticsService
+    person_id_raw = request.args.get("person_id")
+    person_id = None
+    if person_id_raw and str(person_id_raw).strip():
+        try:
+            person_id = int(person_id_raw)
+        except (ValueError, TypeError):
+            return _error_response("Invalid person_id parameter.", 400)
+
+    csv_data = AnalyticsService.export_presence_csv(person_id=person_id)
+    now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    filename = f"presence_log_{person_id}_{now_str}.csv" if person_id else f"presence_log_all_{now_str}.csv"
+
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+        },
+    )
+
+
 
 
 

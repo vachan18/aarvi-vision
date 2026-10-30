@@ -42,14 +42,29 @@ class RecognitionService:
         exp_classifier = get_expression_classifier()
 
         # 1. Detect all faces in frame
+        t_detect_start = time.perf_counter()
         detected_faces = detector.detect_faces(image_bgr)
+        detection_ms = round((time.perf_counter() - t_detect_start) * 1000, 2)
+
         if not detected_faces:
             duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            try:
+                from app.services.analytics_service import AnalyticsService
+                AnalyticsService.record_latency(
+                    total_ms=duration_ms,
+                    detection_ms=detection_ms,
+                    recognition_ms=0.0,
+                    faces_count=0,
+                )
+            except Exception:
+                pass
             return {
                 "status": "ok",
                 "faces_count": 0,
                 "faces": [],
                 "processing_time_ms": duration_ms,
+                "detection_time_ms": detection_ms,
+                "recognition_time_ms": 0.0,
                 "message": "No faces detected in the provided image.",
             }
 
@@ -192,11 +207,26 @@ class RecognitionService:
             )
 
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        recognition_ms = max(0.0, round(duration_ms - detection_ms, 2))
+
+        try:
+            from app.services.analytics_service import AnalyticsService
+            AnalyticsService.record_latency(
+                total_ms=duration_ms,
+                detection_ms=detection_ms,
+                recognition_ms=recognition_ms,
+                faces_count=len(results),
+            )
+        except Exception:
+            pass
+
         return {
             "status": "ok",
             "faces_count": len(results),
             "faces": results,
             "processing_time_ms": duration_ms,
+            "detection_time_ms": detection_ms,
+            "recognition_time_ms": recognition_ms,
         }
 
     recognize_frame = recognize_faces

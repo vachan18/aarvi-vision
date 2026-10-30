@@ -62,3 +62,4 @@ class ConsentService:
             "storage_guarantee": "100% on-device local storage. No external biometric telemetry.",
             "verified": is_verified,
         }
+
