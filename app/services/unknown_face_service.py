@@ -192,3 +192,4 @@ _unknown_tracker = UnknownFaceTracker()
 
 def get_unknown_tracker() -> UnknownFaceTracker:
     return _unknown_tracker
+

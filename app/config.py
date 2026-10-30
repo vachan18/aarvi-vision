@@ -81,9 +81,29 @@ class Config:
     MAX_IMAGE_SIZE_BYTES = _env_int("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
+    # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49)
+    ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*")
+    CORS_MAX_AGE = _env_int("CORS_MAX_AGE", 86400)
+
+    # Remote API Key Authentication ([D7] Issue #48)
+    API_KEY = os.environ.get("API_KEY", "").strip() or None
+
+    # Rate Limiting & DoS Protection ([D3] Issue #44)
+    RATELIMIT_ENABLED = _env_bool("RATELIMIT_ENABLED", True)
+    RATELIMIT_RECOGNIZE_PER_SEC = _env_int("RATELIMIT_RECOGNIZE_PER_SEC", 10)
+    RATELIMIT_PEOPLE_PER_MIN = _env_int("RATELIMIT_PEOPLE_PER_MIN", 30)
+
+    # Frame Queuing & Backpressure Throttling ([D4] Issue #45)
+    FRAME_QUEUE_MAX_SIZE = _env_int("FRAME_QUEUE_MAX_SIZE", 16)
+
+    # WebSocket Real-Time Pipeline ([D1] Issue #42)
+    WS_PORT = _env_int("WS_PORT", 5001)
+    WS_ENABLED = _env_bool("WS_ENABLED", True)
+
 
 class TestingConfig(Config):
     TESTING = True
     DEBUG = False
     SECRET_KEY = "test-only-secret-key"
+    RATELIMIT_ENABLED = False
 

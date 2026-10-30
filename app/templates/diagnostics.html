@@ -143,9 +143,73 @@
           <dt>Database File Size</dt>
           <dd id="diag-dbsize-val">0 KB</dd>
         </div>
+        <div class="results__row">
+          <dt>Schema Migration Version</dt>
+          <dd id="diag-schema-ver-val">v3</dd>
+        </div>
+        <div class="results__row">
+          <dt>Frame Queue Drop Rate</dt>
+          <dd id="diag-queue-droprate-val">0%</dd>
+        </div>
       </dl>
     </section>
   </div>
+
+  <!-- Legacy Embedding Re-indexing Alert ([D6] Issue #47) -->
+  <div id="reindex-alert-banner" class="banner banner--warning" role="alert" style="margin-top: 1.5rem;" hidden>
+    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+      <div>
+        <strong>Legacy Embeddings Detected:</strong> One or more facial embeddings were extracted with an older model signature. Re-indexing is recommended to ensure optimal recognition accuracy.
+      </div>
+      <button type="button" class="btn btn--small btn--primary" id="reindex-embeddings-btn" style="white-space: nowrap; margin-left: 1rem;">
+        Re-index Now
+      </button>
+    </div>
+  </div>
+
+  <!-- Performance Benchmark Card ([D10] Issue #51) -->
+  <section class="card diag-card" style="margin-top: 1.5rem;" aria-labelledby="benchmark-heading">
+    <div class="panel-header">
+      <div class="panel-header__title-group">
+        <h2 id="benchmark-heading" class="panel-title">Inference Performance Benchmark</h2>
+        <span class="panel-subtitle">Latency Profiling &amp; Hardware Acceleration</span>
+      </div>
+      <button type="button" class="btn btn--primary btn--small" id="run-benchmark-btn">
+        Run Hardware Benchmark
+      </button>
+    </div>
+    <p class="diag-model-desc">
+      Profiles detection, landmark alignment, 128D feature embedding, and facial expression analysis over multiple passes to calculate effective FPS and identify acceleration options.
+    </p>
+    <div id="benchmark-results" hidden style="margin-top: 1rem;">
+      <div class="results" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
+          <div style="font-size: 0.85rem; color: var(--color-text-muted);">Throughput</div>
+          <div id="bench-fps-val" style="font-size: 1.5rem; font-weight: 700; color: var(--color-primary);">-- FPS</div>
+        </div>
+        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
+          <div style="font-size: 0.85rem; color: var(--color-text-muted);">Total Latency</div>
+          <div id="bench-latency-val" style="font-size: 1.5rem; font-weight: 700;">-- ms</div>
+        </div>
+        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
+          <div style="font-size: 0.85rem; color: var(--color-text-muted);">YuNet Detection</div>
+          <div id="bench-detect-val" style="font-size: 1.25rem; font-weight: 600;">-- ms</div>
+        </div>
+        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
+          <div style="font-size: 0.85rem; color: var(--color-text-muted);">SFace Embedding</div>
+          <div id="bench-embed-val" style="font-size: 1.25rem; font-weight: 600;">-- ms</div>
+        </div>
+        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
+          <div style="font-size: 0.85rem; color: var(--color-text-muted);">Expression Analysis</div>
+          <div id="bench-expr-val" style="font-size: 1.25rem; font-weight: 600;">-- ms</div>
+        </div>
+      </div>
+      <div id="bench-recommendations-box" style="padding: 1rem; border-left: 3px solid var(--color-primary); background: var(--color-surface-hover); font-size: 0.9rem;">
+        <strong>Hardware Acceleration Recommendations:</strong>
+        <ul id="bench-recommendations-list" style="margin: 0.5rem 0 0 1.25rem; padding: 0;"></ul>
+      </div>
+    </div>
+  </section>
 
   <!-- Maintenance Operations -->
   <section class="card diag-maintenance-card" aria-labelledby="maint-heading">
@@ -176,3 +240,4 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/diagnostics.js') }}" defer></script>
 {% endblock %}
+

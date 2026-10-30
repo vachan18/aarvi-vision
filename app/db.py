@@ -4,6 +4,8 @@ import sqlite3
 from typing import Optional
 from flask import Flask, current_app, g
 
+from app.services.migration_service import MigrationService
+
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS persons (
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS face_embeddings (
     embedding BLOB NOT NULL,
     model_name TEXT NOT NULL,
     model_version TEXT NOT NULL,
+    model_signature TEXT DEFAULT '',
     created_at TEXT NOT NULL,
     FOREIGN KEY (person_id) REFERENCES persons (id) ON DELETE CASCADE,
     FOREIGN KEY (facial_image_id) REFERENCES facial_images (id) ON DELETE CASCADE
@@ -88,6 +91,8 @@ def init_db(app: Flask) -> None:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.executescript(SCHEMA_SQL)
         conn.commit()
+        # Run automated database migrations ([D5] Issue #46)
+        MigrationService.run_migrations(conn)
 
 
 def init_app(app: Flask) -> None:

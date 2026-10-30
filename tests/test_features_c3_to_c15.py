@@ -15,6 +15,7 @@ Covers:
 - [C14] #39: Unknown Face Grouping & Enrollment Suggestions
 - [C15] #40: Auditory Chime / Sound Feedback on Recognition
 """
+
 import io
 import json
 import os
@@ -30,6 +31,7 @@ from app.services.person_service import PersonService
 # C3 (#28): Live Face Count Dashboard Telemetry Widget
 # ==============================================================================
 
+
 def test_c3_dashboard_telemetry_widget_markup(client):
     resp = client.get("/")
     assert resp.status_code == 200
@@ -43,6 +45,7 @@ def test_c3_dashboard_telemetry_widget_markup(client):
 # ==============================================================================
 # C4 (#29): Database Export & Import (Backup & Restore)
 # ==============================================================================
+
 
 def test_c4_database_export_and_import(client, sample_face_bytes):
     # Register a person first
@@ -100,6 +103,7 @@ def test_c4_database_import_rejects_invalid_zip(client):
 # C5 (#30): Accessible Keyboard Shortcuts
 # ==============================================================================
 
+
 def test_c5_keyboard_shortcuts_modal_markup(client):
     resp = client.get("/")
     assert resp.status_code == 200
@@ -114,17 +118,19 @@ def test_c5_keyboard_shortcuts_modal_markup(client):
 # C6 (#31): Camera Device Selector Dropdown
 # ==============================================================================
 
+
 def test_c6_camera_device_selector_markup(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="camera-device-select"' in html
-    assert 'Default Camera' in html
+    assert "Default Camera" in html
 
 
 # ==============================================================================
 # C7 (#32): Visual Recognition Confidence Meter (Radial Dial)
 # ==============================================================================
+
 
 def test_c7_confidence_radial_meter_markup(client):
     resp = client.get("/")
@@ -133,12 +139,13 @@ def test_c7_confidence_radial_meter_markup(client):
     assert 'id="confidence-dial-container"' in html
     assert 'id="confidence-dial-ring"' in html
     assert 'id="confidence-dial-text"' in html
-    assert 'confidence-dial-threshold' in html
+    assert "confidence-dial-threshold" in html
 
 
 # ==============================================================================
 # C8 (#33): Individual Person Profile Detail Page (/person/<id>)
 # ==============================================================================
+
 
 def test_c8_person_detail_page(client, sample_face_bytes):
     # Register a person
@@ -160,7 +167,7 @@ def test_c8_person_detail_page(client, sample_face_bytes):
     assert "Ada Lovelace" in html
     assert 'id="edit-profile-btn"' in html
     assert 'id="delete-profile-btn"' in html
-    assert 'profile-photos-grid' in html
+    assert "profile-photos-grid" in html
 
 
 def test_c8_person_detail_page_404_for_unknown(client):
@@ -171,6 +178,7 @@ def test_c8_person_detail_page_404_for_unknown(client):
 # ==============================================================================
 # C9 (#34): Screenshot / Snapshot Capture on Recognition
 # ==============================================================================
+
 
 def test_c9_snapshot_controls_markup(client):
     resp = client.get("/")
@@ -183,6 +191,7 @@ def test_c9_snapshot_controls_markup(client):
 # ==============================================================================
 # C10 (#35): System Diagnostics & Model Telemetry Page (/diagnostics)
 # ==============================================================================
+
 
 def test_c10_diagnostics_page_and_api(client):
     page_resp = client.get("/diagnostics")
@@ -214,6 +223,7 @@ def test_c10_diagnostics_page_and_api(client):
 # C11 (#36): Progressive Web App (PWA) Offline & Install Support
 # ==============================================================================
 
+
 def test_c11_pwa_manifest_and_offline(client):
     manifest_resp = client.get("/static/manifest.json")
     assert manifest_resp.status_code == 200
@@ -236,6 +246,7 @@ def test_c11_pwa_manifest_and_offline(client):
 # C12 (#37): Onboarding & First-Run Interactive Tutorial
 # ==============================================================================
 
+
 def test_c12_onboarding_tutorial_markup(client):
     resp = client.get("/")
     assert resp.status_code == 200
@@ -250,6 +261,7 @@ def test_c12_onboarding_tutorial_markup(client):
 # ==============================================================================
 # C13 (#38): Batch Identity Registration via Folder / ZIP Upload
 # ==============================================================================
+
 
 def test_c13_batch_identity_registration_from_zip(client, sample_face_bytes):
     # Construct an in-memory ZIP archive with folder structure:
@@ -287,6 +299,7 @@ def test_c13_batch_modal_markup_in_manage(client):
 # ==============================================================================
 # C14 (#39): Unknown Face Grouping & Enrollment Suggestions
 # ==============================================================================
+
 
 def test_c14_unknown_face_grouping_and_suggestions(client):
     tracker = get_unknown_tracker()
@@ -342,17 +355,19 @@ def test_c14_unknown_suggestion_banner_markup(client):
 # C15 (#40): Auditory Chime / Sound Feedback on Recognition
 # ==============================================================================
 
+
 def test_c15_audio_feedback_controls_markup(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="toggle-chimes-enabled"' in html
     assert 'id="chime-volume-slider"' in html
-    assert 'audio_feedback.js' in html
+    assert "audio_feedback.js" in html
 
 
 def test_c15_audio_feedback_script_integrity(app):
     from pathlib import Path
+
     static_dir = Path(app.root_path) / "static" / "js"
     audio_js = static_dir / "audio_feedback.js"
     assert audio_js.exists()

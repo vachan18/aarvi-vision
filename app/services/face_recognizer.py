@@ -18,7 +18,26 @@ class FaceRecognizer:
     def __init__(self, model_path: str) -> None:
         self.model_path = model_path
         self._recognizer: Optional[cv2.FaceRecognizerSF] = None
+        self._model_signature: Optional[str] = None
         self._load_model()
+
+    def get_model_signature(self) -> str:
+        """Return a unique model signature / content hash for embedding versioning ([D6] Issue #47)."""
+        if self._model_signature:
+            return self._model_signature
+        if os.path.isfile(self.model_path):
+            import hashlib
+            h = hashlib.sha256()
+            try:
+                with open(self.model_path, "rb") as f:
+                    for chunk in iter(lambda: f.read(65536), b""):
+                        h.update(chunk)
+                self._model_signature = f"sface-2021dec-{h.hexdigest()[:16]}"
+            except Exception:
+                self._model_signature = "sface-2021dec-custom"
+        else:
+            self._model_signature = "sface-2021dec-default"
+        return self._model_signature
 
     def _load_model(self) -> None:
         if not os.path.isfile(self.model_path):

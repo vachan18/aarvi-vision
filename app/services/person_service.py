@@ -303,13 +303,20 @@ class PersonService:
                 img_id = img_cursor.lastrowid
 
                 if photo["embedding_blob"] is not None:
+                    model_sig = ""
+                    try:
+                        rec = get_face_recognizer()
+                        if rec and hasattr(rec, "get_model_signature"):
+                            model_sig = rec.get_model_signature()
+                    except Exception:
+                        pass
                     db.execute(
                         """
                         INSERT INTO face_embeddings 
-                        (person_id, facial_image_id, embedding, model_name, model_version, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (person_id, img_id, photo["embedding_blob"], "SFace", "2021dec", now),
+                        (person_id, img_id, photo["embedding_blob"], "SFace", "2021dec", model_sig, now),
                     )
 
             db.commit()
@@ -444,13 +451,20 @@ class PersonService:
             # Replace embedding
             db.execute("DELETE FROM face_embeddings WHERE person_id = ?", (person_id,))
             if embedding_blob is not None:
+                model_sig = ""
+                try:
+                    rec = get_face_recognizer()
+                    if rec and hasattr(rec, "get_model_signature"):
+                        model_sig = rec.get_model_signature()
+                except Exception:
+                    pass
                 db.execute(
                     """
                     INSERT INTO face_embeddings 
-                    (person_id, facial_image_id, embedding, model_name, model_version, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (person_id, img_id, embedding_blob, "SFace", "2021dec", now),
+                    (person_id, img_id, embedding_blob, "SFace", "2021dec", model_sig, now),
                 )
 
             db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))
@@ -674,13 +688,20 @@ class PersonService:
             img_id = img_cursor.lastrowid
 
             if embedding_blob is not None:
+                model_sig = ""
+                try:
+                    rec = get_face_recognizer()
+                    if rec and hasattr(rec, "get_model_signature"):
+                        model_sig = rec.get_model_signature()
+                except Exception:
+                    pass
                 db.execute(
                     """
                     INSERT INTO face_embeddings 
-                    (person_id, facial_image_id, embedding, model_name, model_version, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (person_id, img_id, embedding_blob, "SFace", "2021dec", now),
+                    (person_id, img_id, embedding_blob, "SFace", "2021dec", model_sig, now),
                 )
 
             db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))

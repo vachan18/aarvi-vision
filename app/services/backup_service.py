@@ -1,4 +1,5 @@
 """Backup and restore service for database and enrolled facial images ([C4] Issue #29)."""
+
 import hashlib
 import io
 import json
@@ -32,7 +33,9 @@ class BackupService:
         now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         archive_name = f"person_recognition_backup_{now_str}.zip"
 
-        with zipfile.ZipFile(zip_buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        with zipfile.ZipFile(
+            zip_buffer, mode="w", compression=zipfile.ZIP_DEFLATED
+        ) as zf:
             # 1. Safely copy SQLite DB using SQLite backup API to ensure transaction consistency
             db_bytes_io = io.BytesIO()
             src_conn = sqlite3.connect(db_path)
@@ -75,7 +78,9 @@ class BackupService:
 
             # 3. Add manifest with metadata and checksum
             with get_db() as db:
-                person_count = db.execute("SELECT COUNT(*) as cnt FROM persons").fetchone()["cnt"]
+                person_count = db.execute(
+                    "SELECT COUNT(*) as cnt FROM persons"
+                ).fetchone()["cnt"]
 
             manifest = {
                 "format_version": 1,
@@ -93,7 +98,9 @@ class BackupService:
         return zip_buffer, archive_name
 
     @classmethod
-    def import_backup(cls, zip_file_bytes: bytes, mode: str = "restore") -> Dict[str, Any]:
+    def import_backup(
+        cls, zip_file_bytes: bytes, mode: str = "restore"
+    ) -> Dict[str, Any]:
         """Safely restore or merge profiles from an uploaded backup ZIP archive."""
         if not zip_file_bytes:
             raise ValidationError("Backup archive is empty.")
@@ -101,12 +108,16 @@ class BackupService:
         try:
             zf = zipfile.ZipFile(io.BytesIO(zip_file_bytes))
         except zipfile.BadZipFile:
-            raise ValidationError("Invalid ZIP archive. Please upload a valid backup file.")
+            raise ValidationError(
+                "Invalid ZIP archive. Please upload a valid backup file."
+            )
 
         with zf:
             namelist = zf.namelist()
             if "manifest.json" not in namelist:
-                raise ValidationError("Corrupt backup: missing 'manifest.json' metadata.")
+                raise ValidationError(
+                    "Corrupt backup: missing 'manifest.json' metadata."
+                )
             if "people.db" not in namelist:
                 raise ValidationError("Corrupt backup: missing 'people.db' database.")
 
@@ -120,7 +131,9 @@ class BackupService:
             db_bytes = zf.read("people.db")
             actual_hash = hashlib.sha256(db_bytes).hexdigest()
             if expected_hash and actual_hash != expected_hash:
-                raise ValidationError("Database integrity checksum mismatch. The backup file may be corrupt or tampered with.")
+                raise ValidationError(
+                    "Database integrity checksum mismatch. The backup file may be corrupt or tampered with."
+                )
 
             # Validate SQLite integrity before applying
             with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tf:
@@ -132,17 +145,30 @@ class BackupService:
                 integrity_check = test_conn.execute("PRAGMA integrity_check").fetchone()
                 if not integrity_check or integrity_check[0].lower() != "ok":
                     test_conn.close()
-                    raise ValidationError("Database integrity check failed. SQLite file is corrupt.")
+                    raise ValidationError(
+                        "Database integrity check failed. SQLite file is corrupt."
+                    )
 
                 # Ensure expected tables exist
-                tables = {row[0] for row in test_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                tables = {
+                    row[0]
+                    for row in test_conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                }
                 required_tables = {"persons", "facial_images", "face_embeddings"}
                 if not required_tables.issubset(tables):
                     test_conn.close()
-                    raise ValidationError(f"Backup is missing core tables: {required_tables - tables}")
+                    raise ValidationError(
+                        f"Backup is missing core tables: {required_tables - tables}"
+                    )
 
-                restored_person_count = test_conn.execute("SELECT COUNT(*) as cnt FROM persons").fetchone()[0]
-                restored_image_count = test_conn.execute("SELECT COUNT(*) as cnt FROM facial_images").fetchone()[0]
+                restored_person_count = test_conn.execute(
+                    "SELECT COUNT(*) as cnt FROM persons"
+                ).fetchone()[0]
+                restored_image_count = test_conn.execute(
+                    "SELECT COUNT(*) as cnt FROM facial_images"
+                ).fetchone()[0]
                 test_conn.close()
 
                 # Safely extract and replace
@@ -163,9 +189,15 @@ class BackupService:
                     if member.startswith("faces/") and not member.endswith("/"):
                         # Security check against zip slips
                         clean_name = os.path.normpath(member)
-                        if ".." in clean_name or clean_name.startswith("/") or clean_name.startswith("\\"):
+                        if (
+                            ".." in clean_name
+                            or clean_name.startswith("/")
+                            or clean_name.startswith("\\")
+                        ):
                             continue
-                        rel_face_name = clean_name.replace("faces/", "").replace("faces\\", "")
+                        rel_face_name = clean_name.replace("faces/", "").replace(
+                            "faces\\", ""
+                        )
                         dest_file_path = os.path.join(live_upload_dir, rel_face_name)
                         os.makedirs(os.path.dirname(dest_file_path), exist_ok=True)
                         with open(dest_file_path, "wb") as out_f:

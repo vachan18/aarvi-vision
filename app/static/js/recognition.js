@@ -674,6 +674,63 @@
   }
 
   // Single-flight network request with backpressure and stale cancellation
+  // ==========================================================================
+  // [D1] WebSocket Real-Time Video Streaming Pipeline & [D3] Rate Limit Backoff
+  // ==========================================================================
+  var recognitionSocket = null;
+  var wsConnected = false;
+  var rateLimitBackoffMs = 0;
+
+  function initWebSocketStreaming() {
+    if (recognitionSocket && (recognitionSocket.readyState === WebSocket.OPEN || recognitionSocket.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    try {
+      var wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      var wsUrl = wsProtocol + '//' + window.location.hostname + ':5001';
+      recognitionSocket = new WebSocket(wsUrl);
+
+      recognitionSocket.onopen = function () {
+        wsConnected = true;
+        if (recognitionModeBadge && liveInterval) {
+          recognitionModeBadge.textContent = 'Continuous active (WebSocket Real-Time)';
+        }
+      };
+
+      recognitionSocket.onmessage = function (event) {
+        try {
+          var data = JSON.parse(event.data);
+          if (data.status === 'ok') {
+            updateResultsUI(data);
+            drawDetections(data.faces, video.videoWidth, video.videoHeight);
+          }
+        } catch (e) {}
+        isProcessing = false;
+        if (processingIndicator) processingIndicator.hidden = true;
+      };
+
+      recognitionSocket.onerror = function () {
+        wsConnected = false;
+      };
+
+      recognitionSocket.onclose = function () {
+        wsConnected = false;
+      };
+    } catch (e) {
+      wsConnected = false;
+    }
+  }
+
+  function streamFrameOverWebSocket(imageDataUrl) {
+    if (wsConnected && recognitionSocket && recognitionSocket.readyState === WebSocket.OPEN) {
+      isProcessing = true;
+      if (processingIndicator) processingIndicator.hidden = false;
+      recognitionSocket.send(JSON.stringify({ image: imageDataUrl }));
+      return true;
+    }
+    return false;
+  }
+
   async function performRecognition(imageDataUrl, originalWidth, originalHeight) {
     if (isProcessing) return;
     isProcessing = true;
@@ -700,6 +757,15 @@
         body: JSON.stringify({ image: imageDataUrl }),
         signal: abortController.signal,
       });
+
+      if (resp.status === 429) {
+        // [D3] API Rate Limiting & DoS Protection
+        const retryAfterHeader = resp.headers.get('Retry-After');
+        const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
+        rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
+        if (announcement) announcement.textContent = `Server busy. Rate limited, backing off for ${retrySec}s.`;
+        return;
+      }
 
       const data = await resp.json();
 
@@ -745,17 +811,22 @@
 
   function startLiveRecognition() {
     if (liveInterval) clearInterval(liveInterval);
+    initWebSocketStreaming();
     if (recognitionModeBadge) {
       recognitionModeBadge.className = 'badge badge--success';
-      recognitionModeBadge.textContent = 'Continuous active (1.2s)';
+      recognitionModeBadge.textContent = wsConnected
+        ? 'Continuous active (WebSocket Real-Time)'
+        : 'Continuous active (1.2s HTTP)';
     }
     onRecognizeClick();
-    // Controlled, measured 1200ms processing loop with single-flight backpressure
+    // Processing loop: stream over WebSocket or fallback to HTTP POST polling
     liveInterval = setInterval(function () {
       if (!isProcessing) {
         const dataUrl = captureVideoFrame();
         if (dataUrl) {
-          performRecognition(dataUrl, video.videoWidth, video.videoHeight);
+          if (!streamFrameOverWebSocket(dataUrl)) {
+            performRecognition(dataUrl, video.videoWidth, video.videoHeight);
+          }
         }
       }
     }, 1200);
@@ -765,6 +836,13 @@
     if (liveInterval) {
       clearInterval(liveInterval);
       liveInterval = null;
+    }
+    if (recognitionSocket) {
+      try {
+        recognitionSocket.close();
+      } catch (e) {}
+      recognitionSocket = null;
+      wsConnected = false;
     }
     if (activeAbortController) {
       try {
@@ -901,6 +979,15 @@
     try {
       const resp = await fetch('/api/suggestions/unknown');
       if (!resp.ok) return;
+      if (resp.status === 429) {
+        // [D3] API Rate Limiting & DoS Protection
+        const retryAfterHeader = resp.headers.get('Retry-After');
+        const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
+        rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
+        if (announcement) announcement.textContent = `Server busy. Rate limited, backing off for ${retrySec}s.`;
+        return;
+      }
+
       const data = await resp.json();
       const suggestions = data.suggestions || [];
       if (suggestions.length > 0 && unknownBanner) {
@@ -937,7 +1024,16 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: name }),
         });
-        const data = await resp.json();
+        if (resp.status === 429) {
+        // [D3] API Rate Limiting & DoS Protection
+        const retryAfterHeader = resp.headers.get('Retry-After');
+        const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
+        rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
+        if (announcement) announcement.textContent = `Server busy. Rate limited, backing off for ${retrySec}s.`;
+        return;
+      }
+
+      const data = await resp.json();
 
         if (resp.ok && data.status === 'ok') {
           if (unknownBanner) unknownBanner.hidden = true;

@@ -245,3 +245,4 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
         "results": results,
         "skipped": skipped,
     }
+

@@ -15,6 +15,10 @@
   const embeddingsVal = document.getElementById('diag-embeddings-val');
   const logsVal = document.getElementById('diag-logs-val');
   const dbSizeVal = document.getElementById('diag-dbsize-val');
+  const schemaVerVal = document.getElementById('diag-schema-ver-val');
+  const queueDropVal = document.getElementById('diag-queue-droprate-val');
+  const reindexBanner = document.getElementById('reindex-alert-banner');
+  const reindexBtn = document.getElementById('reindex-embeddings-btn');
 
   const diagError = document.getElementById('diag-error');
   const diagErrorText = document.getElementById('diag-error-text');
@@ -23,6 +27,14 @@
 
   const recomputeBtn = document.getElementById('recompute-embeddings-btn');
   const clearCacheBtn = document.getElementById('clear-cache-btn');
+  const runBenchmarkBtn = document.getElementById('run-benchmark-btn');
+  const benchmarkResults = document.getElementById('benchmark-results');
+  const benchFpsVal = document.getElementById('bench-fps-val');
+  const benchLatencyVal = document.getElementById('bench-latency-val');
+  const benchDetectVal = document.getElementById('bench-detect-val');
+  const benchEmbedVal = document.getElementById('bench-embed-val');
+  const benchExprVal = document.getElementById('bench-expr-val');
+  const benchRecsList = document.getElementById('bench-recommendations-list');
 
   function clearFeedback() {
     if (diagError) diagError.hidden = true;
@@ -75,6 +87,28 @@
         if (embeddingsVal) embeddingsVal.textContent = db.embeddings_count || 0;
         if (logsVal) logsVal.textContent = db.logs_count || 0;
         if (dbSizeVal) dbSizeVal.textContent = formatBytes(db.size_bytes);
+
+        // [D5] Migration version
+        if (schemaVerVal) {
+          fetch('/api/database/migrations')
+            .then(r => r.json())
+            .then(m => {
+              if (m.status === 'ok') schemaVerVal.textContent = `v${m.current_version}`;
+            })
+            .catch(() => {});
+        }
+
+        // [D4] Queue drop rate
+        const q = data.request_queue || {};
+        if (queueDropVal) {
+          queueDropVal.textContent = `${q.drop_rate_percent || 0}% (${q.dropped_frames || 0} dropped)`;
+        }
+
+        // [D6] Embedding versioning & re-indexing banner
+        const recognizerMeta = (data.models && data.models.face_recognizer) || {};
+        if (reindexBanner) {
+          reindexBanner.hidden = !recognizerMeta.needs_reindexing;
+        }
       } else {
         showError('Failed to load system diagnostics telemetry.');
       }
@@ -132,6 +166,67 @@
     });
   }
 
+  if (reindexBtn) {
+    reindexBtn.addEventListener('click', async function () {
+      reindexBtn.disabled = true;
+      reindexBtn.textContent = 'Re-indexing...';
+      try {
+        const resp = await fetch('/api/diagnostics/reindex-embeddings', { method: 'POST' });
+        const data = await resp.json();
+        if (resp.status === 200 && data.status === 'ok') {
+          showSuccess(data.message || 'All facial embeddings re-indexed with active model signature.');
+          if (reindexBanner) reindexBanner.hidden = true;
+          loadDiagnostics();
+        } else {
+          showError((data.error && data.error.message) || 'Failed to re-index embeddings.');
+        }
+      } catch {
+        showError('Network error during re-indexing.');
+      } finally {
+        reindexBtn.disabled = false;
+        reindexBtn.textContent = 'Re-index Now';
+      }
+    });
+  }
+
+  if (runBenchmarkBtn) {
+    runBenchmarkBtn.addEventListener('click', async function () {
+      runBenchmarkBtn.disabled = true;
+      runBenchmarkBtn.textContent = 'Benchmarking...';
+      clearFeedback();
+      try {
+        const resp = await fetch('/api/benchmark?iterations=5', { method: 'POST' });
+        const data = await resp.json();
+        if (resp.status === 200 && data.status === 'ok') {
+          if (benchmarkResults) benchmarkResults.hidden = false;
+          if (benchFpsVal) benchFpsVal.textContent = `${data.fps} FPS`;
+          if (benchLatencyVal) benchLatencyVal.textContent = `${data.total_latency.avg_ms} ms`;
+          if (benchDetectVal) benchDetectVal.textContent = `${data.stages.detection.avg_ms} ms`;
+          if (benchEmbedVal) benchEmbedVal.textContent = `${data.stages.face_embedding.avg_ms} ms`;
+          if (benchExprVal) benchExprVal.textContent = `${data.stages.expression_classification.avg_ms} ms`;
+
+          if (benchRecsList) {
+            benchRecsList.innerHTML = '';
+            (data.recommendations || []).forEach(rec => {
+              const li = document.createElement('li');
+              li.textContent = rec;
+              benchRecsList.appendChild(li);
+            });
+          }
+          showSuccess(`Performance benchmark completed across ${data.iterations} iterations (${data.fps} FPS).`);
+        } else {
+          showError((data.error && data.error.message) || 'Benchmark run failed.');
+        }
+      } catch {
+        showError('Network error while running performance benchmark.');
+      } finally {
+        runBenchmarkBtn.disabled = false;
+        runBenchmarkBtn.textContent = 'Run Hardware Benchmark';
+      }
+    });
+  }
+
   // Initial load
   loadDiagnostics();
 })();
+

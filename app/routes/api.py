@@ -19,6 +19,12 @@ from app.validators import (
     validate_image_file,
     validate_person_name,
 )
+from app.auth import is_authenticated
+from app.services.benchmark_service import BenchmarkService
+from app.services.event_bus import get_event_bus
+from app.services.frame_queue import get_frame_queue
+from app.services.migration_service import MigrationService
+from app.services.rate_limiter import get_client_identifier, rate_limit
 
 api_bp = Blueprint("api", __name__)
 
@@ -59,6 +65,7 @@ def list_persons():
 
 
 @api_bp.post("/persons")
+@rate_limit(window_seconds=60.0)
 def create_person():
     """Register a new person with name, biometric consent, and 1 to 5 facial images ([C2] Issue #27)."""
     if request.is_json:
@@ -130,6 +137,8 @@ def create_person():
     except Exception:
         current_app.logger.exception("Unexpected error during person creation.")
         return _error_response("Could not save person profile. Please try again.", 500)
+
+    get_event_bus().publish("person_created", {"person_id": person["id"], "name": person["name"]})
 
     return (
         jsonify({"status": "ok", "message": "Person registered successfully.", "person": person}),
@@ -312,6 +321,7 @@ def delete_specific_person_image(person_id: int, image_id: int):
 
 
 @api_bp.post("/recognize")
+@rate_limit(window_seconds=1.0)
 def recognize():
     """Detect faces and match against registered persons from an image or video frame."""
     raw_bytes = None
@@ -342,7 +352,16 @@ def recognize():
         return _error_response("The provided image could not be decoded for processing.", 400)
 
     try:
-        result = RecognitionService.recognize_faces(img_bgr)
+        client_id = get_client_identifier()
+        app_obj = current_app._get_current_object()
+
+        def _do_recognition():
+            with app_obj.app_context():
+                return RecognitionService.recognize_faces(img_bgr)
+
+        result = get_frame_queue().submit_frame(client_id, _do_recognition)
+        if result is None:
+            return jsonify({"status": "dropped", "message": "Frame dropped due to backpressure."}), 200
 
         # Automatic debounced activity logging ([C1] Issue #26)
         if current_app.config.get("RECOGNITION_LOG_ENABLED", True):
@@ -638,6 +657,81 @@ def clear_unknown_suggestions():
     tracker = get_unknown_tracker()
     count = tracker.clear()
     return jsonify({"status": "ok", "message": f"{count} unknown clusters cleared."}), 200
+
+
+# ==============================================================================
+# Phase 8: Backend & Architecture Improvements (D1 - D10)
+# ==============================================================================
+
+@api_bp.get("/events")
+def events_stream():
+    """Server-Sent Events (SSE) streaming real-time status and alerts ([D2] Issue #43)."""
+    bus = get_event_bus()
+    client_q = bus.subscribe()
+    return Response(
+        bus.stream(client_q),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+@api_bp.get("/auth/verify")
+def auth_verify():
+    """Verify authentication status and API key validity ([D7] Issue #48)."""
+    api_key_configured = bool(current_app.config.get("API_KEY"))
+    authenticated = is_authenticated()
+    return jsonify({
+        "status": "ok",
+        "auth_enabled": api_key_configured,
+        "authenticated": authenticated,
+    }), 200
+
+
+@api_bp.get("/database/migrations")
+def list_migrations():
+    """List applied database schema migrations and current version ([D5] Issue #46)."""
+    from app.db import get_db
+    conn = get_db()
+    current_ver = MigrationService.get_current_version(conn)
+    history = MigrationService.get_migration_history(conn)
+    return jsonify({
+        "status": "ok",
+        "current_version": current_ver,
+        "migrations": history,
+    }), 200
+
+
+@api_bp.post("/diagnostics/reindex-embeddings")
+def reindex_embeddings():
+    """Re-index all legacy facial embeddings with active model signature ([D6] Issue #47)."""
+    try:
+        from app.services.diagnostics_service import DiagnosticsService
+        result = DiagnosticsService.recompute_embeddings()
+        get_event_bus().publish("database_updated", {"action": "reindex_embeddings", "count": result.get("recomputed", 0)})
+        return jsonify(result), 200
+    except Exception:
+        current_app.logger.exception("Error reindexing embeddings.")
+        return _error_response("Failed to re-index facial embeddings.", 500)
+
+
+@api_bp.route("/benchmark", methods=["GET", "POST"])
+def run_performance_benchmark():
+    """Automated Performance Benchmarking Endpoint ([D10] Issue #51)."""
+    try:
+        iterations = int(request.args.get("iterations") or 5)
+        if request.is_json:
+            data = request.get_json(silent=True) or {}
+            iterations = int(data.get("iterations") or iterations)
+        res = BenchmarkService.run_benchmark(iterations=iterations)
+        return jsonify(res), 200
+    except Exception as exc:
+        current_app.logger.exception("Error running performance benchmark: %s", exc)
+        return _error_response(f"Benchmark run failed: {exc}", 500)
+
 
 
 

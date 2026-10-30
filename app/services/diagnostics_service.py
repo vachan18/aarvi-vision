@@ -1,4 +1,6 @@
 """System Diagnostics & Model Telemetry service ([C10] Issue #35)."""
+
+from datetime import datetime, timezone
 import os
 import platform
 import sys
@@ -34,20 +36,47 @@ class DiagnosticsService:
                     uploads_file_count += 1
 
         with get_db() as db:
-            person_count = db.execute("SELECT COUNT(*) as cnt FROM persons").fetchone()["cnt"]
-            image_count = db.execute("SELECT COUNT(*) as cnt FROM facial_images").fetchone()["cnt"]
-            emb_count = db.execute("SELECT COUNT(*) as cnt FROM face_embeddings").fetchone()["cnt"]
-            log_count = db.execute("SELECT COUNT(*) as cnt FROM recognition_logs").fetchone()["cnt"]
+            person_count = db.execute("SELECT COUNT(*) as cnt FROM persons").fetchone()[
+                "cnt"
+            ]
+            image_count = db.execute(
+                "SELECT COUNT(*) as cnt FROM facial_images"
+            ).fetchone()["cnt"]
+            emb_count = db.execute(
+                "SELECT COUNT(*) as cnt FROM face_embeddings"
+            ).fetchone()["cnt"]
+            log_count = db.execute(
+                "SELECT COUNT(*) as cnt FROM recognition_logs"
+            ).fetchone()["cnt"]
 
         # 2. Model runtimes
         detector = get_face_detector()
         recognizer = get_face_recognizer()
         classifier = get_expression_classifier()
 
+        active_sig = (
+            recognizer.get_model_signature()
+            if recognizer and hasattr(recognizer, "get_model_signature")
+            else ""
+        )
+        legacy_count = 0
+        if active_sig:
+            try:
+                with get_db() as db:
+                    legacy_row = db.execute(
+                        "SELECT COUNT(*) as cnt FROM face_embeddings WHERE model_signature != ? OR model_signature IS NULL OR model_signature = ''",
+                        (active_sig,),
+                    ).fetchone()
+                    if legacy_row:
+                        legacy_count = legacy_row["cnt"]
+            except Exception:
+                pass
+
         # 3. Process memory estimation
         memory_mb = 0.0
         try:
             import psutil
+
             process = psutil.Process(os.getpid())
             memory_mb = round(process.memory_info().rss / (1024 * 1024), 2)
         except Exception:
@@ -70,20 +99,37 @@ class DiagnosticsService:
                 "face_detector": {
                     "name": "YuNet",
                     "type": "ONNX Face Detection",
-                    "loaded": getattr(detector, "_detector", None) is not None if detector else False,
+                    "loaded": getattr(detector, "_detector", None) is not None
+                    if detector
+                    else False,
                     "target_resolution": "640x640 / dynamic",
                 },
                 "face_recognizer": {
                     "name": "SFace",
                     "type": "ONNX 128-D Feature Embedding",
-                    "loaded": getattr(recognizer, "_recognizer", None) is not None if recognizer else False,
+                    "loaded": getattr(recognizer, "_recognizer", None) is not None
+                    if recognizer
+                    else False,
                     "metric": "Cosine Similarity (Cutoff >= 0.363)",
+                    "model_signature": active_sig,
+                    "legacy_embeddings_count": legacy_count,
+                    "needs_reindexing": legacy_count > 0,
                 },
                 "expression_classifier": {
                     "name": "MobileFaceNet",
                     "type": "ONNX 7-Class Emotion Softmax",
-                    "loaded": getattr(classifier, "_net", None) is not None if classifier else False,
-                    "classes": ["neutral", "happy", "surprise", "sad", "angry", "disgust", "fearful"],
+                    "loaded": getattr(classifier, "_net", None) is not None
+                    if classifier
+                    else False,
+                    "classes": [
+                        "neutral",
+                        "happy",
+                        "surprise",
+                        "sad",
+                        "angry",
+                        "disgust",
+                        "fearful",
+                    ],
                 },
             },
             "database": {
@@ -98,6 +144,11 @@ class DiagnosticsService:
                     "size_bytes": uploads_size_bytes,
                 },
             },
+            "request_queue": (
+                __import__("app.services.frame_queue", fromlist=["get_frame_queue"])
+                .get_frame_queue()
+                .get_telemetry()
+            ),
         }
 
     @classmethod
@@ -111,14 +162,18 @@ class DiagnosticsService:
         detector = get_face_detector()
         recognizer = get_face_recognizer()
 
-        rows = db.execute("SELECT id, person_id, file_path FROM facial_images").fetchall()
+        rows = db.execute(
+            "SELECT id, person_id, file_path FROM facial_images"
+        ).fetchall()
         recomputed = 0
         skipped = 0
 
         for r in rows:
             img_path = r["file_path"]
             if not os.path.isabs(img_path):
-                img_path = os.path.join(current_app.config["UPLOAD_DIR"], os.path.basename(img_path))
+                img_path = os.path.join(
+                    current_app.config["UPLOAD_DIR"], os.path.basename(img_path)
+                )
 
             if not os.path.exists(img_path):
                 skipped += 1
@@ -138,17 +193,25 @@ class DiagnosticsService:
             embedding = recognizer.extract_feature(img, raw_face)
             embedding_bytes = embedding.astype(np.float32).tobytes()
 
-            # Check if embedding exists
-            existing = db.execute("SELECT id FROM face_embeddings WHERE image_id = ?", (r["id"],)).fetchone()
+            # Check if embedding exists for this facial image
+            existing = db.execute(
+                "SELECT id FROM face_embeddings WHERE facial_image_id = ?", (r["id"],)
+            ).fetchone()
+            sig = (
+                recognizer.get_model_signature()
+                if hasattr(recognizer, "get_model_signature")
+                else "sface-2021dec-default"
+            )
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             if existing:
                 db.execute(
-                    "UPDATE face_embeddings SET embedding = ? WHERE id = ?",
-                    (embedding_bytes, existing["id"]),
+                    "UPDATE face_embeddings SET embedding = ?, model_signature = ?, created_at = ? WHERE id = ?",
+                    (embedding_bytes, sig, now, existing["id"]),
                 )
             else:
                 db.execute(
-                    "INSERT INTO face_embeddings (person_id, image_id, embedding, model_name) VALUES (?, ?, ?, 'SFace')",
-                    (r["person_id"], r["id"], embedding_bytes),
+                    "INSERT INTO face_embeddings (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at) VALUES (?, ?, ?, 'SFace', '2021dec', ?, ?)",
+                    (r["person_id"], r["id"], embedding_bytes, sig, now),
                 )
             recomputed += 1
 
@@ -159,3 +222,6 @@ class DiagnosticsService:
             "recomputed": recomputed,
             "skipped": skipped,
         }
+
+    get_system_telemetry = get_system_diagnostics
+    reindex_embeddings = recompute_embeddings

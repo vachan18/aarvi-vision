@@ -198,3 +198,5 @@ class RecognitionService:
             "faces": results,
             "processing_time_ms": duration_ms,
         }
+
+    recognize_frame = recognize_faces

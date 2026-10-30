@@ -1,0 +1,134 @@
+"""Automated Database Migration System ([D5] Issue #46).
+
+Tracks applied migrations in a `schema_version` table and automatically applies
+pending schema upgrades on startup.
+"""
+import logging
+import sqlite3
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Tuple
+
+logger = logging.getLogger(__name__)
+
+# Registry of migrations: list of (version_int, name_str, migration_fn_or_sql)
+MIGRATIONS: List[Tuple[int, str, Any]] = [
+    (
+        1,
+        "initial_schema_baseline",
+        """
+        -- Baseline tracked in migration system
+        SELECT 1;
+        """,
+    ),
+    (
+        2,
+        "add_model_signature_to_embeddings",
+        """
+        ALTER TABLE face_embeddings ADD COLUMN model_signature TEXT DEFAULT '';
+        """,
+    ),
+    (
+        3,
+        "add_model_signature_index",
+        """
+        CREATE INDEX IF NOT EXISTS idx_face_embeddings_model_sig 
+        ON face_embeddings (model_signature);
+        """,
+    ),
+]
+
+
+class MigrationService:
+    @classmethod
+    def init_version_table(cls, conn: sqlite3.Connection) -> None:
+        """Create schema_version table if it does not already exist."""
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS schema_version (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            );
+            """
+        )
+        conn.commit()
+
+    @classmethod
+    def get_applied_versions(cls, conn: sqlite3.Connection) -> Dict[int, str]:
+        """Return a mapping of version -> applied_at."""
+        cls.init_version_table(conn)
+        cursor = conn.execute("SELECT version, applied_at FROM schema_version ORDER BY version ASC")
+        return {row[0]: row[1] for row in cursor.fetchall()}
+
+    @classmethod
+    def get_current_version(cls, conn: sqlite3.Connection) -> int:
+        """Return the highest applied migration version, or 0 if none."""
+        cls.init_version_table(conn)
+        cursor = conn.execute("SELECT MAX(version) FROM schema_version")
+        val = cursor.fetchone()[0]
+        return val if val is not None else 0
+
+    @classmethod
+    def run_migrations(cls, conn: sqlite3.Connection) -> List[int]:
+        """Apply all pending migrations in order within transactions.
+        
+        Returns the list of newly applied version numbers.
+        """
+        cls.init_version_table(conn)
+        applied = cls.get_applied_versions(conn)
+        newly_applied: List[int] = []
+
+        for version, name, action in MIGRATIONS:
+            if version in applied:
+                continue
+
+            logger.info("Applying database migration %d: %s", version, name)
+            now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+            try:
+                if callable(action):
+                    action(conn)
+                elif isinstance(action, str):
+                    conn.executescript(action)
+                else:
+                    raise ValueError(f"Unsupported migration action type: {type(action)}")
+
+                conn.execute(
+                    "INSERT INTO schema_version (version, name, applied_at) VALUES (?, ?, ?)",
+                    (version, name, now_iso),
+                )
+                conn.commit()
+                newly_applied.append(version)
+                logger.info("Successfully applied migration %d: %s", version, name)
+            except Exception as exc:
+                # Check if failure is due to duplicate column already added manually
+                if "duplicate column name" in str(exc).lower():
+                    logger.warning(
+                        "Column already exists for migration %d (%s), marking as applied: %s",
+                        version,
+                        name,
+                        exc,
+                    )
+                    conn.execute(
+                        "INSERT OR IGNORE INTO schema_version (version, name, applied_at) VALUES (?, ?, ?)",
+                        (version, name, now_iso),
+                    )
+                    conn.commit()
+                    newly_applied.append(version)
+                else:
+                    conn.rollback()
+                    logger.error("Failed to apply migration %d (%s): %s", version, name, exc)
+                    raise
+
+        return newly_applied
+
+    @classmethod
+    def get_migration_history(cls, conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+        """Return all applied migrations with their details."""
+        cls.init_version_table(conn)
+        cursor = conn.execute("SELECT version, name, applied_at FROM schema_version ORDER BY version ASC")
+        return [
+            {"version": row[0], "name": row[1], "applied_at": row[2]}
+            for row in cursor.fetchall()
+        ]
+

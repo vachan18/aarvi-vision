@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-3.1.3-black.svg?logo=flask&logoColor=white" alt="Flask 3.1.3" />
   <img src="https://img.shields.io/badge/OpenCV-4.13.0-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
-  <img src="https://img.shields.io/badge/Tests-171%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="171 Passed Tests" />
+  <img src="https://img.shields.io/badge/Tests-195%20Passed-brightgreen.svg?logo=pytest&logoColor=white" alt="195 Passed Tests" />
   <img src="https://img.shields.io/badge/Accessibility-WCAG%20AA%20%2F%20AAA-blueviolet.svg" alt="WCAG AA/AAA" />
   <img src="https://img.shields.io/badge/Deployment-vachaisoftware.indevs.in-success.svg" alt="Live Deployment" />
 </p>
@@ -293,15 +293,33 @@ To connect your `vachaisoftware.indevs.in` domain:
 
 ---
 
-## 12. Documentation Index
+## 12. Phase 8: Backend & Architecture Improvements (Category D)
 
+Implemented under Parent Epic [#41](https://github.com/vachan18/ai-person-recognition/issues/41):
+
+- **[D1] WebSocket Real-Time Video Streaming Pipeline (#42):** Dedicated bidirectional WebSocket server (`ws://<host>:5001`) accepting raw binary or JSON frames with immediate inference push, plus automatic client fallback to HTTP POST polling.
+- **[D2] Server-Sent Events (SSE) for System Status Updates (#43):** Real-time server push over `/api/events` with automatic reconnect backoff, heartbeats, and live event broadcasting (`person_created`, `database_updated`, `system_status`, `alert`).
+- **[D3] API Rate Limiting & DoS Protection (#44):** In-memory sliding-window rate limiter on `/api/recognize` and `/api/persons` returning standard `429 Too Many Requests` with `Retry-After` headers and client exponential backoff.
+- **[D4] Backend Request Queuing & Backpressure Throttling (#45):** Bounded worker queue with latest-frame priority (conflation) that drops stale unstarted frames under load and exports telemetry metrics to `/api/diagnostics`.
+- **[D5] Automated Database Migration System (#46):** Self-healing versioned migration runner tracking applied migrations in `schema_version`, auto-executing on startup with an inspection API (`/api/database/migrations`).
+- **[D6] Model Embedding Versioning & Automatic Re-indexing (#47):** Cryptographic SHA-256 model signature tracking in `face_embeddings`, startup mismatch detection, UI re-indexing alerts, and one-click vector regeneration (`/api/diagnostics/reindex-embeddings`).
+- **[D7] Optional API Key Authentication for Remote Deployments (#48):** Configurable `API_KEY` supporting `X-API-Key` and `Authorization: Bearer` headers, verification endpoint (`/api/auth/verify`), and zero-config open mode for local use.
+- **[D8] Configurable Cross-Origin Resource Sharing (CORS) (#49):** Flask-CORS integration supporting `ALLOWED_ORIGINS` environment configuration and preflight `OPTIONS` caching headers (`Access-Control-Max-Age`).
+- **[D9] Structured JSON Logging & Observability (#50):** Structured single-line JSON log formatting (`JSONLogFormatter`) with `X-Correlation-ID` request tracing, duration telemetry, and automatic redaction of biometric embeddings and image data URLs.
+- **[D10] Automated Performance Benchmarking Endpoint (#51):** Real-time inference profiler (`/api/benchmark`) profiling detection, alignment, embedding, and expression classification across iterations, calculating FPS, and recommending hardware acceleration (CUDA, OpenVINO, OpenCL).
+
+---
+
+## 13. Documentation Index
+
+- [docs/design.md](docs/design.md): Nordic Clean Health-Tech UI/UX design standards, semantic color tokens, spatial grid, spatial audio pipeline, and WCAG 2.2 AAA accessibility specifications.
 - [docs/architecture.md](docs/architecture.md): Complete system architecture, component breakdown, data flow, API endpoints, and Mermaid diagrams.
 - [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md): Quantitative benchmark data, test environment, threshold analysis, and accessibility audit.
 - [docs/project-report-outline.md](docs/project-report-outline.md): Comprehensive academic project report outline structured according to `MINI PROJECT HCB.pdf`.
 
 ---
 
-## 13. License & Academic Attribution
+## 14. License & Academic Attribution
 
 This project is developed for educational and academic research purposes as part of the College Mini-Project curriculum.
 - Models: SFace, YuNet, and MobileFaceNet are provided by OpenCV Zoo under Apache 2.0 / BSD licensing.
