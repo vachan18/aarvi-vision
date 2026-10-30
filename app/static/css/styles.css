@@ -777,6 +777,114 @@ main:focus {
   70% { opacity: 0; }
 }
 
+/* B9: Camera Boot-Up Scan-Line Animation & HUD Calibration Overlay */
+@keyframes cameraScanlineSweep {
+  0% { top: -5%; }
+  100% { top: 105%; }
+}
+
+.camera-boot-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(10, 15, 29, 0.88) 0%, rgba(4, 7, 15, 0.98) 100%);
+  z-index: 15;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.28s ease-out;
+}
+
+.camera-boot-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.camera-boot-scanline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.85), transparent);
+  box-shadow: 0 0 16px #38bdf8;
+  animation: cameraScanlineSweep 0.65s linear infinite;
+}
+
+.camera-boot-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(14, 165, 233, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(14, 165, 233, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.camera-boot-reticle {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  margin-bottom: 1.25rem;
+}
+
+.reticle-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid #38bdf8;
+}
+
+.reticle-corner--tl { top: 0; left: 0; border-right: none; border-bottom: none; }
+.reticle-corner--tr { top: 0; right: 0; border-left: none; border-bottom: none; }
+.reticle-corner--bl { bottom: 0; left: 0; border-right: none; border-top: none; }
+.reticle-corner--br { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+.reticle-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+}
+
+.reticle-crosshair::before,
+.reticle-crosshair::after {
+  content: '';
+  position: absolute;
+  background: #38bdf8;
+}
+
+.reticle-crosshair::before { top: 6px; left: 0; width: 14px; height: 2px; }
+.reticle-crosshair::after { top: 0; left: 6px; width: 2px; height: 14px; }
+
+.camera-boot-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: "Outfit", monospace, sans-serif;
+  text-align: center;
+}
+
+.boot-hud-line {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #38bdf8;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+}
+
+.boot-hud-status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #34d399;
+}
+
 .stage--booting::before {
   content: '';
   position: absolute;
@@ -825,12 +933,24 @@ main:focus {
   100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
 }
 
-.observation-panel--scanning {
+@keyframes matchBadgeGlow {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.badge--recognized-pulse {
+  animation: matchBadgeGlow 1.2s cubic-bezier(0, 0, 0.2, 1) 2;
+}
+
+.observation-panel--scanning,
+.observation-panel.is-recognized {
   position: relative;
   overflow: hidden;
 }
 
-.observation-panel--scanning::before {
+.observation-panel--scanning::before,
+.observation-panel.is-recognized::after {
   content: '';
   position: absolute;
   top: 0;
@@ -840,13 +960,13 @@ main:focus {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(14, 165, 233, 0.08) 40%,
-    rgba(14, 165, 233, 0.18) 50%,
-    rgba(14, 165, 233, 0.08) 60%,
+    rgba(16, 185, 129, 0.06) 30%,
+    rgba(56, 189, 248, 0.25) 50%,
+    rgba(16, 185, 129, 0.06) 70%,
     transparent 100%
   );
-  animation: scanSweep 0.8s ease-out forwards;
-  z-index: 2;
+  animation: scanSweep 0.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  z-index: 10;
   pointer-events: none;
 }
 
@@ -872,12 +992,15 @@ main:focus {
 
 /* B2: Card Entrance Stagger Animations */
 @keyframes cardEntranceFadeUp {
-  0% { opacity: 0; transform: translateY(24px) scale(0.96); }
+  0% { opacity: 0; transform: translateY(22px) scale(0.96); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.person-card {
-  animation: cardEntranceFadeUp 0.45s ease-out both;
+.person-card,
+.card-entrance {
+  animation: cardEntranceFadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--card-index, 0) * 45ms);
+}
 }
 
 .person-card:nth-child(1) { animation-delay: 0.05s; }
@@ -2122,12 +2245,17 @@ main:focus {
   height: 100%;
   background: var(--primary);
   border-radius: var(--radius-full);
-  transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-  animation: emotionBarGrow 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: width;
 }
 
 @keyframes emotionBarGrow {
   0% { width: 0% !important; }
+}
+
+@keyframes emotionDominantPulse {
+  0%, 100% { filter: brightness(1) drop-shadow(0 0 2px rgba(16, 185, 129, 0.4)); }
+  50% { filter: brightness(1.25) drop-shadow(0 0 8px rgba(16, 185, 129, 0.8)); }
 }
 
 .emotion-bar-fill--happy { background: #34d399; }
@@ -2137,7 +2265,12 @@ main:focus {
 .emotion-bar-fill--fearful { background: #c4b5fd; }
 .emotion-bar-fill--disgust { background: #fbbf24; }
 .emotion-bar-fill--neutral { background: #94a3b8; }
-.emotion-bar-fill--top { background: var(--primary); box-shadow: 0 0 8px var(--primary-glow); }
+.emotion-bar-fill--top,
+.emotion-bar-fill--dominant {
+  background: linear-gradient(90deg, #10b981, #34d399);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+  animation: emotionDominantPulse 1.8s ease-in-out infinite;
+}
 
 /* Technical Diagnostics Panel (Optional / Collapsible) */
 .diagnostics-panel {
@@ -2241,8 +2374,14 @@ main:focus {
   transition: height 0.15s ease, background-color 0.15s ease;
 }
 
+.audio-waveform.is-speaking .waveform-bar,
 .audio-waveform.is-active .waveform-bar {
-  background: var(--primary);
+  background: linear-gradient(180deg, #38bdf8 0%, #10b981 100%);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+  transition: height 0.08s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.audio-waveform.is-active .waveform-bar {
   animation: waveMotion 1s ease-in-out infinite alternate;
 }
 
@@ -2335,10 +2474,31 @@ main:focus {
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   text-decoration: none;
   background: var(--surface-raised);
   color: var(--ink);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.45) 0%, rgba(14, 165, 233, 0.22) 55%, transparent 75%);
+  pointer-events: none;
+  transform: scale(0);
+  animation: buttonRipple 0.55s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+  z-index: 5;
+}
+
+@keyframes buttonRipple {
+  0% { transform: scale(0); opacity: 0.85; }
+  100% { transform: scale(1); opacity: 0; }
 }
 
 .btn:hover:not(:disabled) {
@@ -5384,6 +5544,19 @@ html, body, .history-table-container, .presence-table-wrap, .shortcuts-table, .n
   transform: translateY(-2px);
 }
 
+/* B11: Scroll-Triggered Section Entrance Effects */
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-on-scroll.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .brand-logo__ring,
   .brand-logo__core,
@@ -5391,13 +5564,34 @@ html, body, .history-table-container, .presence-table-wrap, .shortcuts-table, .n
   .empty-state__illustration,
   .empty-state__pulse,
   .empty-state__scan-line,
-  .skeleton {
+  .skeleton,
+  .person-card,
+  .card-entrance,
+  .toast,
+  .modal-overlay,
+  .modal-card,
+  .camera-boot-overlay,
+  .camera-boot-scanline,
+  .audio-waveform .waveform-bar,
+  .emotion-bar-fill,
+  .badge--recognized-pulse,
+  .btn-ripple {
     animation: none !important;
+    transition: none !important;
   }
   .card:hover,
   .person-card:hover,
-  .telemetry-card:hover {
+  .telemetry-card:hover,
+  .btn:active {
     transform: none !important;
+  }
+  .reveal-on-scroll {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .camera-boot-overlay {
+    display: none !important;
   }
 }
 

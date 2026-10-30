@@ -235,7 +235,263 @@
   /**
    * Initialise transition listeners once DOM is ready.
    */
+
+  // ==========================================================================
+  // [B6] Button Press Ripple & Tactile Feedback Handler (#19)
+  // ==========================================================================
+  function initButtonRipples() {
+    document.addEventListener('pointerdown', function (event) {
+      if (prefersReducedMotion()) return;
+
+      var target = event.target;
+      var btn = target && target.closest ? target.closest('.btn, .theme-toggle, .nav-toggle, .modal-close-btn') : null;
+      if (!btn) return;
+
+      var rect = btn.getBoundingClientRect();
+      var size = Math.max(rect.width, rect.height) * 2.2;
+      var x = event.clientX - rect.left - size / 2;
+      var y = event.clientY - rect.top - size / 2;
+
+      var ripple = document.createElement('span');
+      ripple.className = 'btn-ripple';
+      ripple.style.width = Math.round(size) + 'px';
+      ripple.style.height = Math.round(size) + 'px';
+      ripple.style.left = Math.round(x) + 'px';
+      ripple.style.top = Math.round(y) + 'px';
+
+      btn.appendChild(ripple);
+
+      var cleanup = function () {
+        if (ripple.parentNode) {
+          ripple.parentNode.removeChild(ripple);
+        }
+      };
+
+      ripple.addEventListener('animationend', cleanup, false);
+      setTimeout(cleanup, 700);
+    }, { passive: true });
+  }
+
+  // ==========================================================================
+  // [B7] Toast / Notification Slide-In System (#20)
+  // ==========================================================================
+  var TOAST_CONTAINER_ID = 'toast-container';
+
+  function ensureToastContainer() {
+    var container = document.getElementById(TOAST_CONTAINER_ID);
+    if (!container) {
+      container = document.createElement('div');
+      container.id = TOAST_CONTAINER_ID;
+      container.className = 'toast-container';
+      container.setAttribute('aria-live', 'polite');
+      container.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(container);
+    }
+    return container;
+  }
+
+  function showToast(type, title, message, durationMs) {
+    var container = ensureToastContainer();
+    var duration = typeof durationMs === 'number' && durationMs > 0 ? durationMs : 4500;
+    var toastType = type || 'info';
+
+    var toast = document.createElement('div');
+    toast.className = 'toast toast--' + toastType;
+    toast.setAttribute('role', 'alert');
+
+    // Icon
+    var iconSpan = document.createElement('span');
+    iconSpan.className = 'toast__icon';
+    iconSpan.setAttribute('aria-hidden', 'true');
+    var iconMap = {
+      success: '✓',
+      error: '✕',
+      warning: '⚠',
+      info: 'ℹ'
+    };
+    iconSpan.textContent = iconMap[toastType] || 'ℹ';
+    toast.appendChild(iconSpan);
+
+    // Body
+    var body = document.createElement('div');
+    body.className = 'toast__body';
+
+    if (title) {
+      var titleElem = document.createElement('div');
+      titleElem.className = 'toast__title';
+      titleElem.textContent = title;
+      body.appendChild(titleElem);
+    }
+
+    if (message) {
+      var msgElem = document.createElement('div');
+      msgElem.className = 'toast__message';
+      msgElem.textContent = message;
+      body.appendChild(msgElem);
+    }
+    toast.appendChild(body);
+
+    // Close button
+    var closeBtn = document.createElement('button');
+    closeBtn.className = 'toast__close';
+    closeBtn.setAttribute('type', 'button');
+    closeBtn.setAttribute('aria-label', 'Dismiss notification');
+    closeBtn.textContent = '×';
+    toast.appendChild(closeBtn);
+
+    // Progress bar
+    var progressBar = document.createElement('div');
+    progressBar.className = 'toast__progress';
+    progressBar.style.animation = 'toastProgressShrink ' + duration + 'ms linear forwards';
+    toast.appendChild(progressBar);
+
+    var isDismissing = false;
+    var autoTimer = null;
+
+    var dismiss = function () {
+      if (isDismissing) return;
+      isDismissing = true;
+      if (autoTimer) {
+        clearTimeout(autoTimer);
+        autoTimer = null;
+      }
+      toast.classList.add('toast--exiting');
+      setTimeout(function () {
+        if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      }, 300);
+    };
+
+    closeBtn.addEventListener('click', dismiss, false);
+
+    // Pause on hover
+    if (!prefersReducedMotion()) {
+      autoTimer = setTimeout(dismiss, duration);
+
+      toast.addEventListener('mouseenter', function () {
+        if (autoTimer) {
+          clearTimeout(autoTimer);
+          autoTimer = null;
+        }
+        progressBar.style.animationPlayState = 'paused';
+      }, false);
+
+      toast.addEventListener('mouseleave', function () {
+        progressBar.style.animationPlayState = 'running';
+        autoTimer = setTimeout(dismiss, 1800);
+      }, false);
+    } else {
+      autoTimer = setTimeout(dismiss, duration);
+    }
+
+    container.appendChild(toast);
+    return toast;
+  }
+
+  // ==========================================================================
+  // [B8] Modal Open/Close Animated Transitions (#21)
+  // ==========================================================================
+  function openAnimatedModal(modalElement, focusTarget) {
+    if (!modalElement) return;
+    modalElement.classList.remove('modal--closing', 'modal-overlay--closing');
+    modalElement.hidden = false;
+    modalElement.classList.add('is-open');
+
+    if (focusTarget && typeof focusTarget.focus === 'function') {
+      focusTarget.focus();
+    } else {
+      var focusable = modalElement.querySelector('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (focusable) focusable.focus();
+    }
+  }
+
+  function closeAnimatedModal(modalElement, callback) {
+    if (!modalElement) return;
+    if (modalElement.classList.contains('modal-overlay--closing') || modalElement.hidden) return;
+
+    if (prefersReducedMotion()) {
+      modalElement.hidden = true;
+      modalElement.classList.remove('is-open', 'modal--closing', 'modal-overlay--closing');
+      if (typeof callback === 'function') callback();
+      return;
+    }
+
+    modalElement.classList.add('modal-overlay--closing', 'modal--closing');
+    setTimeout(function () {
+      modalElement.hidden = true;
+      modalElement.classList.remove('is-open', 'modal--closing', 'modal-overlay--closing');
+      if (typeof callback === 'function') callback();
+    }, 220);
+  }
+
+  // ==========================================================================
+  // [B11] Scroll-Triggered Section Entrance Effects (#24)
+  // ==========================================================================
+  function animateCounter(counter) {
+    if (!counter) return;
+    var rawTarget = counter.getAttribute('data-counter-target');
+    if (!rawTarget) return;
+
+    var targetNum = parseFloat(rawTarget);
+    if (isNaN(targetNum)) return;
+
+    var duration = 800;
+    var startTime = null;
+    var isFloat = rawTarget.indexOf('.') !== -1;
+    var suffix = counter.getAttribute('data-counter-suffix') || '';
+
+    function step(timestamp) {
+      if (!startTime) startTime = timestamp;
+      var progress = Math.min((timestamp - startTime) / duration, 1);
+      var current = progress * targetNum;
+      counter.textContent = (isFloat ? current.toFixed(1) : Math.round(current)) + suffix;
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        counter.textContent = rawTarget + suffix;
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  function initScrollReveals() {
+    var revealElements = document.querySelectorAll('.reveal-on-scroll');
+    if (revealElements.length === 0) return;
+
+    if (prefersReducedMotion() || typeof window.IntersectionObserver === 'undefined') {
+      for (var i = 0; i < revealElements.length; i++) {
+        revealElements[i].classList.add('is-revealed');
+      }
+      return;
+    }
+
+    var observer = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i];
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          var counters = entry.target.querySelectorAll('[data-counter-target]');
+          for (var c = 0; c < counters.length; c++) {
+            animateCounter(counters[c]);
+          }
+          if (entry.target.hasAttribute('data-counter-target')) {
+            animateCounter(entry.target);
+          }
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
+
+    for (var j = 0; j < revealElements.length; j++) {
+      observer.observe(revealElements[j]);
+    }
+  }
+
   function initTransitions() {
+    // Initialise micro-interaction systems
+    initButtonRipples();
+    initScrollReveals();
     ensureProgressBar();
 
     // Subtle initial completion flourish on page load
@@ -266,11 +522,29 @@
   }
 
   // Expose global controller for programmatic control or automated testing
+  // Global toast & modal API
+  window.showToast = showToast;
+  window.AIToast = {
+    show: showToast,
+    success: function (title, msg, dur) { return showToast('success', title, msg, dur); },
+    error: function (title, msg, dur) { return showToast('error', title, msg, dur); },
+    warning: function (title, msg, dur) { return showToast('warning', title, msg, dur); },
+    info: function (title, msg, dur) { return showToast('info', title, msg, dur); }
+  };
+  window.openAnimatedModal = openAnimatedModal;
+  window.closeAnimatedModal = closeAnimatedModal;
+
+  // Expose global controller for programmatic control or automated testing
   window.__transitions = {
     start: startProgress,
     finish: finishProgress,
     reset: resetTransitions,
     isReducedMotion: prefersReducedMotion,
-    shouldTransition: shouldTransitionLink
+    shouldTransition: shouldTransitionLink,
+    showToast: showToast,
+    openModal: openAnimatedModal,
+    closeModal: closeAnimatedModal,
+    initButtonRipples: initButtonRipples,
+    initScrollReveals: initScrollReveals
   };
 })();

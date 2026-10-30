@@ -16,7 +16,8 @@
     error: document.getElementById('camera-error'),
     start: document.getElementById('start-camera'),
     stop: document.getElementById('stop-camera'),
-    deviceSelect: document.getElementById('camera-device-select')
+    deviceSelect: document.getElementById('camera-device-select'),
+    bootOverlay: document.getElementById('camera-boot-overlay')
   };
 
   var preferredDeviceId = '';
@@ -35,6 +36,30 @@
     error: 'Camera error'
   };
 
+  // Futuristic Camera Start Boot Animation ([B9] Issue #22)
+  function playBootAnimation() {
+    if (!els.bootOverlay) return;
+    var isReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (isReduced) {
+      els.bootOverlay.hidden = true;
+      return;
+    }
+    els.bootOverlay.hidden = false;
+    els.bootOverlay.classList.remove('is-hidden');
+
+    setTimeout(function () {
+      if (els.bootOverlay) {
+        els.bootOverlay.classList.add('is-hidden');
+        setTimeout(function () {
+          if (els.bootOverlay) {
+            els.bootOverlay.hidden = true;
+            els.bootOverlay.classList.remove('is-hidden');
+          }
+        }, 280);
+      }
+    }, 480);
+  }
+
   function setState(state, errorMessage) {
     els.status.setAttribute('data-state', state);
     els.statusText.textContent = STATE_TEXT[state];
@@ -42,6 +67,13 @@
     var showVideo = state === 'on';
     els.video.hidden = !showVideo;
     els.placeholder.hidden = showVideo;
+
+    if (state === 'on') {
+      playBootAnimation();
+    } else if (els.bootOverlay) {
+      els.bootOverlay.hidden = true;
+      els.bootOverlay.classList.remove('is-hidden');
+    }
 
     // Start is available when idle or after an error; Stop whenever a camera
     // is running or a permission request is pending (so the user can cancel).

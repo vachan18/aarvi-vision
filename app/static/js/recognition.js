@@ -117,11 +117,28 @@
     }
   }
 
+  let smoothedBoxes = {};
+  let lastSweepTimestamp = 0;
+
+  function triggerResultSweep() {
+    const now = Date.now();
+    if (now - lastSweepTimestamp < 1200) return;
+    lastSweepTimestamp = now;
+
+    const panel = document.querySelector('.observation-panel');
+    if (panel) {
+      panel.classList.remove('is-recognized', 'observation-panel--scanning');
+      void panel.offsetWidth;
+      panel.classList.add('is-recognized');
+    }
+  }
+
   function clearOverlay() {
     overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
   }
 
   function resetResults() {
+    smoothedBoxes = {};
     clearOverlay();
     if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No faces detected</span>';
     if (resultSimilarity) resultSimilarity.textContent = '—';
@@ -319,15 +336,53 @@
       utterance.pitch = 1.0;
       utterance.lang = 'en-US';
 
+      // Waveform Visualizer Real-Time Amplitude Variance ([B5] Issue #18)
+      let waveformAnimFrame = null;
+      function startWaveformVariance() {
+        if (!audioWaveform) return;
+        audioWaveform.classList.add('is-speaking');
+        const bars = audioWaveform.querySelectorAll('.waveform-bar');
+        if (bars.length === 0) return;
+        if (waveformAnimFrame) return;
+
+        function renderFrame() {
+          if (!audioWaveform || !audioWaveform.classList.contains('is-speaking')) {
+            waveformAnimFrame = null;
+            return;
+          }
+          const t = Date.now() / 130;
+          for (let i = 0; i < bars.length; i++) {
+            const harmonic = Math.sin(t * 1.3 + i * 0.65) * 0.35 + Math.cos(t * 2.2 + i * 0.4) * 0.25;
+            const jitter = (Math.random() - 0.5) * 0.2;
+            const norm = Math.max(0.18, Math.min(1.0, 0.55 + harmonic + jitter));
+            bars[i].style.height = `${Math.round(norm * 26)}px`;
+          }
+          waveformAnimFrame = requestAnimationFrame(renderFrame);
+        }
+        waveformAnimFrame = requestAnimationFrame(renderFrame);
+      }
+
+      function stopWaveformVariance() {
+        if (waveformAnimFrame) {
+          cancelAnimationFrame(waveformAnimFrame);
+          waveformAnimFrame = null;
+        }
+        if (audioWaveform) {
+          audioWaveform.classList.remove('is-speaking');
+          const bars = audioWaveform.querySelectorAll('.waveform-bar');
+          bars.forEach(b => { b.style.height = '6px'; });
+        }
+      }
+
       // Redesign: Animated Audio Waveform hooks
       utterance.onstart = function () {
-        if (audioWaveform) audioWaveform.classList.add('is-speaking');
+        startWaveformVariance();
       };
       utterance.onend = function () {
-        if (audioWaveform) audioWaveform.classList.remove('is-speaking');
+        stopWaveformVariance();
       };
       utterance.onerror = function () {
-        if (audioWaveform) audioWaveform.classList.remove('is-speaking');
+        stopWaveformVariance();
       };
 
       window.speechSynthesis.speak(utterance);
@@ -335,13 +390,17 @@
       lastSpokenTime = Date.now();
     } catch (err) {
       console.warn('SpeechSynthesis error:', err);
-      if (audioWaveform) audioWaveform.classList.remove('is-speaking');
+      if (audioWaveform) {
+        audioWaveform.classList.remove('is-speaking');
+      }
     }
   }
 
   function cancelSpeech() {
     if (audioWaveform) {
       audioWaveform.classList.remove('is-speaking');
+      const bars = audioWaveform.querySelectorAll('.waveform-bar');
+      bars.forEach(b => { b.style.height = '6px'; });
     }
     if (hasSupportedSpeech) {
       try {
@@ -404,17 +463,34 @@
     }
   }
 
-  // Draw overlay annotations with modern HUD corner brackets and landmarks
+  // Draw overlay annotations with modern HUD corner brackets and landmarks ([B4] Issue #17)
   function drawDetections(faces, imageWidth, imageHeight) {
     overlay.width = imageWidth;
     overlay.height = imageHeight;
     clearOverlay();
 
-    faces.forEach(function (face) {
-      const box = face.box;
+    const isReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pulseFactor = isReduced ? 0.5 : (0.5 + 0.5 * Math.sin(Date.now() / 220));
+    const glowBlur = Math.round(6 + pulseFactor * 8);
+
+    faces.forEach(function (face, idx) {
+      const rawBox = face.box;
       const status = face.status;
       const name = face.name || 'Unknown';
       const sim = face.similarity ? (face.similarity * 100).toFixed(0) + '%' : '';
+
+      // Frame-to-frame coordinate smoothing (lerp interpolation)
+      const key = face.person_id ? `person_${face.person_id}` : `face_${idx}`;
+      let box = Object.assign({}, rawBox);
+      if (smoothedBoxes[key] && !isReduced) {
+        const prev = smoothedBoxes[key];
+        const alpha = 0.55;
+        box.x = Math.round(prev.x + (rawBox.x - prev.x) * alpha);
+        box.y = Math.round(prev.y + (rawBox.y - prev.y) * alpha);
+        box.width = Math.round(prev.width + (rawBox.width - prev.width) * alpha);
+        box.height = Math.round(prev.height + (rawBox.height - prev.height) * alpha);
+      }
+      smoothedBoxes[key] = box;
 
       let exprSnippet = '';
       if (face.expression && face.expression.status === 'classified' && face.expression.label) {
@@ -441,13 +517,17 @@
 
       overlayCtx.lineWidth = 1;
       overlayCtx.strokeStyle = color;
+      overlayCtx.shadowBlur = glowBlur;
+      overlayCtx.shadowColor = color;
       overlayCtx.strokeRect(box.x, box.y, box.width, box.height);
 
-      // 2. Draw Futuristic HUD Corner Brackets
+      // 2. Draw Futuristic HUD Corner Brackets (Targeting Reticle)
       const cornerLen = Math.max(12, Math.min(box.width, box.height) * 0.22);
       overlayCtx.lineWidth = Math.max(3, Math.round(imageWidth / 220));
       overlayCtx.strokeStyle = color;
       overlayCtx.lineCap = 'round';
+      overlayCtx.shadowBlur = glowBlur;
+      overlayCtx.shadowColor = color;
 
       // Top-Left corner
       overlayCtx.beginPath();
@@ -476,6 +556,18 @@
       overlayCtx.lineTo(box.x + box.width, box.y + box.height);
       overlayCtx.lineTo(box.x + box.width, box.y + box.height - cornerLen);
       overlayCtx.stroke();
+
+      // Center crosshair tickmarks (Targeting HUD)
+      const cx = Math.round(box.x + box.width / 2);
+      const cy = Math.round(box.y + box.height / 2);
+      const tick = Math.max(5, Math.round(Math.min(box.width, box.height) * 0.05));
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(cx - tick, cy); overlayCtx.lineTo(cx + tick, cy);
+      overlayCtx.moveTo(cx, cy - tick); overlayCtx.lineTo(cx, cy + tick);
+      overlayCtx.stroke();
+
+      // Reset glow blur for landmarks and badges
+      overlayCtx.shadowBlur = 0;
 
       // 3. Draw 5 Facial Landmark Points if available
       if (face.landmarks && Array.isArray(face.landmarks)) {
@@ -545,7 +637,7 @@
     if (recognizedList.length > 0) {
       updateConfidenceDial(recognizedList[0].similarity);
       personHtml = recognizedList
-        .map(f => `<span class="badge badge--success">${f.name} (${(f.similarity * 100).toFixed(0)}%)</span>`)
+        .map(f => `<span class="badge badge--success badge--recognized-pulse">${f.name} (${(f.similarity * 100).toFixed(0)}%)</span>`)
         .join(' ');
       if (resultSimilarity) {
         resultSimilarity.textContent = `${(recognizedList[0].similarity * 100).toFixed(1)}%`;
@@ -553,6 +645,8 @@
       if (window.AIAudioFeedback) {
         window.AIAudioFeedback.playMatch(recognizedList[0].person_id);
       }
+      // Trigger laser-sweep HUD reveal animation ([B3] Issue #16)
+      triggerResultSweep();
     } else if (uncertainList.length > 0) {
       updateConfidenceDial(uncertainList[0].similarity);
       personHtml = `<span class="badge badge--warning">Uncertain match</span>`;
@@ -608,7 +702,7 @@
             return '<div class="emotion-bar-item">' +
               '<span class="emotion-bar-label">' + label + '</span>' +
               '<div class="emotion-bar-track">' +
-                '<div class="emotion-bar-fill' + (isTop ? ' emotion-bar-fill--top' : '') + '" style="width: ' + pct + '%"></div>' +
+                '<div class="emotion-bar-fill' + (isTop ? ' emotion-bar-fill--top emotion-bar-fill--dominant' : '') + '" style="width: ' + pct + '%"></div>' +
               '</div>' +
               '<span class="emotion-bar-pct">' + pct + '%</span>' +
             '</div>';

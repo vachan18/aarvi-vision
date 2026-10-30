@@ -63,6 +63,9 @@
     manageErrorText.textContent = msg;
     manageError.hidden = false;
     manageError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (window.AIToast && typeof window.AIToast.error === 'function') {
+      window.AIToast.error('Action Failed', msg);
+    }
   }
 
   function showSuccess(msg) {
@@ -70,6 +73,9 @@
     manageSuccessText.textContent = msg;
     manageSuccess.hidden = false;
     manageSuccess.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (window.AIToast && typeof window.AIToast.success === 'function') {
+      window.AIToast.success('Success', msg);
+    }
   }
 
   function formatDate(isoString) {
@@ -86,29 +92,43 @@
     }
   }
 
-  // Accessible Modal helpers
+  // Accessible Modal helpers with animated transitions ([B8] Issue #21)
   function openModal(modalElement, focusTarget) {
     lastFocusedElement = document.activeElement;
-    modalElement.hidden = false;
-    modalElement.classList.add('is-open');
-    activeModal = modalElement;
-    if (focusTarget) {
-      focusTarget.focus();
+    if (window.openAnimatedModal) {
+      window.openAnimatedModal(modalElement, focusTarget);
     } else {
-      const focusable = modalElement.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      if (focusable) focusable.focus();
+      modalElement.hidden = false;
+      modalElement.classList.add('is-open');
+      if (focusTarget) {
+        focusTarget.focus();
+      } else {
+        const focusable = modalElement.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        if (focusable) focusable.focus();
+      }
     }
+    activeModal = modalElement;
     document.body.style.overflow = 'hidden';
   }
 
   function closeModal() {
     if (!activeModal) return;
-    activeModal.hidden = true;
-    activeModal.classList.remove('is-open');
+    const modalToClose = activeModal;
     activeModal = null;
     document.body.style.overflow = '';
-    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
-      lastFocusedElement.focus();
+
+    if (window.closeAnimatedModal) {
+      window.closeAnimatedModal(modalToClose, function () {
+        if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+          lastFocusedElement.focus();
+        }
+      });
+    } else {
+      modalToClose.hidden = true;
+      modalToClose.classList.remove('is-open');
+      if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+        lastFocusedElement.focus();
+      }
     }
   }
 
@@ -200,8 +220,10 @@
     peopleGrid.innerHTML = '';
     peopleGrid.hidden = false;
 
-    persons.forEach(function (person) {
+    persons.forEach(function (person, idx) {
       const card = createPersonCard(person);
+      card.style.setProperty('--card-index', idx);
+      card.classList.add('card-entrance');
       peopleGrid.appendChild(card);
     });
   }

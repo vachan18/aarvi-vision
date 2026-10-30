@@ -45,6 +45,22 @@
       <div class="stage" id="camera-stage">
         <video id="camera-video" playsinline muted autoplay hidden aria-label="Live camera preview"></video>
         <canvas id="camera-overlay" class="stage__overlay" aria-hidden="true" hidden></canvas>
+        <!-- Futuristic Camera Boot Animation ([B9] Issue #22) -->
+        <div id="camera-boot-overlay" class="camera-boot-overlay" hidden aria-hidden="true">
+          <div class="camera-boot-scanline"></div>
+          <div class="camera-boot-grid"></div>
+          <div class="camera-boot-reticle">
+            <span class="reticle-corner reticle-corner--tl"></span>
+            <span class="reticle-corner reticle-corner--tr"></span>
+            <span class="reticle-corner reticle-corner--bl"></span>
+            <span class="reticle-corner reticle-corner--br"></span>
+            <span class="reticle-crosshair"></span>
+          </div>
+          <div class="camera-boot-hud">
+            <span class="boot-hud-line">OPTICAL SENSOR CALIBRATION</span>
+            <span class="boot-hud-status">DIAGNOSTICS: NOMINAL &bull; NEURAL PIPELINE READY</span>
+          </div>
+        </div>
         <div class="stage__placeholder" id="camera-placeholder">
           <div class="stage__placeholder-icon-wrap">
             <svg class="stage__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -137,7 +153,7 @@
     <!-- Side Command Panels -->
     <div class="side command-sidebar">
       <!-- 2. Observation Panel (Recognition Results) -->
-      <section class="card observation-panel" aria-labelledby="results-heading">
+      <section class="card observation-panel reveal-on-scroll" aria-labelledby="results-heading">
         <div class="panel-header">
           <h2 id="results-heading" class="panel-title">Recognition results</h2>
           <span class="panel-subtitle">Observation Panel</span>
@@ -245,7 +261,7 @@
       </section>
 
       <!-- 3. Voice Companion (Speech Feedback) -->
-      <section class="card voice-companion" aria-labelledby="speech-heading">
+      <section class="card voice-companion reveal-on-scroll" aria-labelledby="speech-heading">
         <div class="panel-header">
           <div class="panel-header__title-group">
             <h2 id="speech-heading" class="panel-title">Speech feedback</h2>
