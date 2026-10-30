@@ -7,8 +7,14 @@
   <meta name="description" content="An assistive web app that will describe the people and expressions in front of the camera for visually impaired users.">
   <meta name="theme-color" content="#0a0f1d">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/transitions.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/shortcuts.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
@@ -36,8 +42,28 @@
   <header class="site-header">
     <div class="site-header__inner">
       <div class="brand-group">
-        <span class="brand-badge" aria-hidden="true">Vision Command Center</span>
-        <p class="brand">{{ config.APP_NAME }}</p>
+        <div class="brand-logo" aria-hidden="true">
+          <svg class="brand-logo__svg" viewBox="0 0 36 36" fill="none">
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0ea5e9"/>
+                <stop offset="100%" stop-color="#14b8a6"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="32" height="32" rx="8" class="brand-logo__bg"/>
+            <path class="brand-logo__bracket brand-logo__bracket--tl" d="M8 13V9a1 1 0 0 1 1-1h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="brand-logo__bracket brand-logo__bracket--tr" d="M23 8h4a1 1 0 0 1 1 1v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="brand-logo__bracket brand-logo__bracket--br" d="M28 23v4a1 1 0 0 1-1 1h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="brand-logo__bracket brand-logo__bracket--bl" d="M13 28H9a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle class="brand-logo__ring" cx="18" cy="18" r="6" stroke="url(#logoGrad)" stroke-width="1.8"/>
+            <circle class="brand-logo__core" cx="18" cy="18" r="2.5" fill="#38bdf8"/>
+            <line class="brand-logo__scan-line" x1="9" y1="18" x2="27" y2="18" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-badge" aria-hidden="true">Vision Command Center</span>
+          <p class="brand">{{ config.APP_NAME }}</p>
+        </div>
       </div>
       <nav aria-label="Main">
         <ul class="nav">
@@ -68,9 +94,35 @@
           <span class="status-dot status-dot--ready" aria-hidden="true"></span>
           <span class="status-label">Local Processing</span>
         </div>
+        <button type="button" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer">
+          <span class="nav-toggle__bar" aria-hidden="true"></span>
+          <span class="nav-toggle__bar" aria-hidden="true"></span>
+          <span class="nav-toggle__bar" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- Mobile Navigation Drawer & Backdrop ([A8] Issue #10) -->
+  <div id="nav-backdrop" class="nav-backdrop" aria-hidden="true"></div>
+  <aside id="mobile-nav-drawer" class="nav-drawer" aria-label="Mobile Navigation" hidden>
+    <div class="nav-drawer__header">
+      <div class="brand-group">
+        <span class="brand-badge">Navigation Menu</span>
+        <p class="brand">{{ config.APP_NAME }}</p>
+      </div>
+      <button type="button" id="close-nav-drawer-btn" class="nav-drawer__close" aria-label="Close navigation menu">&times;</button>
+    </div>
+    <nav class="nav-drawer__nav" aria-label="Mobile Main">
+      <ul class="nav-drawer__list">
+        <li><a href="{{ url_for('pages.dashboard') }}" class="nav-drawer__link{% if active == 'dashboard' %} is-active{% endif %}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a></li>
+        <li><a href="{{ url_for('pages.register_person') }}" class="nav-drawer__link{% if active == 'register' %} is-active{% endif %}"{% if active == 'register' %} aria-current="page"{% endif %}>Register Person</a></li>
+        <li><a href="{{ url_for('pages.manage_people') }}" class="nav-drawer__link{% if active == 'manage' %} is-active{% endif %}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
+        <li><a href="{{ url_for('pages.history') }}" class="nav-drawer__link{% if active == 'history' %} is-active{% endif %}"{% if active == 'history' %} aria-current="page"{% endif %}>History</a></li>
+        <li><a href="{{ url_for('pages.analytics') }}" class="nav-drawer__link{% if active == 'analytics' %} is-active{% endif %}"{% if active == 'analytics' %} aria-current="page"{% endif %}>Analytics</a></li>
+      </ul>
+    </nav>
+  </aside>
 
   <main id="main" tabindex="-1">
     {% block content %}{% endblock %}

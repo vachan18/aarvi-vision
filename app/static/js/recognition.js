@@ -574,9 +574,10 @@
     if (resultExpression && faces.length > 0) {
       const primaryExpr = faces[0].expression;
       if (primaryExpr && primaryExpr.status === 'classified' && primaryExpr.label) {
+        const exprKey = primaryExpr.label.toLowerCase();
         const exprName = primaryExpr.label.charAt(0).toUpperCase() + primaryExpr.label.slice(1);
         const exprPct = (primaryExpr.confidence * 100).toFixed(0);
-        resultExpression.innerHTML = `<span class="badge badge--success">${exprName} (${exprPct}%)</span>`;
+        resultExpression.innerHTML = `<span class="badge badge--expr-${exprKey}">${exprName} (${exprPct}%)</span>`;
       } else if (primaryExpr && primaryExpr.status === 'uncertain') {
         const candidate = primaryExpr.candidate ? ` (${primaryExpr.candidate})` : '';
         resultExpression.innerHTML = `<span class="badge badge--warning">Uncertain${candidate}</span>`;
@@ -641,9 +642,10 @@
 
         let exprBadge = '';
         if (face.expression && face.expression.status === 'classified' && face.expression.label) {
+          const exprKey = face.expression.label.toLowerCase();
           const exprName = face.expression.label.charAt(0).toUpperCase() + face.expression.label.slice(1);
           const exprPct = (face.expression.confidence * 100).toFixed(0);
-          exprBadge = `<span class="badge badge--success">${exprName} (${exprPct}%)</span>`;
+          exprBadge = `<span class="badge badge--expr-${exprKey}">${exprName} (${exprPct}%)</span>`;
         } else if (face.expression && face.expression.status === 'uncertain') {
           exprBadge = `<span class="badge badge--warning">Expression uncertain</span>`;
         } else {

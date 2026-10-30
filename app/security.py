@@ -25,10 +25,11 @@ def register_security_headers(app: Flask) -> None:
         csp_directives = [
             "default-src 'self'",
             script_src,
-            "style-src 'self'",
+            "style-src 'self' https://fonts.googleapis.com",
             "img-src 'self' data:",
             "media-src 'self' blob:",
             "connect-src 'self' ws: wss:",
+            "font-src 'self' https://fonts.gstatic.com data:",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
