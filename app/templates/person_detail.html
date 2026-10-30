@@ -73,6 +73,57 @@
         </dl>
       </section>
 
+      <!-- Biometric Consent & Retention Governance ([E3] Issue #55, [E4] Issue #56) -->
+      <section class="card profile-card" aria-labelledby="consent-retention-heading">
+        <div class="panel-header">
+          <h2 id="consent-retention-heading" class="panel-title">Privacy &amp; Data Governance</h2>
+          {% if person.is_guest %}
+          <span class="badge badge--warning">Guest / Visitor</span>
+          {% else %}
+          <span class="badge badge--primary">Standard Profile</span>
+          {% endif %}
+        </div>
+        <dl class="results profile-meta-list">
+          <div class="results__row">
+            <dt>Biometric Consent</dt>
+            <dd>
+              {% if person.consent_given_at %}
+              <span class="badge badge--success">&#10003; Verified {{ person.consent_version or 'v1.0' }}</span>
+              {% else %}
+              <span class="badge badge--neutral">Recorded at Registration</span>
+              {% endif %}
+            </dd>
+          </div>
+          {% if person.consent_given_at %}
+          <div class="results__row">
+            <dt>Consent Timestamp</dt>
+            <dd>{{ person.consent_given_at.replace('T', ' ')[:19] }}</dd>
+          </div>
+          {% endif %}
+          {% if person.consent_policy_hash %}
+          <div class="results__row">
+            <dt>Policy SHA-256</dt>
+            <dd><code class="consent-code">{{ person.consent_policy_hash[:16] }}&hellip;</code></dd>
+          </div>
+          {% endif %}
+          <div class="results__row">
+            <dt>Data Retention Expiry</dt>
+            <dd>
+              {% if person.expires_at %}
+                <span class="badge badge--warning">{{ person.expires_at[:10] }}</span>
+              {% else %}
+                <span class="badge badge--neutral">Never (Permanent)</span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        <div class="consent-actions-row">
+          <a href="/api/persons/{{ person.id }}/consent" target="_blank" rel="noopener" class="btn btn--secondary btn--small">
+            Export Consent Certificate
+          </a>
+        </div>
+      </section>
+
       <!-- Enrolled Reference Photos Gallery -->
       <section class="card profile-card" aria-labelledby="gallery-heading">
         <div class="panel-header">
@@ -222,6 +273,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/person_detail.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/person_detail.js') }}" defer></script>
 {% endblock %}
 

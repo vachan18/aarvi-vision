@@ -100,6 +100,15 @@ class Config:
     WS_PORT = _env_int("WS_PORT", 5001)
     WS_ENABLED = _env_bool("WS_ENABLED", True)
 
+    # Face Photo Encryption at Rest (AES-256-GCM) ([E2] Issue #54)
+    ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY", "").strip() or None
+
+    # Automated Data Retention & Auto-Purge Policy ([E3] Issue #55)
+    DATA_RETENTION_DAYS = _env_int("DATA_RETENTION_DAYS", 0)
+
+    # Session-Based Access Control & Admin Passcode ([E5] Issue #57)
+    ADMIN_PASSCODE = os.environ.get("ADMIN_PASSCODE", "").strip() or None
+
 
 class TestingConfig(Config):
     TESTING = True

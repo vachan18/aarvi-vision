@@ -22,7 +22,7 @@ def test_theme_toggle_markup_in_all_templates(client):
         html = client.get(path).get_data(as_text=True)
 
         # theme.js in <head>
-        assert '<script src="/static/js/theme.js"></script>' in html
+        assert re.search(r'<script[^>]*src="/static/js/theme\.js"', html)
 
         # theme-toggle button with accessibility attributes
         assert 'id="theme-toggle"' in html

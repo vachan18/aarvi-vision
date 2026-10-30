@@ -280,7 +280,7 @@ def test_history_html_page_rendering_and_csp(client):
     assert 'id="export-csv-btn"' in html
     assert 'id="clear-logs-btn"' in html
     assert 'id="clear-modal"' in html
-    assert '<script src="/static/js/history.js" defer></script>' in html
+    assert re.search(r'<script[^>]*src="/static/js/history\.js"[^>]*defer', html)
 
     # Strict CSP: no inline script execution or style attributes
     assert not re.search(r"<script(?![^>]*\bsrc=)", html)

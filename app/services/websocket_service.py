@@ -127,8 +127,10 @@ class RecognitionWebSocketServer:
             return
         self._thread = threading.Thread(target=self._run_server, daemon=True, name="ws-server")
         self._thread.start()
-        # Give server a moment to bind
-        time.sleep(0.1)
+        # Wait up to 1.5s for the server loop to bind and report running
+        start_wait = time.time()
+        while not self._running and (time.time() - start_wait < 1.5):
+            time.sleep(0.02)
 
     def stop(self) -> None:
         """Gracefully shut down the WebSocket server."""

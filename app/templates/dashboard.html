@@ -329,6 +329,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/camera.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/recognition.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/camera.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/recognition.js') }}" defer></script>
 {% endblock %}

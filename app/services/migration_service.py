@@ -35,6 +35,25 @@ MIGRATIONS: List[Tuple[int, str, Any]] = [
         ON face_embeddings (model_signature);
         """,
     ),
+    (
+        4,
+        "add_retention_and_guest_fields",
+        """
+        ALTER TABLE persons ADD COLUMN is_guest INTEGER DEFAULT 0;
+        ALTER TABLE persons ADD COLUMN expires_at TEXT;
+        CREATE INDEX IF NOT EXISTS idx_persons_expires_at ON persons (expires_at);
+        """,
+    ),
+    (
+        5,
+        "add_consent_audit_fields",
+        """
+        ALTER TABLE persons ADD COLUMN consent_given_at TEXT;
+        ALTER TABLE persons ADD COLUMN consent_version TEXT DEFAULT 'v1.0';
+        ALTER TABLE persons ADD COLUMN consent_policy_hash TEXT;
+        ALTER TABLE persons ADD COLUMN client_ip_hash TEXT;
+        """,
+    ),
 ]
 
 

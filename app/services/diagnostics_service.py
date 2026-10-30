@@ -179,7 +179,14 @@ class DiagnosticsService:
                 skipped += 1
                 continue
 
-            img = cv2.imread(img_path)
+            from app.services.image_encryption_service import ImageEncryptionService
+            try:
+                raw_data = ImageEncryptionService.read_image_file(img_path)
+                nparr = np.frombuffer(raw_data, np.uint8)
+                img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            except Exception:
+                img = None
+
             if img is None:
                 skipped += 1
                 continue

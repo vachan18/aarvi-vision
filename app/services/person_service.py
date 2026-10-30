@@ -12,8 +12,11 @@ import numpy as np
 from flask import current_app
 
 from app.db import get_db
+from app.services.consent_service import ConsentService
 from app.services.face_detector import FaceDetector, ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import FaceRecognizer, get_face_recognizer
+from app.services.image_encryption_service import ImageEncryptionService
+from app.services.retention_service import RetentionService
 from app.validators import ValidationError
 
 log = logging.getLogger(__name__)
@@ -67,6 +70,10 @@ class PersonService:
             SELECT 
                 p.id, 
                 p.name, 
+                COALESCE(p.is_guest, 0) AS is_guest,
+                p.expires_at,
+                p.consent_given_at,
+                p.consent_version,
                 p.created_at, 
                 p.updated_at,
                 (SELECT id FROM facial_images WHERE person_id = p.id ORDER BY id ASC LIMIT 1) AS image_id,
@@ -91,6 +98,10 @@ class PersonService:
                 {
                     "id": row["id"],
                     "name": row["name"],
+                    "is_guest": bool(row["is_guest"]),
+                    "expires_at": row["expires_at"],
+                    "consent_given_at": row["consent_given_at"],
+                    "consent_version": row["consent_version"],
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                     "has_image": has_image,
@@ -112,6 +123,12 @@ class PersonService:
             SELECT 
                 p.id, 
                 p.name, 
+                COALESCE(p.is_guest, 0) AS is_guest,
+                p.expires_at,
+                p.consent_given_at,
+                p.consent_version,
+                p.consent_policy_hash,
+                p.client_ip_hash,
                 p.created_at, 
                 p.updated_at,
                 (SELECT id FROM facial_images WHERE person_id = p.id ORDER BY id ASC LIMIT 1) AS image_id,
@@ -168,6 +185,12 @@ class PersonService:
         return {
             "id": row["id"],
             "name": row["name"],
+            "is_guest": bool(row["is_guest"]),
+            "expires_at": row["expires_at"],
+            "consent_given_at": row["consent_given_at"],
+            "consent_version": row["consent_version"],
+            "consent_policy_hash": row["consent_policy_hash"],
+            "client_ip_hash": row["client_ip_hash"],
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "has_image": has_image,
@@ -189,6 +212,10 @@ class PersonService:
         require_face: bool = True,
         photos: Optional[List[Tuple[bytes, str, Dict[str, Any]]]] = None,
         photo_list: Optional[List[Tuple[bytes, str, Dict[str, Any]]]] = None,
+        is_guest: bool = False,
+        expires_in_days: Optional[int] = None,
+        expires_at: Optional[str] = None,
+        client_ip: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Create a new person record, validate face presence, and store embeddings transactionally.
         Supports single photo or multi-photo registration (1 to 5 photos).
@@ -271,8 +298,8 @@ class PersonService:
 
                 safe_filename = f"{uuid.uuid4().hex}.{p_ext}"
                 file_path = os.path.join(upload_dir, safe_filename)
-                with open(file_path, "wb") as f:
-                    f.write(p_bytes)
+                # Encrypt facial photo at rest with AES-256-GCM ([E2] Issue #54)
+                ImageEncryptionService.write_encrypted_image(file_path, p_bytes)
                 written_files.append(file_path)
 
                 processed_photos.append(
@@ -286,9 +313,28 @@ class PersonService:
             # Insert into database in a single transaction
             db = get_db()
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            expires_at_val = RetentionService.calculate_expiration(
+                is_guest=is_guest, expires_in_days=expires_in_days, expires_at=expires_at
+            )
+            consent_rec = ConsentService.build_consent_record(client_ip=client_ip)
+
             cursor = db.execute(
-                "INSERT INTO persons (name, created_at, updated_at) VALUES (?, ?, ?)",
-                (name, now, now),
+                """
+                INSERT INTO persons 
+                (name, is_guest, expires_at, consent_given_at, consent_version, consent_policy_hash, client_ip_hash, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    name,
+                    int(is_guest),
+                    expires_at_val,
+                    consent_rec["consent_given_at"],
+                    consent_rec["consent_version"],
+                    consent_rec["consent_policy_hash"],
+                    consent_rec["client_ip_hash"],
+                    now,
+                    now,
+                ),
             )
             person_id = cursor.lastrowid
 
@@ -420,8 +466,8 @@ class PersonService:
         new_filename = f"{uuid.uuid4().hex}.{extension}"
         new_file_path = os.path.join(upload_dir, new_filename)
 
-        with open(new_file_path, "wb") as f:
-            f.write(image_bytes)
+        # Encrypt replacement photo at rest with AES-256-GCM ([E2] Issue #54)
+        ImageEncryptionService.write_encrypted_image(new_file_path, image_bytes)
 
         if face_info:
             metadata["face_detected"] = face_info
@@ -673,8 +719,8 @@ class PersonService:
         upload_dir = _get_upload_dir()
         safe_filename = f"{uuid.uuid4().hex}.{extension}"
         file_path = os.path.join(upload_dir, safe_filename)
-        with open(file_path, "wb") as f:
-            f.write(image_bytes)
+        # Encrypt added photo at rest with AES-256-GCM ([E2] Issue #54)
+        ImageEncryptionService.write_encrypted_image(file_path, image_bytes)
 
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         try:

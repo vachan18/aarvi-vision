@@ -1,28 +1,40 @@
-"""Response headers that protect privacy and limit what the page can do."""
-from flask import Flask, Response, request
+"""Response headers that protect privacy, enforce CSP nonces, and limit browser capabilities."""
+import secrets
+from flask import Flask, Response, g, request
 
-# Everything is served from this origin: no CDNs, fonts, or third-party scripts.
-# Camera frames never leave the browser in this phase, so connect-src is 'self'.
-CONTENT_SECURITY_POLICY = "; ".join(
-    [
-        "default-src 'self'",
-        "script-src 'self'",
-        "style-src 'self'",
-        "img-src 'self' data:",
-        "media-src 'self' blob:",
-        "connect-src 'self'",
-        "object-src 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-    ]
-)
+
+def generate_csp_nonce() -> str:
+    """Generate cryptographically secure random nonce per HTTP request ([E1] Issue #53)."""
+    return secrets.token_urlsafe(16)
 
 
 def register_security_headers(app: Flask) -> None:
+    @app.before_request
+    def attach_nonce():
+        g.csp_nonce = generate_csp_nonce()
+
+    @app.context_processor
+    def inject_csp_nonce():
+        return dict(csp_nonce=getattr(g, "csp_nonce", ""))
+
     @app.after_request
     def add_headers(response: Response) -> Response:
-        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        nonce = getattr(g, "csp_nonce", None)
+        script_src = f"script-src 'self' 'nonce-{nonce}'" if nonce else "script-src 'self'"
+
+        csp_directives = [
+            "default-src 'self'",
+            script_src,
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "media-src 'self' blob:",
+            "connect-src 'self' ws: wss:",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+        response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")

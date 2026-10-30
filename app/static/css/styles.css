@@ -4455,3 +4455,32 @@ main#main.is-exiting,
     box-shadow: none;
   }
 }
+
+/* Guest & Biometric Data Governance ([E3], [E4]) */
+.guest-group {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.retention-days-container {
+  margin-top: 0.5rem;
+}
+
+.retention-days-input {
+  max-width: 140px;
+}
+
+.retention-label {
+  font-size: 0.875rem;
+}
+
+.consent-code {
+  font-size: 0.75rem;
+}
+
+.consent-actions-row {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+}

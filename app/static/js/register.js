@@ -496,10 +496,20 @@
     consentCheckbox.addEventListener('change', updateSubmitState);
   }
 
+  // Guest / Retention Toggle ([E3] Issue #55)
+  const guestCheckbox = document.getElementById('guest-checkbox');
+  const retentionContainer = document.getElementById('retention-days-container');
+  if (guestCheckbox && retentionContainer) {
+    guestCheckbox.addEventListener('change', function () {
+      retentionContainer.hidden = !guestCheckbox.checked;
+    });
+  }
+
   // Register Another Button
   if (registerAnotherBtn) {
     registerAnotherBtn.addEventListener('click', function () {
       if (form) form.reset();
+      if (retentionContainer) retentionContainer.hidden = true;
       SLOTS.forEach(clearSlot);
       clearFeedback();
       updateCoverage();
@@ -536,6 +546,14 @@
       const formData = new FormData();
       formData.append('name', name);
       formData.append('consent', 'true');
+
+      if (guestCheckbox && guestCheckbox.checked) {
+        formData.append('is_guest', 'true');
+        const expiresInDaysInput = document.getElementById('expires-in-days');
+        if (expiresInDaysInput && expiresInDaysInput.value) {
+          formData.append('expires_in_days', expiresInDaysInput.value);
+        }
+      }
 
       filledSlots.forEach(function (slot, idx) {
         if (slot.file) {

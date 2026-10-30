@@ -27,7 +27,7 @@ def test_transitions_markup_in_all_templates(client):
         html = client.get(path).get_data(as_text=True)
 
         # transitions.js in <head> with defer
-        assert '<script src="/static/js/transitions.js" defer></script>' in html
+        assert re.search(r'<script[^>]*src="/static/js/transitions\.js"[^>]*defer', html)
 
         # Top progress bar element with accessibility attributes
         assert 'id="page-progress"' in html

@@ -1,5 +1,6 @@
 """JSON API endpoints for health check, person registration, and real-time face recognition."""
 import base64
+import io
 import platform
 from datetime import datetime, timezone
 
@@ -19,12 +20,21 @@ from app.validators import (
     validate_image_file,
     validate_person_name,
 )
-from app.auth import is_authenticated
+from app.auth import (
+    admin_required,
+    create_admin_session,
+    is_admin_authenticated,
+    is_authenticated,
+    revoke_admin_session,
+)
 from app.services.benchmark_service import BenchmarkService
+from app.services.consent_service import ConsentService
 from app.services.event_bus import get_event_bus
 from app.services.frame_queue import get_frame_queue
+from app.services.image_encryption_service import ImageEncryptionService
 from app.services.migration_service import MigrationService
 from app.services.rate_limiter import get_client_identifier, rate_limit
+from app.services.retention_service import RetentionService
 
 api_bp = Blueprint("api", __name__)
 
@@ -65,9 +75,14 @@ def list_persons():
 
 
 @api_bp.post("/persons")
+@admin_required
 @rate_limit(window_seconds=60.0)
 def create_person():
-    """Register a new person with name, biometric consent, and 1 to 5 facial images ([C2] Issue #27)."""
+    """Register a new person with name, biometric consent, and 1 to 5 facial images ([C2] Issue #27, [E4] Issue #56, [E5] Issue #57)."""
+    is_guest = False
+    expires_in_days = None
+    expires_at = None
+
     if request.is_json:
         data = request.get_json(silent=True) or {}
         name_raw = data.get("name")
@@ -75,6 +90,9 @@ def create_person():
         images_raw = data.get("images") or data.get("image")
         if isinstance(images_raw, str):
             images_raw = [images_raw]
+        is_guest_raw = data.get("is_guest")
+        expires_in_days = data.get("expires_in_days")
+        expires_at = data.get("expires_at")
     else:
         data = {}
         name_raw = request.form.get("name")
@@ -85,6 +103,30 @@ def create_person():
             images_raw = request.files.getlist("image")
         if not images_raw and "image" in request.files:
             images_raw = [request.files["image"]]
+        is_guest_raw = request.form.get("is_guest")
+        expires_in_days = request.form.get("expires_in_days")
+        expires_at = request.form.get("expires_at")
+
+    if is_guest_raw is not None:
+        if isinstance(is_guest_raw, bool):
+            is_guest = is_guest_raw
+        else:
+            is_guest = str(is_guest_raw).strip().lower() in ("true", "1", "yes", "on")
+
+    if expires_in_days is not None and str(expires_in_days).strip() != "":
+        try:
+            expires_in_days = int(expires_in_days)
+        except (ValueError, TypeError):
+            expires_in_days = None
+
+    if expires_at is not None and str(expires_at).strip() != "":
+        expires_at = str(expires_at).strip()
+    else:
+        expires_at = None
+
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    if client_ip and "," in client_ip:
+        client_ip = client_ip.split(",")[0].strip()
 
     try:
         name = validate_person_name(name_raw)
@@ -130,7 +172,14 @@ def create_person():
         if len(validated_photos) > 5:
             return _error_response("Maximum 5 photos allowed per person enrollment.", 400)
 
-        person = PersonService.create_person(name=name, photos=validated_photos)
+        person = PersonService.create_person(
+            name=name,
+            photos=validated_photos,
+            is_guest=is_guest,
+            expires_in_days=expires_in_days,
+            expires_at=expires_at,
+            client_ip=client_ip,
+        )
 
     except ValidationError as exc:
         return _error_response(str(exc), 400)
@@ -156,6 +205,7 @@ def get_person(person_id: int):
 
 
 @api_bp.put("/persons/<int:person_id>")
+@admin_required
 def update_person(person_id: int):
     """Update a person's name."""
     if request.is_json:
@@ -177,6 +227,7 @@ def update_person(person_id: int):
 
 
 @api_bp.post("/persons/<int:person_id>/image")
+@admin_required
 def replace_person_image(person_id: int):
     """Replace an existing person's facial image and regenerate embeddings."""
     existing = PersonService.get_person(person_id)
@@ -210,6 +261,7 @@ def replace_person_image(person_id: int):
 
 
 @api_bp.delete("/persons/<int:person_id>")
+@admin_required
 def delete_person(person_id: int):
     """Delete a person, associated facial images, and feature embeddings."""
     deleted = PersonService.delete_person(person_id)
@@ -227,7 +279,13 @@ def get_person_image(person_id: int):
         return _error_response("Image not found.", 404)
 
     full_path, mime_type = file_info
-    resp = send_file(full_path, mimetype=mime_type, max_age=0)
+    try:
+        raw_bytes = ImageEncryptionService.read_image_file(full_path)
+    except Exception:
+        current_app.logger.exception("Failed to read image file %s", full_path)
+        return _error_response("Could not read image file.", 500)
+
+    resp = send_file(io.BytesIO(raw_bytes), mimetype=mime_type, max_age=0)
     resp.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
@@ -244,6 +302,7 @@ def list_person_images(person_id: int):
 
 
 @api_bp.post("/persons/<int:person_id>/images")
+@admin_required
 def add_person_image(person_id: int):
     """Add an additional facial photo and embedding to an existing person ([C2] Issue #27)."""
     existing = PersonService.get_person(person_id)
@@ -300,13 +359,20 @@ def get_specific_person_image(person_id: int, image_id: int):
         return _error_response("Image not found.", 404)
 
     full_path, mime_type = file_info
-    resp = send_file(full_path, mimetype=mime_type, max_age=0)
+    try:
+        raw_bytes = ImageEncryptionService.read_image_file(full_path)
+    except Exception:
+        current_app.logger.exception("Failed to read image file %s", full_path)
+        return _error_response("Could not read image file.", 500)
+
+    resp = send_file(io.BytesIO(raw_bytes), mimetype=mime_type, max_age=0)
     resp.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
 
 
 @api_bp.delete("/persons/<int:person_id>/images/<int:image_id>")
+@admin_required
 def delete_specific_person_image(person_id: int, image_id: int):
     """Delete an individual facial image and its associated embedding ([C2] Issue #27)."""
     try:
@@ -550,6 +616,7 @@ def get_diagnostics():
 
 
 @api_bp.post("/diagnostics/recompute")
+@admin_required
 def recompute_embeddings():
     """Recompute all face embeddings across the database."""
     try:
@@ -576,6 +643,7 @@ def clear_diagnostics_cache():
 
 @api_bp.post("/people/batch")
 @api_bp.post("/persons/batch")
+@admin_required
 def batch_register_people():
     """Process a ZIP archive containing face images organized by person for batch enrollment."""
     file_storage = (
@@ -614,6 +682,7 @@ def get_unknown_suggestions():
 
 
 @api_bp.post("/suggestions/unknown/<cluster_id>/enroll")
+@admin_required
 def enroll_unknown_suggestion(cluster_id: str):
     """Enroll a recurring unknown face cluster with a name."""
     from app.services.unknown_face_service import get_unknown_tracker
@@ -651,6 +720,7 @@ def dismiss_unknown_suggestion(cluster_id: str):
 
 
 @api_bp.post("/suggestions/unknown/clear")
+@admin_required
 def clear_unknown_suggestions():
     """Clear all unknown face clusters."""
     from app.services.unknown_face_service import get_unknown_tracker
@@ -706,6 +776,7 @@ def list_migrations():
 
 
 @api_bp.post("/diagnostics/reindex-embeddings")
+@admin_required
 def reindex_embeddings():
     """Re-index all legacy facial embeddings with active model signature ([D6] Issue #47)."""
     try:
@@ -731,6 +802,96 @@ def run_performance_benchmark():
     except Exception as exc:
         current_app.logger.exception("Error running performance benchmark: %s", exc)
         return _error_response(f"Benchmark run failed: {exc}", 500)
+
+
+# ==============================================================================
+# Phase 9: Security & Privacy Enhancements (E1 - E5)
+# ==============================================================================
+
+@api_bp.post("/retention/purge")
+@admin_required
+def purge_retention():
+    """Trigger data retention policy check and purge expired profiles ([E3] Issue #55)."""
+    dry_run = request.args.get("dry_run", "false").lower() in ("true", "1", "yes")
+    result = RetentionService.purge_expired_profiles(dry_run=dry_run)
+    return jsonify({"status": "ok", "result": result}), 200
+
+
+@api_bp.get("/persons/<int:person_id>/consent")
+def get_person_consent(person_id: int):
+    """Retrieve verifiable biometric consent audit record and digital certificate ([E4] Issue #56)."""
+    person = PersonService.get_person(person_id)
+    if not person:
+        return _error_response("Person not found.", 404)
+    certificate = ConsentService.generate_certificate(person)
+    return jsonify({"status": "ok", "person_id": person_id, "consent": certificate}), 200
+
+
+@api_bp.post("/auth/login")
+def admin_login():
+    """Authenticate with admin passcode and receive session token ([E5] Issue #57)."""
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        passcode = data.get("passcode") or data.get("pin") or data.get("password") or ""
+    else:
+        passcode = (
+            request.form.get("passcode")
+            or request.form.get("pin")
+            or request.form.get("password")
+            or ""
+        )
+
+    if not passcode:
+        return _error_response("Passcode is required.", 400)
+
+    token = create_admin_session(str(passcode).strip())
+    if not token:
+        return _error_response("Invalid admin passcode.", 401)
+
+    resp = jsonify(
+        {"status": "ok", "message": "Admin authenticated successfully.", "token": token}
+    )
+    # Set secure, HTTP-only cookie
+    resp.set_cookie(
+        "admin_session",
+        token,
+        httponly=True,
+        samesite="Lax",
+        secure=False,
+        max_age=86400,
+    )
+    return resp, 200
+
+
+@api_bp.post("/auth/logout")
+def admin_logout():
+    """Revoke admin session ([E5] Issue #57)."""
+    token = request.cookies.get("admin_session") or request.headers.get("X-Admin-Token")
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+
+    if token:
+        revoke_admin_session(token)
+
+    resp = jsonify({"status": "ok", "message": "Logged out successfully."})
+    resp.delete_cookie("admin_session")
+    return resp, 200
+
+
+@api_bp.get("/auth/status")
+def admin_status():
+    """Get current admin authentication and protection status ([E5] Issue #57)."""
+    admin_protection_enabled = bool(current_app.config.get("ADMIN_PASSCODE"))
+    is_admin = is_admin_authenticated()
+    return jsonify(
+        {
+            "status": "ok",
+            "admin_protection_enabled": admin_protection_enabled,
+            "is_admin": is_admin,
+        }
+    ), 200
 
 
 

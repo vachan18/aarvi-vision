@@ -112,6 +112,35 @@
           </p>
         </div>
 
+        <!-- Guest / Visitor & Retention Policy ([E3] Issue #55) -->
+        <div class="form-group guest-group">
+          <label class="checkbox-label" for="guest-checkbox">
+            <input 
+              type="checkbox" 
+              id="guest-checkbox" 
+              name="is_guest" 
+              value="1"
+              class="checkbox-input" 
+            />
+            <span class="checkbox-text">
+              <strong>Temporary Visitor / Guest Profile</strong> (Auto-expires according to data retention policy)
+            </span>
+          </label>
+          <div id="retention-days-container" class="retention-days-container" hidden>
+            <label for="expires-in-days" class="form-label retention-label">Expiration Period (Days)</label>
+            <input 
+              type="number" 
+              id="expires-in-days" 
+              name="expires_in_days" 
+              class="form-input retention-days-input" 
+              min="1" 
+              max="365" 
+              value="30" 
+            />
+            <p class="form-hint">Guest profiles will be automatically purged when expired.</p>
+          </div>
+        </div>
+
         <!-- Multi-Photo Coverage Summary -->
         <div class="enrollment-coverage-card">
           <div class="enrollment-coverage-header">
@@ -391,5 +420,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/register.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/register.js') }}" defer></script>
 {% endblock %}

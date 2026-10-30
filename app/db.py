@@ -11,6 +11,12 @@ SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS persons (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
+    is_guest INTEGER DEFAULT 0,
+    expires_at TEXT,
+    consent_given_at TEXT,
+    consent_version TEXT DEFAULT 'v1.0',
+    consent_policy_hash TEXT,
+    client_ip_hash TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
