@@ -25,9 +25,7 @@ faces/
 *.sqlite
 *.sqlite3
 
-# Model weights (downloaded locally, not committed)
-models/
-*.onnx
+# Model weights: exclude arbitrary weight files except the 3 core models in models/
 *.pt
 *.pth
 *.tflite

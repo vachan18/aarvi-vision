@@ -9,7 +9,11 @@ import logging
 import os
 from typing import Dict, Optional
 
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:
+    AESGCM = None
+
 from flask import current_app
 
 logger = logging.getLogger(__name__)
@@ -45,6 +49,10 @@ class ImageEncryptionService:
         if not plaintext:
             return plaintext
 
+        if AESGCM is None:
+            logger.warning("cryptography package unavailable; storing unencrypted bytes")
+            return plaintext
+
         # Already encrypted?
         if cls.is_encrypted(plaintext):
             return plaintext
@@ -60,6 +68,10 @@ class ImageEncryptionService:
     def decrypt_bytes(cls, data: bytes, key: Optional[bytes] = None) -> bytes:
         """Decrypt AES-256-GCM data or return raw bytes if unencrypted (backward-compatible)."""
         if not data or not cls.is_encrypted(data):
+            return data
+
+        if AESGCM is None:
+            logger.warning("cryptography package unavailable; unable to decrypt AES-GCM data")
             return data
 
         aes_key = key or cls.get_encryption_key()
