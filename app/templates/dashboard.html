@@ -309,6 +309,13 @@
         <!-- Speech Settings -->
         <div class="speech-settings">
           <div class="speech-setting-group">
+            <label for="audio-mode-select">Audio mode:</label>
+            <select id="audio-mode-select" class="form-select form-select--small">
+              <option value="webspeech" selected>Web Speech Voice (Default)</option>
+              <option value="aria">Screen Reader Native (ARIA)</option>
+            </select>
+          </div>
+          <div class="speech-setting-group">
             <label for="speech-rate-select">Speech speed:</label>
             <select id="speech-rate-select" class="form-select form-select--small">
               <option value="0.8">Slower (0.8x)</option>

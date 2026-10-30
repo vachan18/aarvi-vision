@@ -11,7 +11,7 @@
 
   /**
    * Determine preferred theme.
-   * Checks localStorage first, then media query, defaulting to 'dark'.
+   * Checks localStorage first, then media query, defaulting to 'light' (Nordic Clean daylight mode).
    * @returns {'light' | 'dark'}
    */
   function getPreferredTheme() {
@@ -24,10 +24,13 @@
       // localStorage may be restricted or unavailable
     }
 
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
       return 'light';
     }
-    return 'dark';
+    return 'light';
   }
 
   /**
@@ -88,7 +91,7 @@
       if (!toggleBtn) return;
 
       event.preventDefault();
-      var currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+      var currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
       var nextTheme = (currentTheme === 'dark') ? 'light' : 'dark';
       applyTheme(nextTheme, true);
     });
@@ -130,13 +133,13 @@
   // Global helper on window for programmatic control or testing
   window.__theme = {
     get: function () {
-      return document.documentElement.getAttribute('data-theme') || 'dark';
+      return document.documentElement.getAttribute('data-theme') || 'light';
     },
     set: function (theme, persist) {
       applyTheme(theme, persist !== false);
     },
     toggle: function () {
-      var current = document.documentElement.getAttribute('data-theme') || 'dark';
+      var current = document.documentElement.getAttribute('data-theme') || 'light';
       applyTheme(current === 'dark' ? 'light' : 'dark', true);
     }
   };

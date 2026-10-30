@@ -156,19 +156,19 @@
   </div>
 
   <!-- Legacy Embedding Re-indexing Alert ([D6] Issue #47) -->
-  <div id="reindex-alert-banner" class="banner banner--warning" role="alert" style="margin-top: 1.5rem;" hidden>
-    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+  <div id="reindex-alert-banner" class="banner banner--warning reindex-alert-banner" role="alert" hidden>
+    <div class="reindex-banner-content">
       <div>
         <strong>Legacy Embeddings Detected:</strong> One or more facial embeddings were extracted with an older model signature. Re-indexing is recommended to ensure optimal recognition accuracy.
       </div>
-      <button type="button" class="btn btn--small btn--primary" id="reindex-embeddings-btn" style="white-space: nowrap; margin-left: 1rem;">
+      <button type="button" class="btn btn--small btn--primary reindex-btn" id="reindex-embeddings-btn">
         Re-index Now
       </button>
     </div>
   </div>
 
   <!-- Performance Benchmark Card ([D10] Issue #51) -->
-  <section class="card diag-card" style="margin-top: 1.5rem;" aria-labelledby="benchmark-heading">
+  <section class="card diag-card benchmark-section" aria-labelledby="benchmark-heading">
     <div class="panel-header">
       <div class="panel-header__title-group">
         <h2 id="benchmark-heading" class="panel-title">Inference Performance Benchmark</h2>
@@ -181,32 +181,32 @@
     <p class="diag-model-desc">
       Profiles detection, landmark alignment, 128D feature embedding, and facial expression analysis over multiple passes to calculate effective FPS and identify acceleration options.
     </p>
-    <div id="benchmark-results" hidden style="margin-top: 1rem;">
-      <div class="results" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
-        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
-          <div style="font-size: 0.85rem; color: var(--color-text-muted);">Throughput</div>
-          <div id="bench-fps-val" style="font-size: 1.5rem; font-weight: 700; color: var(--color-primary);">-- FPS</div>
+    <div id="benchmark-results" class="benchmark-results" hidden>
+      <div class="results benchmark-grid">
+        <div class="results__card benchmark-card">
+          <div class="benchmark-label">Throughput</div>
+          <div id="bench-fps-val" class="benchmark-val benchmark-val--primary">-- FPS</div>
         </div>
-        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
-          <div style="font-size: 0.85rem; color: var(--color-text-muted);">Total Latency</div>
-          <div id="bench-latency-val" style="font-size: 1.5rem; font-weight: 700;">-- ms</div>
+        <div class="results__card benchmark-card">
+          <div class="benchmark-label">Total Latency</div>
+          <div id="bench-latency-val" class="benchmark-val">-- ms</div>
         </div>
-        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
-          <div style="font-size: 0.85rem; color: var(--color-text-muted);">YuNet Detection</div>
-          <div id="bench-detect-val" style="font-size: 1.25rem; font-weight: 600;">-- ms</div>
+        <div class="results__card benchmark-card">
+          <div class="benchmark-label">YuNet Detection</div>
+          <div id="bench-detect-val" class="benchmark-val benchmark-val--sub">-- ms</div>
         </div>
-        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
-          <div style="font-size: 0.85rem; color: var(--color-text-muted);">SFace Embedding</div>
-          <div id="bench-embed-val" style="font-size: 1.25rem; font-weight: 600;">-- ms</div>
+        <div class="results__card benchmark-card">
+          <div class="benchmark-label">SFace Embedding</div>
+          <div id="bench-embed-val" class="benchmark-val benchmark-val--sub">-- ms</div>
         </div>
-        <div class="results__card" style="padding: 1rem; background: var(--color-surface-hover); border-radius: var(--radius-sm);">
-          <div style="font-size: 0.85rem; color: var(--color-text-muted);">Expression Analysis</div>
-          <div id="bench-expr-val" style="font-size: 1.25rem; font-weight: 600;">-- ms</div>
+        <div class="results__card benchmark-card">
+          <div class="benchmark-label">Expression Analysis</div>
+          <div id="bench-expr-val" class="benchmark-val benchmark-val--sub">-- ms</div>
         </div>
       </div>
-      <div id="bench-recommendations-box" style="padding: 1rem; border-left: 3px solid var(--color-primary); background: var(--color-surface-hover); font-size: 0.9rem;">
+      <div id="bench-recommendations-box" class="benchmark-recommendations">
         <strong>Hardware Acceleration Recommendations:</strong>
-        <ul id="bench-recommendations-list" style="margin: 0.5rem 0 0 1.25rem; padding: 0;"></ul>
+        <ul id="bench-recommendations-list" class="benchmark-recommendations-list"></ul>
       </div>
     </div>
   </section>

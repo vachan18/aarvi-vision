@@ -42,9 +42,27 @@
   }
 
   /**
-   * Play an ascending dual-tone chime for recognized identity.
+   * Calculate 3D normalized stereo pan from bounding box horizontal coordinates (Section 5.1).
+   * P = ((x + w/2)/W - 0.5) * 1.6, clamped to [-0.8, +0.8].
+   * @param {number} boxX
+   * @param {number} boxWidth
+   * @param {number} frameWidth
+   * @returns {number} Pan value in range [-0.8, +0.8]
    */
-  function playMatchChime(personId) {
+  function calculatePan(boxX, boxWidth, frameWidth) {
+    if (!frameWidth || frameWidth <= 0) return 0;
+    var centerX = (typeof boxX === 'number' ? boxX : 0) + (typeof boxWidth === 'number' ? boxWidth : 0) / 2;
+    var normalized = (centerX / frameWidth) - 0.5;
+    var rawPan = normalized * 1.6;
+    return Math.max(-0.8, Math.min(0.8, rawPan));
+  }
+
+  /**
+   * Play an ascending dual-tone chime for recognized identity with spatial panning.
+   * @param {number|string} personId
+   * @param {number} [panValue=0]
+   */
+  function playMatchChime(personId, panValue) {
     if (!enabled || volume <= 0) return;
 
     var now = Date.now();
@@ -60,7 +78,25 @@
     var t = ctx.currentTime;
     var masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(volume * 0.35, t);
-    masterGain.connect(ctx.destination);
+
+    // Spatial Audio Directionality (Web Audio API StereoPannerNode)
+    var pan = (typeof panValue === 'number' && !isNaN(panValue)) ? Math.max(-0.8, Math.min(0.8, panValue)) : 0;
+    var pannerNode = null;
+    if (ctx.createStereoPanner) {
+      try {
+        pannerNode = ctx.createStereoPanner();
+        pannerNode.pan.setValueAtTime(pan, t);
+      } catch (err) {
+        pannerNode = null;
+      }
+    }
+
+    if (pannerNode) {
+      masterGain.connect(pannerNode);
+      pannerNode.connect(ctx.destination);
+    } else {
+      masterGain.connect(ctx.destination);
+    }
 
     // Tone 1: C5 (523.25 Hz)
     var osc1 = ctx.createOscillator();
@@ -90,9 +126,10 @@
   }
 
   /**
-   * Play a subtle low single tone for unrecognized visitor.
+   * Play a subtle low single tone for unrecognized visitor with spatial panning.
+   * @param {number} [panValue=0]
    */
-  function playUnknownChime() {
+  function playUnknownChime(panValue) {
     if (!enabled || volume <= 0) return;
 
     var now = Date.now();
@@ -107,7 +144,25 @@
     var t = ctx.currentTime;
     var masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(volume * 0.22, t);
-    masterGain.connect(ctx.destination);
+
+    // Spatial Audio Directionality (Web Audio API StereoPannerNode)
+    var pan = (typeof panValue === 'number' && !isNaN(panValue)) ? Math.max(-0.8, Math.min(0.8, panValue)) : 0;
+    var pannerNode = null;
+    if (ctx.createStereoPanner) {
+      try {
+        pannerNode = ctx.createStereoPanner();
+        pannerNode.pan.setValueAtTime(pan, t);
+      } catch (err) {
+        pannerNode = null;
+      }
+    }
+
+    if (pannerNode) {
+      masterGain.connect(pannerNode);
+      pannerNode.connect(ctx.destination);
+    } else {
+      masterGain.connect(ctx.destination);
+    }
 
     // Subtle soft bell tone: Eb4 (311.13 Hz)
     var osc = ctx.createOscillator();
@@ -159,6 +214,7 @@
   });
 
   window.AIAudioFeedback = {
+    calculatePan: calculatePan,
     playMatch: playMatchChime,
     playUnknown: playUnknownChime,
     setEnabled: function (val) {

@@ -355,6 +355,25 @@
   }
 
   // Live Camera Studio Logic
+  // Spoken Framing Guidance for Assisted Biometric Capture (Phase 4, Issue #69)
+  const POSE_AUDIO_GUIDANCE = {
+    0: 'Center face in frame. Look straight ahead.',
+    1: 'Turn head slightly left, approximately 15 degrees.',
+    2: 'Turn head slightly right, approximately 15 degrees.',
+    3: 'Smile naturally for expression capture.'
+  };
+
+  function speakStudioGuidance(text) {
+    if (!text || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      utterance.lang = 'en-US';
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {}
+  }
   function openCameraStudio(slotIndex) {
     activeStudioSlotIndex = slotIndex;
     const slot = SLOTS[slotIndex];
@@ -374,6 +393,7 @@
     }
 
     startStudioCamera();
+    speakStudioGuidance(POSE_AUDIO_GUIDANCE[slotIndex] || slot.instruction);
   }
 
   function closeCameraStudio() {
@@ -450,12 +470,16 @@
         return !s.file && !s.dataUrl;
       });
 
+      const filledCount = SLOTS.filter(function (s) { return s.file || s.dataUrl; }).length;
+
       if (nextEmptySlot) {
         activeStudioSlotIndex = nextEmptySlot.index;
         if (camActivePoseLabel) camActivePoseLabel.textContent = nextEmptySlot.label;
         if (camPoseInstruction) camPoseInstruction.textContent = nextEmptySlot.instruction;
+        speakStudioGuidance('Pose captured. Progress: ' + filledCount + ' of 4 poses captured. Next: ' + (POSE_AUDIO_GUIDANCE[nextEmptySlot.index] || nextEmptySlot.instruction));
       } else {
         // All 4 slots filled! Close studio cleanly
+        speakStudioGuidance('Pose captured. All 4 poses captured successfully.');
         closeCameraStudio();
       }
     });

@@ -248,17 +248,21 @@
 
   function createPersonCard(person) {
     const card = document.createElement('article');
-    card.className = 'card person-card';
+    card.className = 'card person-card person-card--dossier';
     card.id = `person-card-${person.id}`;
     card.setAttribute('aria-labelledby', `person-name-${person.id}`);
 
+    // Dignified Dossier Header with 64x64 Avatar & Details (Section 4.3)
+    const dossierTop = document.createElement('div');
+    dossierTop.className = 'person-card__dossier-top';
+
     const media = document.createElement('div');
-    media.className = 'person-card__media';
+    media.className = 'person-card__media person-card__avatar-frame';
 
     if (person.has_image && person.image_url) {
       const img = document.createElement('img');
       img.id = `person-img-${person.id}`;
-      img.className = 'person-card__img';
+      img.className = 'person-card__img person-card__avatar';
       img.src = `${person.image_url}?t=${encodeURIComponent(person.updated_at || Date.now())}`;
       img.alt = `Facial portrait of ${person.name}`;
       img.loading = 'lazy';
@@ -270,9 +274,10 @@
     } else {
       media.appendChild(createAvatarFallback(person.name));
     }
+    dossierTop.appendChild(media);
 
-    const body = document.createElement('div');
-    body.className = 'person-card__body';
+    const dossierHeaderInfo = document.createElement('div');
+    dossierHeaderInfo.className = 'person-card__header-info';
 
     const header = document.createElement('div');
     header.className = 'person-card__header';
@@ -285,21 +290,35 @@
 
     if (person.has_embedding) {
       const badge = document.createElement('span');
-      badge.className = 'person-card__badge';
+      badge.className = 'person-card__badge badge badge--success';
       badge.innerHTML = `<span class="status-dot status-dot--live" aria-hidden="true"></span>Active`;
       header.appendChild(badge);
     }
+    dossierHeaderInfo.appendChild(header);
 
+    const enrolledMeta = document.createElement('div');
+    enrolledMeta.className = 'person-card__enrolled-date text-muted';
+    enrolledMeta.textContent = `Enrolled: ${formatDate(person.created_at)}`;
+    dossierHeaderInfo.appendChild(enrolledMeta);
+
+    dossierTop.appendChild(dossierHeaderInfo);
+    card.appendChild(dossierTop);
+
+    const body = document.createElement('div');
+    body.className = 'person-card__body';
+
+    // Multi-Pose Indicators & Coverage Count
+    const count = person.images_count || (person.has_image ? 1 : 0);
     const meta = document.createElement('div');
     meta.className = 'person-card__meta';
 
-    const regItem = document.createElement('div');
-    regItem.className = 'person-card__meta-item';
-    regItem.innerHTML = `
-      <span class="person-card__meta-label">Enrolled:</span>
-      <span class="person-card__meta-value">${formatDate(person.created_at)}</span>
+    const photosItem = document.createElement('div');
+    photosItem.className = 'person-card__meta-item';
+    photosItem.innerHTML = `
+      <span class="person-card__meta-label">Photos:</span>
+      <span class="person-card__meta-value">${count} reference ${count === 1 ? 'angle' : 'angles'}</span>
     `;
-    meta.appendChild(regItem);
+    meta.appendChild(photosItem);
 
     if (person.updated_at && person.updated_at !== person.created_at) {
       const upItem = document.createElement('div');
@@ -310,10 +329,38 @@
       `;
       meta.appendChild(upItem);
     }
+    body.appendChild(meta);
 
+    // Spoken Name Quote Preview
+    const spokenQuote = document.createElement('div');
+    spokenQuote.className = 'person-card__spoken-quote';
+    spokenQuote.innerHTML = `&ldquo;Spoken name: ${person.name}&rdquo;`;
+    body.appendChild(spokenQuote);
+
+    // Quick Action Bar
     const actions = document.createElement('div');
     actions.className = 'person-card__actions';
 
+    // 1. Test Audio Pronunciation Button
+    const testAudioBtn = document.createElement('button');
+    testAudioBtn.type = 'button';
+    testAudioBtn.className = 'btn btn--small btn--ghost test-audio-btn';
+    testAudioBtn.setAttribute('aria-label', `Test audio pronunciation for ${person.name}`);
+    testAudioBtn.innerHTML = `&#128266; Test Audio`;
+    testAudioBtn.addEventListener('click', function () {
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(person.name);
+          utterance.rate = 1.0;
+          utterance.pitch = 1.0;
+          utterance.lang = 'en-US';
+          window.speechSynthesis.speak(utterance);
+        } catch (e) {}
+      }
+    });
+
+    // 2. Edit Name Button
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'btn btn--small btn--ghost';
@@ -325,6 +372,7 @@
       openModal(editModal, editPersonName);
     });
 
+    // 3. Change Photo Button
     const photoBtn = document.createElement('button');
     photoBtn.type = 'button';
     photoBtn.className = 'btn btn--small btn--ghost';
@@ -337,6 +385,14 @@
       openModal(replaceModal, replaceFileInput);
     });
 
+    // 4. Dossier Profile Link
+    const dossierLink = document.createElement('a');
+    dossierLink.href = `/person/${person.id}`;
+    dossierLink.className = 'btn btn--small btn--ghost';
+    dossierLink.textContent = 'Dossier';
+    dossierLink.setAttribute('aria-label', `View full dossier for ${person.name}`);
+
+    // 5. Delete Profile Button
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn--small btn--danger';
@@ -348,15 +404,13 @@
       openModal(deleteModal, confirmDeleteBtn);
     });
 
+    actions.appendChild(testAudioBtn);
     actions.appendChild(editBtn);
     actions.appendChild(photoBtn);
+    actions.appendChild(dossierLink);
     actions.appendChild(delBtn);
 
-    body.appendChild(header);
-    body.appendChild(meta);
     body.appendChild(actions);
-
-    card.appendChild(media);
     card.appendChild(body);
     return card;
   }

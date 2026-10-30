@@ -49,6 +49,7 @@
   const repeatBtn = document.getElementById('repeat-speech-btn');
   const speechRateSelect = document.getElementById('speech-rate-select');
   const speechCooldownSelect = document.getElementById('speech-cooldown-select');
+  const audioModeSelect = document.getElementById('audio-mode-select');
 
   if (!recognizeBtn || !overlay) {
     return;
@@ -63,7 +64,49 @@
   let lastSpokenMessage = '';
   let lastSpokenTime = 0;
   let previousPeopleInScene = [];
+  let audioMode = 'webspeech';
+  try {
+    audioMode = localStorage.getItem('ai_person_audio_mode') || 'webspeech';
+  } catch (e) {}
   const hasSupportedSpeech = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+  function syncAudioMode() {
+    if (audioMode === 'aria') {
+      if (hasSupportedSpeech) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      if (announcement) {
+        announcement.setAttribute('aria-live', 'polite');
+      }
+      if (speechStatusBadge) {
+        speechStatusBadge.className = 'badge badge--primary';
+        speechStatusBadge.textContent = 'Screen Reader (ARIA)';
+      }
+      if (audioWaveform) {
+        audioWaveform.classList.remove('is-speaking');
+      }
+    } else {
+      if (announcement) {
+        announcement.setAttribute('aria-live', 'off');
+      }
+      if (speechStatusBadge) {
+        speechStatusBadge.className = isSpeechMuted ? 'badge badge--warning' : 'badge badge--success';
+        speechStatusBadge.textContent = isSpeechMuted ? 'Voice muted' : 'Voice active';
+      }
+    }
+  }
+
+  if (audioModeSelect) {
+    audioModeSelect.value = audioMode;
+    audioModeSelect.addEventListener('change', function () {
+      audioMode = audioModeSelect.value;
+      try {
+        localStorage.setItem('ai_person_audio_mode', audioMode);
+      } catch (e) {}
+      syncAudioMode();
+    });
+  }
+  syncAudioMode();
 
   const offscreenCanvas = document.createElement('canvas');
   const offscreenCtx = offscreenCanvas.getContext('2d');
@@ -79,8 +122,22 @@
     if (repeatBtn) repeatBtn.disabled = true;
   }
 
-  // Visual Recognition Confidence Dial Animation ([C7] Issue #32)
+  // Visual Recognition Confidence Dial Animation with Nordic Certainty Tiers (Section 4.4)
   const DIAL_CIRCUMFERENCE = 301.59;
+
+  function normalizeCertainty(sim) {
+    if (sim === null || sim === undefined || isNaN(sim) || sim <= 0) return 0;
+    if (sim < 0.300) {
+      return Math.max(0, (sim / 0.300) * 0.49);
+    } else if (sim < 0.363) {
+      return 0.50 + ((sim - 0.300) / (0.363 - 0.300)) * 0.19;
+    } else if (sim <= 0.500) {
+      return 0.70 + ((sim - 0.363) / (0.500 - 0.363)) * 0.19;
+    } else {
+      return Math.min(1.0, 0.90 + ((sim - 0.500) / 0.500) * 0.10);
+    }
+  }
+
   function updateConfidenceDial(sim) {
     if (!confidenceDialRing || !confidenceDialText || !confidenceZoneBadge) return;
 
@@ -93,27 +150,27 @@
       return;
     }
 
-    const pct = Math.min(Math.max(sim, 0), 1);
-    const offset = DIAL_CIRCUMFERENCE * (1 - pct);
+    const normPct = normalizeCertainty(sim);
+    const offset = DIAL_CIRCUMFERENCE * (1 - normPct);
     confidenceDialRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
-    confidenceDialText.textContent = `${(pct * 100).toFixed(0)}%`;
+    confidenceDialText.textContent = `${(normPct * 100).toFixed(0)}%`;
 
-    if (pct >= 0.70) {
+    if (normPct >= 0.90) {
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--teal');
+      confidenceZoneBadge.className = 'badge badge--teal';
+      confidenceZoneBadge.textContent = 'High-Certainty Match';
+    } else if (normPct >= 0.70) {
       confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--green');
       confidenceZoneBadge.className = 'badge badge--success';
-      confidenceZoneBadge.textContent = 'High confidence';
-    } else if (pct >= 0.50) {
+      confidenceZoneBadge.textContent = 'Confident Match';
+    } else if (normPct >= 0.50) {
       confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--amber');
       confidenceZoneBadge.className = 'badge badge--warning';
-      confidenceZoneBadge.textContent = 'Moderate match';
-    } else if (pct >= 0.363) {
-      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--orange');
-      confidenceZoneBadge.className = 'badge badge--warning';
-      confidenceZoneBadge.textContent = 'Threshold match';
+      confidenceZoneBadge.textContent = 'Borderline / Low Light';
     } else {
-      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--red');
-      confidenceZoneBadge.className = 'badge badge--danger';
-      confidenceZoneBadge.textContent = 'Unmatched';
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--neutral');
+      confidenceZoneBadge.className = 'badge badge--neutral';
+      confidenceZoneBadge.textContent = 'Unrecognized Visitor';
     }
   }
 
@@ -319,6 +376,16 @@
     }
     if (announcement) {
       announcement.textContent = text;
+    }
+
+    if (audioMode === 'aria') {
+      // Screen reader mode: silence Web Speech API, route cleanly through polite aria-live
+      if (hasSupportedSpeech) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      lastSpokenMessage = text;
+      lastSpokenTime = Date.now();
+      return;
     }
 
     if (!hasSupportedSpeech || isSpeechMuted) {
@@ -642,8 +709,15 @@
       if (resultSimilarity) {
         resultSimilarity.textContent = `${(recognizedList[0].similarity * 100).toFixed(1)}%`;
       }
+      let panMatch = 0;
+      if (recognizedList[0] && recognizedList[0].box && video && (video.videoWidth || overlay.width)) {
+        const frameW = video.videoWidth || overlay.width;
+        if (window.AIAudioFeedback && window.AIAudioFeedback.calculatePan) {
+          panMatch = window.AIAudioFeedback.calculatePan(recognizedList[0].box.x, recognizedList[0].box.width, frameW);
+        }
+      }
       if (window.AIAudioFeedback) {
-        window.AIAudioFeedback.playMatch(recognizedList[0].person_id);
+        window.AIAudioFeedback.playMatch(recognizedList[0].person_id, panMatch);
       }
       // Trigger laser-sweep HUD reveal animation ([B3] Issue #16)
       triggerResultSweep();
@@ -659,8 +733,15 @@
       if (resultSimilarity) {
         resultSimilarity.textContent = unknownList[0].similarity > 0 ? `${(unknownList[0].similarity * 100).toFixed(1)}%` : '—';
       }
+      let panUnknown = 0;
+      if (unknownList[0] && unknownList[0].box && video && (video.videoWidth || overlay.width)) {
+        const frameW = video.videoWidth || overlay.width;
+        if (window.AIAudioFeedback && window.AIAudioFeedback.calculatePan) {
+          panUnknown = window.AIAudioFeedback.calculatePan(unknownList[0].box.x, unknownList[0].box.width, frameW);
+        }
+      }
       if (window.AIAudioFeedback && unknownList.length > 0) {
-        window.AIAudioFeedback.playUnknown();
+        window.AIAudioFeedback.playUnknown(panUnknown);
       }
     }
 

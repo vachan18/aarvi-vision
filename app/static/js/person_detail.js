@@ -21,6 +21,23 @@
   const closeDeleteBtn = document.getElementById('close-delete-profile-modal');
   const cancelDeleteBtn = document.getElementById('cancel-delete-profile-btn');
   const profileNameDisplay = document.getElementById('person-profile-name');
+  const testPronounceBtn = document.getElementById('test-pronounce-btn');
+
+  if (testPronounceBtn) {
+    testPronounceBtn.addEventListener('click', function () {
+      const name = profileNameDisplay ? profileNameDisplay.textContent.trim() : '';
+      if (name && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(name);
+          utterance.rate = 1.0;
+          utterance.pitch = 1.0;
+          utterance.lang = 'en-US';
+          window.speechSynthesis.speak(utterance);
+        } catch (e) {}
+      }
+    });
+  }
 
   const feedbackRegion = document.getElementById('profile-feedback');
   const profileError = document.getElementById('profile-error');
