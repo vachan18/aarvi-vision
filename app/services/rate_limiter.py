@@ -31,6 +31,15 @@ class SlidingWindowRateLimiter:
         """
         now = time.time()
         with self._lock:
+            # Periodic cleanup of expired bucket keys to avoid memory leaks
+            if len(self._buckets) > 100:
+                expired_keys = []
+                for bkey, bq in self._buckets.items():
+                    if not bq or bq[-1] < (now - 300.0):
+                        expired_keys.append(bkey)
+                for bkey in expired_keys:
+                    del self._buckets[bkey]
+
             q = self._buckets[key]
             cutoff = now - window_seconds
             # Evict timestamps outside the sliding window
@@ -80,18 +89,18 @@ def rate_limit(
             if not current_app.config.get("RATELIMIT_ENABLED", True):
                 return fn(*args, **kwargs)
 
-            # Determine endpoint limit
+            # Determine endpoint limit and window
             actual_limit = limit
+            window = window_seconds
             if actual_limit is None:
                 if request.endpoint == "api.recognize":
                     actual_limit = current_app.config.get("RATELIMIT_RECOGNIZE_PER_SEC", 10)
                 elif request.endpoint == "api.create_person":
                     actual_limit = current_app.config.get("RATELIMIT_PEOPLE_PER_MIN", 30)
-                    window_seconds_eff = 60.0
+                    window = 60.0
                 else:
                     actual_limit = 60
 
-            window = window_seconds
             prefix = key_prefix or request.endpoint or "default"
             client_id = get_client_identifier()
             bucket_key = f"{prefix}:{client_id}"

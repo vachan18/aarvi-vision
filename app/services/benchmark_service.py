@@ -85,7 +85,10 @@ class BenchmarkService:
             # 3. Facial Expression Recognition stage
             t2 = time.perf_counter()
             try:
-                classifier.classify(test_frame, face_coords)
+                if hasattr(classifier, "classify_face"):
+                    classifier.classify_face(test_frame)
+                elif hasattr(classifier, "classify"):
+                    classifier.classify(test_frame, face_coords)
             except Exception:
                 pass
             expression_duration = (time.perf_counter() - t2) * 1000.0

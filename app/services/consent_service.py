@@ -29,7 +29,9 @@ class ConsentService:
     def hash_client_ip(cls, ip: Optional[str]) -> str:
         """Create privacy-preserving pseudonymized client IP hash."""
         clean_ip = (ip or "127.0.0.1").strip()
-        return hashlib.sha256(f"ai-person:ip-salt:{clean_ip}".encode("utf-8")).hexdigest()[:16]
+        from flask import current_app
+        salt = current_app.config.get("SECRET_KEY", "ai-person:ip-salt:")
+        return hashlib.sha256(f"{salt}:{clean_ip}".encode("utf-8")).hexdigest()[:16]
 
     @classmethod
     def build_consent_record(cls, client_ip: Optional[str] = None) -> Dict[str, str]:

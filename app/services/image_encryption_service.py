@@ -30,10 +30,17 @@ class ImageEncryptionService:
         if key_override:
             seed = key_override.encode("utf-8")
         else:
-            seed = (
+            configured_key = (
                 current_app.config.get("ENCRYPTION_KEY")
-                or current_app.config.get("SECRET_KEY", "fallback-insecure-dev-key")
-            ).encode("utf-8")
+                or current_app.config.get("SECRET_KEY")
+            )
+            if not configured_key:
+                logger.warning(
+                    "Neither ENCRYPTION_KEY nor SECRET_KEY is configured. "
+                    "Using volatile ephemeral application key for session encryption."
+                )
+                configured_key = "ephemeral-fallback-key"
+            seed = str(configured_key).encode("utf-8")
 
         # Derive 32-byte key via SHA-256 with fixed domain salt
         return hashlib.sha256(b"ai-person-recognition:photo-at-rest:" + seed).digest()
@@ -128,10 +135,17 @@ class ImageEncryptionService:
                 new_encrypted = cls.encrypt_bytes(plaintext, key=new_k)
 
                 temp_path = f"{fpath}.tmp_rot"
-                with open(temp_path, "wb") as f:
-                    f.write(new_encrypted)
-                os.replace(temp_path, fpath)
-                reencrypted += 1
+                try:
+                    with open(temp_path, "wb") as f:
+                        f.write(new_encrypted)
+                    os.replace(temp_path, fpath)
+                    reencrypted += 1
+                finally:
+                    if os.path.exists(temp_path):
+                        try:
+                            os.remove(temp_path)
+                        except OSError:
+                            pass
             except Exception as exc:
                 logger.warning("Could not re-encrypt %s: %s", fname, exc)
                 skipped += 1

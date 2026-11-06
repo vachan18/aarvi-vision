@@ -37,7 +37,6 @@ class BackupService:
             zip_buffer, mode="w", compression=zipfile.ZIP_DEFLATED
         ) as zf:
             # 1. Safely copy SQLite DB using SQLite backup API to ensure transaction consistency
-            db_bytes_io = io.BytesIO()
             src_conn = sqlite3.connect(db_path)
             dest_conn = sqlite3.connect(":memory:")
             src_conn.backup(dest_conn)
@@ -184,6 +183,7 @@ class BackupService:
 
                 # Extract faces cleanly
                 os.makedirs(live_upload_dir, exist_ok=True)
+                real_live_upload_dir = os.path.realpath(live_upload_dir)
                 extracted_images = 0
                 for member in namelist:
                     if member.startswith("faces/") and not member.endswith("/"):
@@ -198,7 +198,11 @@ class BackupService:
                         rel_face_name = clean_name.replace("faces/", "").replace(
                             "faces\\", ""
                         )
-                        dest_file_path = os.path.join(live_upload_dir, rel_face_name)
+                        dest_file_path = os.path.abspath(os.path.join(live_upload_dir, rel_face_name))
+                        # Strictly verify dest_file_path stays within real_live_upload_dir
+                        if not os.path.realpath(dest_file_path).startswith(real_live_upload_dir + os.sep) and os.path.realpath(dest_file_path) != real_live_upload_dir:
+                            continue
+
                         os.makedirs(os.path.dirname(dest_file_path), exist_ok=True)
                         with open(dest_file_path, "wb") as out_f:
                             out_f.write(zf.read(member))

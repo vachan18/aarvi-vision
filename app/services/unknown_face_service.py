@@ -67,6 +67,8 @@ class UnknownFaceTracker:
         if best_match_id and best_sim >= SIMILARITY_THRESHOLD:
             cluster = self._clusters[best_match_id]
             cluster["embeddings"].append(emb)
+            if len(cluster["embeddings"]) > 20:
+                cluster["embeddings"] = cluster["embeddings"][-20:]
             cluster["sightings_count"] += 1
             cluster["last_seen_ts"] = now
             cluster["last_seen_str"] = time.strftime("%H:%M:%S")
@@ -157,7 +159,7 @@ class UnknownFaceTracker:
 
         photo_list = [(
             photo_bytes,
-            ".jpg",
+            "jpg",
             {"source": "unknown_suggestion", "cluster_id": cluster_id, "sightings": cluster["sightings_count"]},
         )]
 

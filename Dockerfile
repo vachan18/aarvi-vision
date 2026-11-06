@@ -15,8 +15,12 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application files and models
 COPY . .
 
-# Ensure runtime directories exist
-RUN mkdir -p data/faces models
+# Ensure runtime directories exist and setup non-root user
+RUN mkdir -p data/faces models \
+    && groupadd -r appuser && useradd -r -g appuser -d /app appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
 
 ENV HOST=0.0.0.0
 ENV PORT=5000

@@ -1,6 +1,7 @@
 """Face detection service using OpenCV Zoo YuNet ONNX model."""
 import logging
 import os
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
@@ -28,6 +29,7 @@ class FaceDetector:
         self.score_threshold = score_threshold
         self.nms_threshold = nms_threshold
         self._detector: Optional[cv2.FaceDetectorYN] = None
+        self._lock = threading.Lock()
         self._load_model()
 
     def _load_model(self) -> None:
@@ -73,14 +75,16 @@ class FaceDetector:
         if h < 20 or w < 20:
             return []
 
-        # Set dynamic input size for the current image
-        self._detector.setInputSize((w, h))
-        if score_threshold is not None:
-            self._detector.setScoreThreshold(score_threshold)
-        else:
-            self._detector.setScoreThreshold(self.score_threshold)
+        # Thread-safe detection execution to avoid setInputSize races
+        with self._lock:
+            # Set dynamic input size for the current image
+            self._detector.setInputSize((w, h))
+            if score_threshold is not None:
+                self._detector.setScoreThreshold(score_threshold)
+            else:
+                self._detector.setScoreThreshold(self.score_threshold)
 
-        _, faces = self._detector.detect(image_bgr)
+            _, faces = self._detector.detect(image_bgr)
         if faces is None:
             return []
 
@@ -123,18 +127,21 @@ class FaceDetector:
 
 
 _detector_instance: Optional[FaceDetector] = None
+_detector_lock = threading.Lock()
 
 
 def get_face_detector() -> FaceDetector:
     """Return a shared singleton instance of FaceDetector."""
     global _detector_instance
     if _detector_instance is None:
-        model_path = current_app.config["YUNET_MODEL_PATH"]
-        score_thresh = current_app.config.get("YUNET_SCORE_THRESHOLD", 0.6)
-        nms_thresh = current_app.config.get("YUNET_NMS_THRESHOLD", 0.3)
-        _detector_instance = FaceDetector(
-            model_path=model_path,
-            score_threshold=score_thresh,
-            nms_threshold=nms_thresh,
-        )
+        with _detector_lock:
+            if _detector_instance is None:
+                model_path = current_app.config["YUNET_MODEL_PATH"]
+                score_thresh = current_app.config.get("YUNET_SCORE_THRESHOLD", 0.6)
+                nms_thresh = current_app.config.get("YUNET_NMS_THRESHOLD", 0.3)
+                _detector_instance = FaceDetector(
+                    model_path=model_path,
+                    score_threshold=score_thresh,
+                    nms_threshold=nms_thresh,
+                )
     return _detector_instance

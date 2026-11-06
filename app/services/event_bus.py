@@ -85,11 +85,14 @@ class EventBus:
 
 
 _global_event_bus: Optional[EventBus] = None
+_event_bus_lock = threading.Lock()
 
 
 def get_event_bus() -> EventBus:
     global _global_event_bus
     if _global_event_bus is None:
-        _global_event_bus = EventBus()
+        with _event_bus_lock:
+            if _global_event_bus is None:
+                _global_event_bus = EventBus()
     return _global_event_bus
 

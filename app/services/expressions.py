@@ -5,6 +5,7 @@ paired with face detection and landmark alignment. Does not use external AI serv
 """
 import logging
 import os
+import threading
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import cv2
@@ -262,16 +263,23 @@ class ExpressionClassifier:
         return self.classify_crop(aligned_crop)
 
 
+_app_classifier_instance: Optional[ExpressionClassifier] = None
+_app_classifier_lock = threading.Lock()
+
+
 def get_expression_classifier() -> ExpressionClassifier:
-    """Retrieve or initialize the thread/app-local ExpressionClassifier singleton."""
+    """Retrieve or initialize the thread-safe ExpressionClassifier singleton."""
+    global _app_classifier_instance
     if current_app:
-        if "expression_classifier" not in g:
-            threshold = current_app.config.get("FER_CONFIDENCE_THRESHOLD", 0.45)
-            min_size = current_app.config.get("FER_MIN_FACE_SIZE", 24)
-            g.expression_classifier = ExpressionClassifier(
-                confidence_threshold=threshold,
-                min_face_size=min_size,
-            )
-        return g.expression_classifier
+        if _app_classifier_instance is None:
+            with _app_classifier_lock:
+                if _app_classifier_instance is None:
+                    threshold = current_app.config.get("FER_CONFIDENCE_THRESHOLD", 0.45)
+                    min_size = current_app.config.get("FER_MIN_FACE_SIZE", 24)
+                    _app_classifier_instance = ExpressionClassifier(
+                        confidence_threshold=threshold,
+                        min_face_size=min_size,
+                    )
+        return _app_classifier_instance
 
     return ExpressionClassifier()

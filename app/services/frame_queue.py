@@ -124,11 +124,14 @@ class FrameQueueManager:
 
 
 _frame_queue_instance: Optional[FrameQueueManager] = None
+_frame_queue_lock = threading.Lock()
 
 
 def get_frame_queue() -> FrameQueueManager:
     global _frame_queue_instance
     if _frame_queue_instance is None:
-        _frame_queue_instance = FrameQueueManager()
+        with _frame_queue_lock:
+            if _frame_queue_instance is None:
+                _frame_queue_instance = FrameQueueManager()
     return _frame_queue_instance
 

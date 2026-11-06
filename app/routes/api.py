@@ -405,7 +405,10 @@ def recognize():
         except Exception:
             return _error_response("Invalid base64 image data.", 400)
     elif "image" in request.files:
-        raw_bytes = request.files["image"].read()
+        max_img_bytes = current_app.config.get("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)
+        raw_bytes = request.files["image"].read(max_img_bytes + 1024)
+        if len(raw_bytes) > max_img_bytes:
+            return _error_response("Image file exceeds maximum allowed size.", 413)
     else:
         return _error_response("Image file (multipart) or base64 image (JSON) is required.", 400)
 
@@ -588,9 +591,16 @@ def import_database():
     if not file_storage:
         return _error_response("A backup ZIP archive file is required.", 400)
 
+    # Validate upload size (max 50 MB)
+    max_backup_bytes = 50 * 1024 * 1024
+    if request.content_length and request.content_length > max_backup_bytes:
+        return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
+
     try:
         from app.services.backup_service import BackupService
-        raw_bytes = file_storage.read()
+        raw_bytes = file_storage.read(max_backup_bytes + 1024)
+        if len(raw_bytes) > max_backup_bytes:
+            return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
         mode = request.form.get("mode", "restore")
         result = BackupService.import_backup(raw_bytes, mode=mode)
         return jsonify(result), 200
@@ -654,13 +664,19 @@ def batch_register_people():
     if not file_storage:
         return _error_response("A ZIP archive file containing images is required.", 400)
 
+    max_zip_size = 50 * 1024 * 1024
+    if request.content_length and request.content_length > max_zip_size:
+        return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
+
     require_face = request.form.get("require_face", "true").lower() != "false"
     if request.args.get("require_face"):
         require_face = request.args.get("require_face", "true").lower() != "false"
 
     try:
         from app.services.batch_enrollment_service import process_batch_zip
-        zip_bytes = file_storage.read()
+        zip_bytes = file_storage.read(max_zip_size + 1024)
+        if len(zip_bytes) > max_zip_size:
+            return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
         summary = process_batch_zip(zip_bytes, require_face=require_face)
         return jsonify(summary), 200
     except ValidationError as exc:
@@ -692,6 +708,12 @@ def enroll_unknown_suggestion(cluster_id: str):
     name = data.get("name") or request.form.get("name")
     if not name:
         return _error_response("A name is required for registration.", 400)
+
+    try:
+        from app.validators import validate_person_name
+        name = validate_person_name(name)
+    except ValidationError as val_err:
+        return _error_response(str(val_err), 400)
 
     require_face = request.args.get("require_face", "true").lower() != "false"
     try:
@@ -797,11 +819,13 @@ def run_performance_benchmark():
         if request.is_json:
             data = request.get_json(silent=True) or {}
             iterations = int(data.get("iterations") or iterations)
+        # Cap iterations between 1 and 50 to prevent DoS
+        iterations = max(1, min(iterations, 50))
         res = BenchmarkService.run_benchmark(iterations=iterations)
         return jsonify(res), 200
     except Exception as exc:
         current_app.logger.exception("Error running performance benchmark: %s", exc)
-        return _error_response(f"Benchmark run failed: {exc}", 500)
+        return _error_response("Performance benchmark run failed. Check server logs.", 500)
 
 
 # ==============================================================================
@@ -828,6 +852,7 @@ def get_person_consent(person_id: int):
 
 
 @api_bp.post("/auth/login")
+@rate_limit(limit=10, window_seconds=60.0, key_prefix="admin_login")
 def admin_login():
     """Authenticate with admin passcode and receive session token ([E5] Issue #57)."""
     if request.is_json:
@@ -852,12 +877,13 @@ def admin_login():
         {"status": "ok", "message": "Admin authenticated successfully.", "token": token}
     )
     # Set secure, HTTP-only cookie
+    is_secure = current_app.config.get("SESSION_COOKIE_SECURE", False) or request.is_secure
     resp.set_cookie(
         "admin_session",
         token,
         httponly=True,
         samesite="Lax",
-        secure=False,
+        secure=is_secure,
         max_age=86400,
     )
     return resp, 200

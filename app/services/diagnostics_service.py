@@ -145,11 +145,17 @@ class DiagnosticsService:
                 },
             },
             "request_queue": (
-                __import__("app.services.frame_queue", fromlist=["get_frame_queue"])
-                .get_frame_queue()
-                .get_telemetry()
+                cls._get_request_queue_telemetry()
             ),
         }
+
+    @classmethod
+    def _get_request_queue_telemetry(cls) -> Dict[str, Any]:
+        try:
+            from app.services.frame_queue import get_frame_queue
+            return get_frame_queue().get_telemetry()
+        except Exception:
+            return {}
 
     @classmethod
     def recompute_embeddings(cls) -> Dict[str, Any]:

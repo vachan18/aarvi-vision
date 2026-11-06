@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import io
 import logging
 import sqlite3
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -25,6 +26,7 @@ _LATENCY_HISTORY: deque = deque(maxlen=30)
 _METRICS_CACHE: Dict[str, Any] = {}
 _METRICS_CACHE_EXPIRES: float = 0.0
 _METRICS_CACHE_TTL: float = 15.0  # seconds
+_METRICS_LOCK = threading.Lock()
 
 
 class AnalyticsService:
@@ -37,8 +39,9 @@ class AnalyticsService:
     def invalidate_metrics_cache(cls) -> None:
         """Clear the cached daily summary metrics."""
         global _METRICS_CACHE, _METRICS_CACHE_EXPIRES
-        _METRICS_CACHE.clear()
-        _METRICS_CACHE_EXPIRES = 0.0
+        with _METRICS_LOCK:
+            _METRICS_CACHE.clear()
+            _METRICS_CACHE_EXPIRES = 0.0
 
     # --------------------------------------------------------------------------
     # G1: Recognition Statistics & Daily Metrics Cards (#65)
@@ -49,8 +52,9 @@ class AnalyticsService:
         global _METRICS_CACHE, _METRICS_CACHE_EXPIRES
         now_ts = time.time()
 
-        if not force_refresh and _METRICS_CACHE and now_ts < _METRICS_CACHE_EXPIRES:
-            return dict(_METRICS_CACHE)
+        with _METRICS_LOCK:
+            if not force_refresh and _METRICS_CACHE and now_ts < _METRICS_CACHE_EXPIRES:
+                return dict(_METRICS_CACHE)
 
         db = get_db()
         today_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -163,8 +167,9 @@ class AnalyticsService:
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
 
-        _METRICS_CACHE = dict(metrics)
-        _METRICS_CACHE_EXPIRES = now_ts + _METRICS_CACHE_TTL
+        with _METRICS_LOCK:
+            _METRICS_CACHE = dict(metrics)
+            _METRICS_CACHE_EXPIRES = now_ts + _METRICS_CACHE_TTL
         return metrics
 
     # --------------------------------------------------------------------------
@@ -505,7 +510,7 @@ class AnalyticsService:
             sql += " WHERE l.person_id = ?"
             params.append(person_id)
 
-        sql += " ORDER BY l.timestamp DESC"
+        sql += " ORDER BY l.timestamp DESC LIMIT 10000"
 
         rows = db.execute(sql, params).fetchall()
 

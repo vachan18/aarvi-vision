@@ -173,7 +173,10 @@ class RecognitionService:
                     from app.services.unknown_face_service import get_unknown_tracker
                     crop_b64 = None
                     crop_bytes = None
-                    bx, by, bw, bh = box
+                    bx = int(box["x"]) if isinstance(box, dict) else int(box[0])
+                    by = int(box["y"]) if isinstance(box, dict) else int(box[1])
+                    bw = int(box["width"]) if isinstance(box, dict) else int(box[2])
+                    bh = int(box["height"]) if isinstance(box, dict) else int(box[3])
                     ih, iw = image_bgr.shape[:2]
                     x1, y1 = max(0, bx), max(0, by)
                     x2, y2 = min(iw, bx + bw), min(ih, by + bh)

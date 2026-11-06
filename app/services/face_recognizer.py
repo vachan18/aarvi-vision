@@ -1,6 +1,7 @@
 """Face feature extraction and similarity comparison using OpenCV Zoo SFace ONNX model."""
 import logging
 import os
+import threading
 from typing import Optional
 
 import cv2
@@ -117,12 +118,15 @@ class FaceRecognizer:
 
 
 _recognizer_instance: Optional[FaceRecognizer] = None
+_recognizer_lock = threading.Lock()
 
 
 def get_face_recognizer() -> FaceRecognizer:
     """Return a shared singleton instance of FaceRecognizer."""
     global _recognizer_instance
     if _recognizer_instance is None:
-        model_path = current_app.config["SFACE_MODEL_PATH"]
-        _recognizer_instance = FaceRecognizer(model_path=model_path)
+        with _recognizer_lock:
+            if _recognizer_instance is None:
+                model_path = current_app.config["SFACE_MODEL_PATH"]
+                _recognizer_instance = FaceRecognizer(model_path=model_path)
     return _recognizer_instance

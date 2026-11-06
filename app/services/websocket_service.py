@@ -74,7 +74,7 @@ class RecognitionWebSocketHandler:
                 return json.dumps({"status": "error", "error": {"message": "Unsupported message type"}})
         except Exception as exc:
             logger.exception("Error processing WebSocket frame: %s", exc)
-            return json.dumps({"status": "error", "error": {"code": 500, "message": str(exc)}})
+            return json.dumps({"status": "error", "error": {"code": 500, "message": "Failed to process image frame."}})
 
 
 class RecognitionWebSocketServer:

@@ -204,6 +204,13 @@ class RecognitionLogService:
         key = f"person:{person_id}" if person_id is not None else "person:unknown"
         _LAST_LOGGED[key] = time.time()
 
+        # Evict old debounce records to prevent unbounded dictionary growth
+        if len(_LAST_LOGGED) > 200:
+            now_ts = time.time()
+            expired_keys = [k for k, t in _LAST_LOGGED.items() if (now_ts - t) > 3600]
+            for k in expired_keys:
+                _LAST_LOGGED.pop(k, None)
+
         return cls.get_log(log_id)
 
     @classmethod

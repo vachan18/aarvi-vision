@@ -842,6 +842,7 @@ class PersonService:
             return False
 
         file_path = _resolve_safe_file_path(target["file_path"])
+        db.execute("DELETE FROM face_embeddings WHERE facial_image_id = ?", (image_id,))
         db.execute("DELETE FROM facial_images WHERE id = ?", (image_id,))
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))
