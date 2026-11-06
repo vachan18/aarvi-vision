@@ -55,6 +55,16 @@
     return;
   }
 
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   // State variables
   let isProcessing = false;
   let activeRequestId = 0;
@@ -197,14 +207,14 @@
   function resetResults() {
     smoothedBoxes = {};
     clearOverlay();
-    if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No faces detected</span>';
+    if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Camera offline &bull; Start camera to begin</span>';
     if (resultSimilarity) resultSimilarity.textContent = '—';
     if (resultFacesCount) resultFacesCount.textContent = '0';
     if (telemetryKnownCount) telemetryKnownCount.textContent = '0';
     if (telemetryUnknownCount) telemetryUnknownCount.textContent = '0';
     updateConfidenceDial(0);
     if (resultLatency) resultLatency.textContent = '—';
-    if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">—</span>';
+    if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">Awaiting scan</span>';
     if (facesDetailContainer) facesDetailContainer.hidden = true;
     if (facesDetailList) facesDetailList.innerHTML = '';
     if (emotionBarsContainer) emotionBarsContainer.hidden = true;
@@ -262,12 +272,16 @@
         recognitionModeBadge.className = 'badge badge--neutral';
         recognitionModeBadge.textContent = 'Camera off';
       }
+      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Camera offline &bull; Start camera to begin</span>';
+      if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">Awaiting camera</span>';
     } else {
       overlay.hidden = false;
       if (recognitionModeBadge && !liveToggle.checked) {
         recognitionModeBadge.className = 'badge badge--neutral';
         recognitionModeBadge.textContent = 'Recognition idle';
       }
+      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Camera ready &bull; Select Recognize Face</span>';
+      if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">Awaiting scan</span>';
     }
   }
 
@@ -444,12 +458,24 @@
       // Redesign: Animated Audio Waveform hooks
       utterance.onstart = function () {
         startWaveformVariance();
+        if (speechStatusBadge && audioMode !== 'aria') {
+          speechStatusBadge.className = 'badge badge--primary';
+          speechStatusBadge.textContent = 'Speaking result...';
+        }
       };
       utterance.onend = function () {
         stopWaveformVariance();
+        if (speechStatusBadge && audioMode !== 'aria') {
+          speechStatusBadge.className = 'badge badge--success';
+          speechStatusBadge.textContent = isSpeechMuted ? 'Voice muted' : 'Result spoken aloud';
+        }
       };
       utterance.onerror = function () {
         stopWaveformVariance();
+        if (speechStatusBadge && audioMode !== 'aria') {
+          speechStatusBadge.className = 'badge badge--warning';
+          speechStatusBadge.textContent = 'Voice unavailable';
+        }
       };
 
       window.speechSynthesis.speak(utterance);
@@ -704,7 +730,7 @@
     if (recognizedList.length > 0) {
       updateConfidenceDial(recognizedList[0].similarity);
       personHtml = recognizedList
-        .map(f => `<span class="badge badge--success badge--recognized-pulse">${f.name} (${(f.similarity * 100).toFixed(0)}%)</span>`)
+        .map(f => `<span class="badge badge--success badge--recognized-pulse">${escapeHtml(f.name)} (${(f.similarity * 100).toFixed(0)}%)</span>`)
         .join(' ');
       if (resultSimilarity) {
         resultSimilarity.textContent = `${(recognizedList[0].similarity * 100).toFixed(1)}%`;
@@ -807,7 +833,7 @@
         let statusBadge = '';
         if (face.status === 'recognized') {
           const sim = face.similarity ? ` (${(face.similarity * 100).toFixed(1)}%)` : '';
-          statusBadge = `<span class="badge badge--success">Recognized: ${face.name || 'Person'}${sim}</span>`;
+          statusBadge = `<span class="badge badge--success">Recognized: ${escapeHtml(face.name || 'Person')}${sim}</span>`;
         } else if (face.status === 'uncertain') {
           const sim = face.similarity ? ` (${(face.similarity * 100).toFixed(1)}%)` : '';
           statusBadge = `<span class="badge badge--warning">Uncertain match${sim}</span>`;
@@ -916,6 +942,9 @@
     if (processingIndicator) {
       processingIndicator.hidden = false;
     }
+    if (resultPerson && !liveToggle.checked) {
+      resultPerson.innerHTML = '<span class="badge badge--primary">Scanning frame...</span>';
+    }
 
     // Abort previous in-flight request if any
     if (activeAbortController) {
@@ -957,6 +986,9 @@
       } else {
         const errorMsg = data.error && data.error.message ? data.error.message : 'Recognition failed.';
         if (announcement) announcement.textContent = `Error: ${errorMsg}`;
+        if (resultPerson && !liveToggle.checked) {
+          resultPerson.innerHTML = '<span class="badge badge--danger">Recognition failed</span>';
+        }
       }
     } catch (err) {
       if (err.name === 'AbortError') {
@@ -964,6 +996,9 @@
       }
       if (reqId === activeRequestId) {
         if (announcement) announcement.textContent = 'Network or server error during recognition.';
+        if (resultPerson && !liveToggle.checked) {
+          resultPerson.innerHTML = '<span class="badge badge--danger">Recognition failed</span>';
+        }
       }
     } finally {
       if (reqId === activeRequestId) {
@@ -1248,6 +1283,11 @@
   // Initial check for any pending suggestions
   setTimeout(checkUnknownSuggestions, 1500);
 
-  // Clean cancellation on unload
-  window.addEventListener('beforeunload', cancelSpeech);
+  // Clean cancellation and resource teardown on page navigation or tab unload
+  function teardownResources() {
+    stopLiveRecognition();
+    cancelSpeech();
+  }
+  window.addEventListener('pagehide', teardownResources);
+  window.addEventListener('beforeunload', teardownResources);
 })();

@@ -1,6 +1,6 @@
 """HTML pages for Dashboard, Person Registration, and Profile Management."""
 
-from flask import Blueprint, render_template
+from flask import Blueprint, Response, render_template, request
 
 pages_bp = Blueprint("pages", __name__)
 
@@ -56,6 +56,49 @@ def analytics():
 def offline():
     """PWA Offline Fallback page ([C11] Issue #36)."""
     return render_template("offline.html")
+
+
+@pages_bp.get("/design-system")
+def design_system():
+    """Nordic Clean Health-Tech Design System Showcase (Phase 02)."""
+    return render_template("design_system.html", active="design_system")
+
+
+@pages_bp.get("/robots.txt")
+def robots_txt():
+    """Search engine crawling directives ensuring biometric and administrative endpoints are not indexed."""
+    content = (
+        "User-agent: *\n"
+        "Allow: /$\n"
+        "Disallow: /register\n"
+        "Disallow: /manage\n"
+        "Disallow: /history\n"
+        "Disallow: /analytics\n"
+        "Disallow: /diagnostics\n"
+        "Disallow: /person/\n"
+        "Disallow: /api/\n"
+        "Disallow: /design-system\n\n"
+        f"Sitemap: {request.url_root.rstrip('/')}/sitemap.xml\n"
+    )
+    return Response(content, mimetype="text/plain")
+
+
+@pages_bp.get("/sitemap.xml")
+def sitemap_xml():
+    """XML sitemap exposing indexable public endpoints."""
+    base = request.url_root.rstrip("/")
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url>\n"
+        f"    <loc>{base}/</loc>\n"
+        "    <changefreq>daily</changefreq>\n"
+        "    <priority>1.0</priority>\n"
+        "  </url>\n"
+        "</urlset>\n"
+    )
+    return Response(content, mimetype="application/xml")
+
 
 
 

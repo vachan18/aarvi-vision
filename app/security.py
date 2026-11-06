@@ -39,6 +39,9 @@ def register_security_headers(app: Flask) -> None:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
         # Allow the camera for this origin only; deny other powerful features.
         response.headers.setdefault(
             "Permissions-Policy", "camera=(self), microphone=(), geolocation=()"
@@ -46,4 +49,9 @@ def register_security_headers(app: Flask) -> None:
         # Pages and API responses may later contain personal data: never cache.
         if not request.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
+            response.headers.setdefault("Pragma", "no-cache")
+        else:
+            response.headers["Cache-Control"] = (
+                "public, max-age=86400, stale-while-revalidate=604800"
+            )
         return response

@@ -79,10 +79,21 @@
     connectSSE();
   }
 
+  function closeSSE() {
+    if (evtSource) {
+      evtSource.close();
+      evtSource = null;
+    }
+  }
+
+  window.addEventListener('pagehide', closeSSE);
+  window.addEventListener('beforeunload', closeSSE);
+
   window.AppEvents = {
     getConnectionStatus: function () {
       return evtSource && evtSource.readyState === EventSource.OPEN;
-    }
+    },
+    disconnect: closeSSE
   };
 })();
 

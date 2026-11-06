@@ -1,0 +1,1564 @@
+/* ==========================================================================
+   Nordic Clean Health-Tech Design System — Reusable Components (Phase 02)
+   Strictly adheres to Nordic Clean principles:
+   - Trust, Reliability, Accessibility, Clarity, Technical Sophistication
+   - Restrained light palette, 4px spatial scale, WCAG 2.2 AAA/AA compliance
+   - Zero unnecessary gradients, no excessive glassmorphism, no random shadows
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0. Base Typography & Text Utilities
+   -------------------------------------------------------------------------- */
+.ds-display {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-display);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: var(--ds-line-height-tight);
+  letter-spacing: -0.025em;
+  color: var(--ds-text-primary);
+  margin: 0 0 var(--ds-space-3);
+}
+
+.ds-h1,
+.ds-page-title {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-h1);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: var(--ds-line-height-snug);
+  letter-spacing: -0.02em;
+  color: var(--ds-text-primary);
+  margin: 0 0 var(--ds-space-3);
+}
+
+.ds-h2,
+.ds-section-title {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-h2);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-line-height-snug);
+  letter-spacing: -0.015em;
+  color: var(--ds-text-primary);
+  margin: 0 0 var(--ds-space-2);
+}
+
+.ds-h3,
+.ds-card-title {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-h3);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-line-height-normal);
+  color: var(--ds-text-primary);
+  margin: 0 0 var(--ds-space-2);
+}
+
+.ds-h4 {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-h4);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-line-height-normal);
+  color: var(--ds-text-primary);
+  margin: 0 0 var(--ds-space-1);
+}
+
+.ds-body {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-body);
+  font-weight: var(--ds-font-weight-regular);
+  line-height: var(--ds-line-height-relaxed);
+  color: var(--ds-text-secondary);
+  max-width: 68ch;
+  margin: 0 0 var(--ds-space-3);
+}
+
+.ds-supporting,
+.ds-text-sm {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  font-weight: var(--ds-font-weight-regular);
+  line-height: var(--ds-line-height-normal);
+  color: var(--ds-text-secondary);
+}
+
+.ds-label {
+  display: block;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-label);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: var(--ds-line-height-tight);
+  color: var(--ds-text-primary);
+  margin-bottom: var(--ds-space-2);
+}
+
+.ds-meta,
+.ds-code {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-meta);
+  font-weight: var(--ds-font-weight-medium);
+  color: var(--ds-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.ds-metric-value {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-metric);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: var(--ds-line-height-tight);
+  color: var(--ds-text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* --------------------------------------------------------------------------
+   1. Buttons (.ds-btn & Variants)
+   -------------------------------------------------------------------------- */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  min-height: var(--ds-touch-min-height);
+  min-width: var(--ds-touch-min-width);
+  padding: var(--ds-space-3) var(--ds-space-5);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: 1;
+  text-decoration: none;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: var(--ds-surface-secondary);
+  color: var(--ds-text-primary);
+  transition: all var(--ds-transition-fast);
+  box-shadow: var(--ds-shadow-xs);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ds-btn:hover {
+  background: var(--ds-surface-tertiary);
+  color: var(--ds-text-primary);
+}
+
+.ds-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.ds-btn:focus-visible {
+  outline: var(--ds-focus-outline-width) solid var(--ds-focus-outline-color);
+  outline-offset: var(--ds-focus-outline-offset);
+  box-shadow: var(--ds-focus-shadow);
+}
+
+.ds-btn:disabled,
+.ds-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+  box-shadow: none;
+}
+
+/* Primary Button */
+.ds-btn--primary {
+  background: var(--ds-accent);
+  color: var(--ds-text-inverse);
+  border-color: var(--ds-accent);
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+}
+
+.ds-btn--primary:hover {
+  background: var(--ds-accent-hover);
+  border-color: var(--ds-accent-hover);
+  color: var(--ds-text-inverse);
+  box-shadow: 0 4px 12px var(--ds-accent-glow);
+}
+
+.ds-btn--primary:active {
+  background: var(--ds-accent-active);
+}
+
+/* Secondary Button */
+.ds-btn--secondary {
+  background: var(--ds-surface-primary);
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border-default);
+}
+
+.ds-btn--secondary:hover {
+  background: var(--ds-surface-secondary);
+  border-color: var(--ds-border-strong);
+}
+
+/* Tertiary / Subtle Button */
+.ds-btn--tertiary {
+  background: transparent;
+  color: var(--ds-text-secondary);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.ds-btn--tertiary:hover {
+  background: var(--ds-surface-secondary);
+  color: var(--ds-text-primary);
+}
+
+/* Danger Button */
+.ds-btn--danger {
+  background: var(--ds-error);
+  color: var(--ds-text-inverse);
+  border-color: var(--ds-error);
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.2);
+}
+
+.ds-btn--danger:hover {
+  background: var(--ds-error-hover);
+  border-color: var(--ds-error-hover);
+  color: var(--ds-text-inverse);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
+}
+
+/* Ghost Button */
+.ds-btn--ghost {
+  background: transparent;
+  color: var(--ds-accent);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.ds-btn--ghost:hover {
+  background: var(--ds-accent-subtle);
+  color: var(--ds-accent-hover);
+}
+
+/* Compact Button */
+.ds-btn--sm {
+  min-height: 36px;
+  min-width: 36px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-size: var(--ds-text-meta);
+}
+
+/* Loading Button */
+.ds-btn--loading {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+}
+
+.ds-btn--loading::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  top: calc(50% - 9px);
+  left: calc(50% - 9px);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ds-spin 0.65s linear infinite;
+}
+
+.ds-btn--primary.ds-btn--loading::after,
+.ds-btn--danger.ds-btn--loading::after {
+  border-color: #ffffff;
+  border-right-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   2. Icon Buttons (.ds-btn-icon)
+   -------------------------------------------------------------------------- */
+.ds-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ds-touch-min-width);
+  height: var(--ds-touch-min-height);
+  min-width: var(--ds-touch-min-width);
+  min-height: var(--ds-touch-min-height);
+  padding: 0;
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-default);
+  background: var(--ds-surface-primary);
+  color: var(--ds-text-secondary);
+  cursor: pointer;
+  transition: all var(--ds-transition-fast);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+.ds-btn-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+  stroke: currentColor;
+  fill: none;
+}
+
+.ds-btn-icon:hover {
+  background: var(--ds-surface-secondary);
+  color: var(--ds-text-primary);
+  border-color: var(--ds-border-strong);
+}
+
+.ds-btn-icon:focus-visible {
+  outline: var(--ds-focus-outline-width) solid var(--ds-focus-outline-color);
+  outline-offset: var(--ds-focus-outline-offset);
+  box-shadow: var(--ds-focus-shadow);
+}
+
+.ds-btn-icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. Inputs (.ds-input)
+   -------------------------------------------------------------------------- */
+.ds-input-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--ds-space-4);
+}
+
+.ds-input {
+  display: block;
+  width: 100%;
+  height: var(--ds-touch-min-height);
+  min-height: var(--ds-touch-min-height);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-body);
+  color: var(--ds-text-primary);
+  background-color: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-xs);
+  transition: border-color var(--ds-transition-fast), box-shadow var(--ds-transition-fast);
+}
+
+.ds-input:hover:not(:disabled) {
+  border-color: var(--ds-border-strong);
+}
+
+.ds-input:focus-visible,
+.ds-input:focus {
+  outline: none;
+  border-color: var(--ds-border-focus);
+  box-shadow: var(--ds-focus-shadow);
+}
+
+.ds-input:disabled {
+  background-color: var(--ds-surface-secondary);
+  color: var(--ds-text-disabled);
+  border-color: var(--ds-border-subtle);
+  cursor: not-allowed;
+}
+
+.ds-input--error,
+.ds-input[aria-invalid="true"] {
+  border-color: var(--ds-error);
+}
+
+.ds-input--error:focus {
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22);
+}
+
+/* --------------------------------------------------------------------------
+   4. Select Controls (.ds-select)
+   -------------------------------------------------------------------------- */
+.ds-select {
+  display: block;
+  width: 100%;
+  height: var(--ds-touch-min-height);
+  min-height: var(--ds-touch-min-height);
+  padding: var(--ds-space-3) var(--ds-space-8) var(--ds-space-3) var(--ds-space-4);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-body);
+  color: var(--ds-text-primary);
+  background-color: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-xs);
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23526179' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--ds-space-3) center;
+  background-size: 18px 18px;
+  cursor: pointer;
+  transition: border-color var(--ds-transition-fast), box-shadow var(--ds-transition-fast);
+}
+
+.ds-select:hover:not(:disabled) {
+  border-color: var(--ds-border-strong);
+}
+
+.ds-select:focus-visible,
+.ds-select:focus {
+  outline: none;
+  border-color: var(--ds-border-focus);
+  box-shadow: var(--ds-focus-shadow);
+}
+
+.ds-select:disabled {
+  background-color: var(--ds-surface-secondary);
+  color: var(--ds-text-disabled);
+  border-color: var(--ds-border-subtle);
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   5. Search Fields (.ds-search)
+   -------------------------------------------------------------------------- */
+.ds-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.ds-search__icon {
+  position: absolute;
+  left: var(--ds-space-3);
+  width: 18px;
+  height: 18px;
+  color: var(--ds-text-muted);
+  pointer-events: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+.ds-search__input {
+  width: 100%;
+  height: var(--ds-touch-min-height);
+  min-height: var(--ds-touch-min-height);
+  padding: var(--ds-space-3) var(--ds-space-8) var(--ds-space-3) var(--ds-space-8);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-body);
+  color: var(--ds-text-primary);
+  background-color: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-xs);
+  transition: all var(--ds-transition-fast);
+}
+
+.ds-search__input:hover:not(:disabled) {
+  border-color: var(--ds-border-strong);
+}
+
+.ds-search__input:focus {
+  outline: none;
+  border-color: var(--ds-border-focus);
+  box-shadow: var(--ds-focus-shadow);
+}
+
+.ds-search__clear {
+  position: absolute;
+  right: var(--ds-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--ds-text-muted);
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+}
+
+.ds-search__clear:hover {
+  color: var(--ds-text-primary);
+  background: var(--ds-surface-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   6. Cards (.ds-card)
+   -------------------------------------------------------------------------- */
+.ds-card {
+  background: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow var(--ds-transition-fast), border-color var(--ds-transition-fast);
+}
+
+.ds-card--raised {
+  box-shadow: var(--ds-shadow-hover);
+  border-color: var(--ds-border-default);
+}
+
+.ds-card--flat {
+  box-shadow: none;
+  border-color: var(--ds-border-subtle);
+}
+
+.ds-card__header {
+  padding: var(--ds-card-padding) var(--ds-card-padding) var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+.ds-card__body {
+  padding: var(--ds-card-padding);
+  flex: 1 1 auto;
+}
+
+.ds-card__footer {
+  padding: var(--ds-space-3) var(--ds-card-padding) var(--ds-card-padding);
+  border-top: 1px solid var(--ds-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ds-space-3);
+}
+
+/* --------------------------------------------------------------------------
+   7. Metric Cards (.ds-metric-card)
+   -------------------------------------------------------------------------- */
+.ds-metric-card {
+  background: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-lg);
+  padding: var(--ds-card-padding);
+  box-shadow: var(--ds-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+.ds-metric-card__label {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  font-weight: var(--ds-font-weight-medium);
+  color: var(--ds-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0;
+}
+
+.ds-metric-card__value {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-metric);
+  font-weight: var(--ds-font-weight-bold);
+  line-height: 1.15;
+  color: var(--ds-text-primary);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.ds-metric-card__trend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-meta);
+  font-weight: var(--ds-font-weight-semibold);
+  padding: 2px var(--ds-space-2);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds-metric-card__trend--up {
+  background: var(--ds-success-bg);
+  color: var(--ds-success-ink);
+}
+
+.ds-metric-card__trend--down {
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning-ink);
+}
+
+.ds-metric-card__desc {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-meta);
+  color: var(--ds-text-muted);
+  line-height: var(--ds-line-height-normal);
+  margin: var(--ds-space-1) 0 0;
+}
+
+/* --------------------------------------------------------------------------
+   8. Tables (.ds-table)
+   -------------------------------------------------------------------------- */
+.ds-table-container {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-primary);
+  box-shadow: var(--ds-shadow-card);
+}
+
+.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  text-align: left;
+}
+
+.ds-table__th {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-text-secondary);
+  background: var(--ds-surface-secondary);
+  border-bottom: 1px solid var(--ds-border-default);
+  white-space: nowrap;
+}
+
+.ds-table__td {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  color: var(--ds-text-primary);
+  border-bottom: 1px solid var(--ds-border-subtle);
+  vertical-align: middle;
+}
+
+.ds-table tbody tr:last-child .ds-table__td {
+  border-bottom: none;
+}
+
+.ds-table--striped tbody tr:nth-child(even) {
+  background: var(--ds-surface-secondary);
+}
+
+.ds-table--hoverable tbody tr:hover {
+  background: var(--ds-surface-secondary);
+}
+
+.ds-table__cell--numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   9. Badges (.ds-badge)
+   -------------------------------------------------------------------------- */
+.ds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: 4px var(--ds-space-2);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-meta);
+  font-weight: var(--ds-font-weight-semibold);
+  line-height: 1;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.ds-badge--neutral {
+  background: var(--ds-surface-secondary);
+  color: var(--ds-text-secondary);
+  border-color: var(--ds-border-default);
+}
+
+.ds-badge--success {
+  background: var(--ds-success-bg);
+  color: var(--ds-success-ink);
+  border-color: var(--ds-success-border);
+}
+
+.ds-badge--warning {
+  background: var(--ds-warning-bg);
+  color: var(--ds-warning-ink);
+  border-color: var(--ds-warning-border);
+}
+
+.ds-badge--error {
+  background: var(--ds-error-bg);
+  color: var(--ds-error-ink);
+  border-color: var(--ds-error-border);
+}
+
+.ds-badge--info {
+  background: var(--ds-info-bg);
+  color: var(--ds-info-ink);
+  border-color: var(--ds-info-border);
+}
+
+.ds-badge--accent {
+  background: var(--ds-accent-subtle);
+  color: var(--ds-accent);
+  border-color: var(--ds-accent-border);
+}
+
+/* --------------------------------------------------------------------------
+   10. Status Indicators (.ds-status-indicator)
+   -------------------------------------------------------------------------- */
+.ds-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  font-weight: var(--ds-font-weight-medium);
+  color: var(--ds-text-primary);
+}
+
+.ds-status-indicator__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ds-text-muted);
+}
+
+.ds-status-indicator--online .ds-status-indicator__dot {
+  background: var(--ds-success);
+  box-shadow: 0 0 0 3px var(--ds-success-bg);
+}
+
+.ds-status-indicator--offline .ds-status-indicator__dot {
+  background: var(--ds-text-muted);
+}
+
+.ds-status-indicator--busy .ds-status-indicator__dot {
+  background: var(--ds-warning);
+  box-shadow: 0 0 0 3px var(--ds-warning-bg);
+}
+
+.ds-status-indicator--warning .ds-status-indicator__dot {
+  background: var(--ds-error);
+  box-shadow: 0 0 0 3px var(--ds-error-bg);
+}
+
+/* --------------------------------------------------------------------------
+   11. Tabs (.ds-tabs)
+   -------------------------------------------------------------------------- */
+.ds-tabs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.ds-tablist {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  border-bottom: 1px solid var(--ds-border-default);
+  margin-bottom: var(--ds-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.ds-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ds-touch-min-height);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-text-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  margin-bottom: -1px;
+  transition: all var(--ds-transition-fast);
+}
+
+.ds-tab:hover {
+  color: var(--ds-text-primary);
+}
+
+.ds-tab[aria-selected="true"],
+.ds-tab.is-active {
+  color: var(--ds-accent);
+  border-bottom-color: var(--ds-accent);
+}
+
+.ds-tab:focus-visible {
+  outline: var(--ds-focus-outline-width) solid var(--ds-focus-outline-color);
+  outline-offset: var(--ds-focus-outline-offset);
+}
+
+.ds-tabpanel {
+  display: block;
+}
+
+.ds-tabpanel[hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   12. Dropdowns (.ds-dropdown)
+   -------------------------------------------------------------------------- */
+.ds-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.ds-dropdown__menu {
+  position: absolute;
+  top: calc(100% + var(--ds-space-1));
+  left: 0;
+  min-width: 200px;
+  background: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-modal);
+  padding: var(--ds-space-1);
+  list-style: none;
+  margin: 0;
+  z-index: 50;
+}
+
+.ds-dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  color: var(--ds-text-primary);
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--ds-transition-fast);
+}
+
+.ds-dropdown__item:hover,
+.ds-dropdown__item:focus-visible {
+  background: var(--ds-surface-secondary);
+  outline: none;
+}
+
+.ds-dropdown__divider {
+  height: 1px;
+  background: var(--ds-border-subtle);
+  margin: var(--ds-space-1) 0;
+}
+
+/* --------------------------------------------------------------------------
+   13. Tooltips (.ds-tooltip)
+   -------------------------------------------------------------------------- */
+.ds-tooltip {
+  position: relative;
+  display: inline-flex;
+}
+
+[data-ds-tooltip] {
+  position: relative;
+}
+
+[data-ds-tooltip]::after {
+  content: attr(data-ds-tooltip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  background: var(--ds-text-primary);
+  color: var(--ds-text-inverse);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-meta);
+  font-weight: var(--ds-font-weight-medium);
+  white-space: nowrap;
+  border-radius: var(--ds-radius-sm);
+  box-shadow: var(--ds-shadow-sm);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: all var(--ds-transition-fast);
+  z-index: 100;
+}
+
+[data-ds-tooltip]:hover::after,
+[data-ds-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   14. Modals (.ds-modal)
+   -------------------------------------------------------------------------- */
+.ds-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--ds-surface-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-page-gutter);
+  z-index: 1000;
+}
+
+.ds-modal {
+  background: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-modal);
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ds-modal__header {
+  padding: var(--ds-space-5) var(--ds-space-6);
+  border-bottom: 1px solid var(--ds-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ds-modal__body {
+  padding: var(--ds-space-6);
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.ds-modal__footer {
+  padding: var(--ds-space-4) var(--ds-space-6);
+  border-top: 1px solid var(--ds-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ds-space-3);
+  background: var(--ds-surface-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   15. Confirmation Dialogs (.ds-dialog)
+   -------------------------------------------------------------------------- */
+.ds-dialog {
+  max-width: 440px;
+}
+
+.ds-dialog--danger .ds-modal__header {
+  border-bottom: none;
+  padding-bottom: var(--ds-space-2);
+}
+
+.ds-dialog__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--ds-space-3);
+  background: var(--ds-error-bg);
+  color: var(--ds-error-ink);
+}
+
+/* --------------------------------------------------------------------------
+   16. Toast Notifications (.ds-toast)
+   -------------------------------------------------------------------------- */
+.ds-toast-container {
+  position: fixed;
+  bottom: var(--ds-space-6);
+  right: var(--ds-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  z-index: 1100;
+  max-width: 400px;
+  width: calc(100% - 32px);
+}
+
+.ds-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  background: var(--ds-surface-primary);
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-modal);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  color: var(--ds-text-primary);
+  animation: ds-slide-up var(--ds-transition-normal);
+}
+
+.ds-toast--success {
+  border-left: 4px solid var(--ds-success);
+}
+
+.ds-toast--warning {
+  border-left: 4px solid var(--ds-warning);
+}
+
+.ds-toast--error {
+  border-left: 4px solid var(--ds-error);
+}
+
+.ds-toast--info {
+  border-left: 4px solid var(--ds-info);
+}
+
+.ds-toast__close {
+  background: transparent;
+  border: none;
+  color: var(--ds-text-muted);
+  cursor: pointer;
+  padding: 0;
+  margin-left: auto;
+}
+
+.ds-toast__close:hover {
+  color: var(--ds-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   17. Empty States (.ds-empty-state)
+   -------------------------------------------------------------------------- */
+.ds-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--ds-space-12) var(--ds-space-6);
+  background: var(--ds-surface-primary);
+  border: 1px dashed var(--ds-border-default);
+  border-radius: var(--ds-radius-lg);
+}
+
+.ds-empty-state__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--ds-surface-secondary);
+  color: var(--ds-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--ds-space-4);
+}
+
+.ds-empty-state__icon svg {
+  width: 28px;
+  height: 28px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.ds-empty-state__title {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-h3);
+  font-weight: var(--ds-font-weight-semibold);
+  color: var(--ds-text-primary);
+  margin: 0 0 var(--ds-space-2);
+}
+
+.ds-empty-state__desc {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  color: var(--ds-text-secondary);
+  max-width: 44ch;
+  margin: 0 0 var(--ds-space-5);
+  line-height: var(--ds-line-height-normal);
+}
+
+/* --------------------------------------------------------------------------
+   18. Loading States (.ds-spinner, .ds-skeleton)
+   -------------------------------------------------------------------------- */
+.ds-spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--ds-border-default);
+  border-top-color: var(--ds-accent);
+  border-radius: 50%;
+  animation: ds-spin 0.75s linear infinite;
+}
+
+.ds-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--ds-surface-secondary) 25%,
+    var(--ds-surface-tertiary) 37%,
+    var(--ds-surface-secondary) 63%
+  );
+  background-size: 400% 100%;
+  border-radius: var(--ds-radius-sm);
+  animation: ds-skeleton-pulse 1.4s ease infinite;
+}
+
+.ds-skeleton--text {
+  height: 16px;
+  margin-bottom: var(--ds-space-2);
+  width: 100%;
+}
+
+.ds-skeleton--circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+.ds-skeleton--rect {
+  height: 120px;
+  width: 100%;
+}
+
+.ds-loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+/* --------------------------------------------------------------------------
+   19. Error States (.ds-alert-banner, .ds-inline-error)
+   -------------------------------------------------------------------------- */
+.ds-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  background: var(--ds-error-bg);
+  border: 1px solid var(--ds-error-border);
+  border-radius: var(--ds-radius-md);
+  color: var(--ds-error-ink);
+  margin-bottom: var(--ds-space-4);
+}
+
+.ds-alert-banner svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+.ds-inline-error {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-meta);
+  font-weight: var(--ds-font-weight-medium);
+  color: var(--ds-error-ink);
+  margin-top: var(--ds-space-1);
+}
+
+/* --------------------------------------------------------------------------
+   20. Pagination (.ds-pagination)
+   -------------------------------------------------------------------------- */
+.ds-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4) 0;
+  flex-wrap: wrap;
+}
+
+.ds-pagination__list {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ds-pagination__page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  border: 1px solid var(--ds-border-default);
+  background: var(--ds-surface-primary);
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  font-weight: var(--ds-font-weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--ds-transition-fast);
+}
+
+.ds-pagination__page:hover {
+  background: var(--ds-surface-secondary);
+  border-color: var(--ds-border-strong);
+}
+
+.ds-pagination__page[aria-current="page"] {
+  background: var(--ds-accent);
+  color: var(--ds-text-inverse);
+  border-color: var(--ds-accent);
+  font-weight: var(--ds-font-weight-bold);
+}
+
+.ds-pagination__info {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+  color: var(--ds-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   21. Breadcrumbs (.ds-breadcrumbs)
+   -------------------------------------------------------------------------- */
+.ds-breadcrumbs {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--ds-space-4);
+}
+
+.ds-breadcrumb-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ds-breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-supporting);
+}
+
+.ds-breadcrumb-link {
+  color: var(--ds-text-secondary);
+  text-decoration: none;
+  transition: color var(--ds-transition-fast);
+}
+
+.ds-breadcrumb-link:hover {
+  color: var(--ds-accent);
+  text-decoration: underline;
+}
+
+.ds-breadcrumb-separator {
+  color: var(--ds-text-muted);
+  user-select: none;
+}
+
+.ds-breadcrumb-item[aria-current="page"] {
+  color: var(--ds-text-primary);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+/* --------------------------------------------------------------------------
+   Layout Utilities (4px Scale Grid & Spacing)
+   -------------------------------------------------------------------------- */
+.ds-grid {
+  display: grid;
+  gap: var(--ds-grid-gap);
+}
+
+.ds-grid--2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ds-grid--3col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ds-grid--4col {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1024px) {
+  .ds-grid--4col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ds-grid--3col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ds-grid--2col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .ds-grid--4col,
+  .ds-grid--3col,
+  .ds-grid--2col {
+    grid-template-columns: 1fr;
+  }
+  .ds-w-60,
+  .ds-w-40 {
+    width: 100%;
+  }
+}
+
+@media (max-width: 48rem), (pointer: coarse) {
+  .ds-btn--sm {
+    min-height: 44px;
+    min-width: 44px;
+    padding: var(--ds-space-2) var(--ds-space-4);
+  }
+}
+
+.ds-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.ds-cluster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-3);
+}
+
+.ds-flex-1 {
+  flex: 1 1 auto;
+}
+
+.ds-w-60 {
+  width: 60%;
+}
+
+.ds-w-40 {
+  width: 40%;
+}
+
+/* --------------------------------------------------------------------------
+   Keyframes (Phase 04: Purposeful, restrained motion)
+   -------------------------------------------------------------------------- */
+@keyframes ds-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ds-skeleton-pulse {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+@keyframes ds-slide-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes ds-result-reveal {
+  0% {
+    opacity: 0.75;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ds-capture-confirm {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 132, 91, 0.6);
+    border-color: var(--ds-success, #16845B);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(22, 132, 91, 0.15);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 132, 91, 0);
+  }
+}
+
+@keyframes ds-error-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-3px); }
+  40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
+@keyframes ds-camera-init-pulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+
+@keyframes ds-scanning-progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* ==========================================================================
+   Phase 04: Motion Design & Micro-Interactions Standards
+   ========================================================================== */
+
+/* 1. Navigation */
+.nav-link,
+.ds-nav-link {
+  transition: color var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              background var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              border-color var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              outline-offset 120ms ease;
+}
+
+.ds-dropdown__menu {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  pointer-events: none;
+  transition: opacity var(--ds-motion-nav, 180ms var(--ds-motion-ease-out)),
+              transform var(--ds-motion-nav, 180ms var(--ds-motion-ease-out));
+  transform-origin: top center;
+}
+
+.ds-dropdown.is-open .ds-dropdown__menu,
+.ds-dropdown:focus-within .ds-dropdown__menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* 2. Cards and controls */
+.ds-card--hoverable,
+.ds-metric-card {
+  transition: transform var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              box-shadow var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              border-color var(--ds-motion-micro, 150ms var(--ds-motion-ease-out));
+}
+
+.ds-card--hoverable:hover,
+.ds-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ds-shadow-hover);
+}
+
+.ds-btn:active,
+.ds-btn-icon:active {
+  transform: scale(0.97) translateY(1px);
+  transition: transform 120ms ease;
+}
+
+.ds-modal-backdrop {
+  transition: opacity var(--ds-motion-panel, 240ms var(--ds-motion-ease-out));
+}
+
+.ds-modal {
+  transition: opacity var(--ds-motion-panel, 240ms var(--ds-motion-ease-out)),
+              transform var(--ds-motion-panel, 240ms var(--ds-motion-ease-out));
+}
+
+/* 3. Dashboard */
+.camera-viewport.is-initializing {
+  animation: ds-camera-init-pulse 1.2s ease-in-out infinite;
+}
+
+.result-updated {
+  animation: ds-result-reveal 180ms var(--ds-motion-ease-out);
+}
+
+/* 4. Registration */
+.registration-step-panel {
+  transition: opacity var(--ds-motion-panel, 240ms var(--ds-motion-ease-out)),
+              transform var(--ds-motion-panel, 240ms var(--ds-motion-ease-out));
+}
+
+.upload-progress__bar {
+  transition: width var(--ds-motion-panel, 240ms var(--ds-motion-ease-out));
+}
+
+.photo-slot--captured {
+  animation: ds-capture-confirm 240ms var(--ds-motion-ease-out);
+}
+
+.ds-input--error {
+  animation: ds-error-shake 180ms ease-in-out;
+}
+
+/* 5. Analytics */
+.donut-segment {
+  transition: stroke-dasharray var(--ds-motion-panel, 240ms var(--ds-motion-ease-out)),
+              stroke var(--ds-motion-micro, 150ms var(--ds-motion-ease-out));
+}
+
+.latency-path {
+  transition: d var(--ds-motion-panel, 240ms var(--ds-motion-ease-out));
+}
+
+.range-btn {
+  transition: background var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              color var(--ds-motion-micro, 150ms var(--ds-motion-ease-out)),
+              border-color var(--ds-motion-micro, 150ms var(--ds-motion-ease-out));
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion Overrides (WCAG 2.2 SC 2.3.3)
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Forced Colors Support (Windows High Contrast Mode)
+   -------------------------------------------------------------------------- */
+@media (forced-colors: active) {
+  .ds-btn,
+  .ds-btn-icon,
+  .ds-input,
+  .ds-select,
+  .ds-card,
+  .ds-metric-card,
+  .ds-table-container,
+  .ds-badge,
+  .ds-modal {
+    border: 2px solid ButtonText !important;
+  }
+
+  .ds-btn--primary {
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+
+  .ds-badge--success,
+  .ds-badge--warning,
+  .ds-badge--error {
+    border: 1px solid ButtonText !important;
+  }
+
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 3px !important;
+  }
+}

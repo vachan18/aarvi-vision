@@ -263,6 +263,8 @@ class RecognitionLogService:
         if person_id is not None:
             if person_id == -1:  # Sentinel value for unknown faces
                 where_clauses.append("l.person_id IS NULL")
+            elif person_id == -2:  # Sentinel value for recognized faces
+                where_clauses.append("l.person_id IS NOT NULL")
             else:
                 where_clauses.append("l.person_id = ?")
                 params.append(person_id)

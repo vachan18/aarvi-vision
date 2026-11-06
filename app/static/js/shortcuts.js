@@ -21,6 +21,8 @@
 
   let isEnabled = localStorage.getItem(STORAGE_KEY) !== 'false';
 
+  let modalTriggerEl = null;
+
   function announce(message) {
     if (announcer) {
       announcer.textContent = '';
@@ -32,6 +34,7 @@
 
   function openModal() {
     if (!shortcutsModal) return;
+    modalTriggerEl = document.activeElement;
     shortcutsModal.hidden = false;
     shortcutsModal.classList.remove('modal-overlay--closing');
     if (closeShortcutsBtn) closeShortcutsBtn.focus();
@@ -44,7 +47,12 @@
     setTimeout(function () {
       shortcutsModal.hidden = true;
       shortcutsModal.classList.remove('modal-overlay--closing');
-      if (openShortcutsBtn) openShortcutsBtn.focus();
+      if (modalTriggerEl && typeof modalTriggerEl.focus === 'function') {
+        modalTriggerEl.focus();
+        modalTriggerEl = null;
+      } else if (openShortcutsBtn) {
+        openShortcutsBtn.focus();
+      }
     }, 200);
   }
 
@@ -62,6 +70,16 @@
     openShortcutsBtn.addEventListener('click', openModal);
   }
 
+  const drawerShortcutsBtn = document.getElementById('drawer-shortcuts-btn');
+  if (drawerShortcutsBtn) {
+    drawerShortcutsBtn.addEventListener('click', function () {
+      if (typeof window.closeMobileNavDrawer === 'function') {
+        window.closeMobileNavDrawer(false);
+      }
+      openModal();
+    });
+  }
+
   if (closeShortcutsBtn) {
     closeShortcutsBtn.addEventListener('click', closeModal);
   }
@@ -72,9 +90,30 @@
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     const isInput = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
 
-    if (e.key === 'Escape') {
-      if (shortcutsModal && !shortcutsModal.hidden) {
+    if (shortcutsModal && !shortcutsModal.hidden) {
+      if (e.key === 'Escape') {
         closeModal();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = shortcutsModal.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first) {
+              last.focus();
+              e.preventDefault();
+            }
+          } else {
+            if (document.activeElement === last) {
+              first.focus();
+              e.preventDefault();
+            }
+          }
+        }
         return;
       }
     }

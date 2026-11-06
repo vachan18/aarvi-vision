@@ -67,19 +67,19 @@
     if (!el) return;
     if (pct === null || pct === undefined) {
       el.textContent = '0%';
-      el.className = 'badge badge--neutral metric-card__change';
+      el.className = 'badge badge--neutral metric-card__change ds-badge ds-badge--neutral';
       return;
     }
     const num = parseFloat(pct);
     if (num > 0) {
       el.textContent = `+${num}%`;
-      el.className = 'badge badge--success metric-card__change';
+      el.className = 'badge badge--success metric-card__change ds-badge ds-badge--success';
     } else if (num < 0) {
       el.textContent = `${num}%`;
-      el.className = 'badge badge--danger metric-card__change';
+      el.className = 'badge badge--danger metric-card__change ds-badge ds-badge--danger';
     } else {
       el.textContent = '0%';
-      el.className = 'badge badge--neutral metric-card__change';
+      el.className = 'badge badge--neutral metric-card__change ds-badge ds-badge--neutral';
     }
   }
 
@@ -348,16 +348,19 @@
 
     persons.forEach((p) => {
       const tr = document.createElement('tr');
+      tr.className = 'ds-table__row';
 
       // Person column
       const tdPerson = document.createElement('td');
-      tdPerson.className = 'table-person-cell';
+      tdPerson.className = 'table-person-cell ds-table__td';
+      tdPerson.setAttribute('data-label', 'Person');
       const nameEl = document.createElement('strong');
       nameEl.textContent = p.name;
+      nameEl.className = 'ds-text-body';
       tdPerson.appendChild(nameEl);
       if (p.is_guest) {
         const guestBadge = document.createElement('span');
-        guestBadge.className = 'badge badge--warning badge--mini';
+        guestBadge.className = 'badge badge--warning badge--mini ds-badge ds-badge--warning';
         guestBadge.textContent = 'Guest';
         tdPerson.appendChild(guestBadge);
       }
@@ -365,12 +368,14 @@
 
       // Status column
       const tdStatus = document.createElement('td');
+      tdStatus.className = 'ds-table__td';
+      tdStatus.setAttribute('data-label', 'Status');
       const statusBadge = document.createElement('span');
       if (p.is_present_today) {
-        statusBadge.className = 'badge badge--success';
+        statusBadge.className = 'badge badge--success ds-badge ds-badge--success';
         statusBadge.textContent = 'Active Today';
       } else {
-        statusBadge.className = 'badge badge--neutral';
+        statusBadge.className = 'badge badge--neutral ds-badge ds-badge--neutral';
         statusBadge.textContent = 'Absent Today';
       }
       tdStatus.appendChild(statusBadge);
@@ -378,21 +383,29 @@
 
       // Today sightings
       const tdToday = document.createElement('td');
+      tdToday.className = 'ds-table__td';
+      tdToday.setAttribute('data-label', 'Today Sightings');
       tdToday.textContent = `${p.appearances_today || 0} times`;
       tr.appendChild(tdToday);
 
       // Total seen
       const tdTotal = document.createElement('td');
+      tdTotal.className = 'ds-table__td';
+      tdTotal.setAttribute('data-label', 'Total Seen');
       tdTotal.textContent = `${p.total_appearances || 0} times`;
       tr.appendChild(tdTotal);
 
       // Last sighted
       const tdLast = document.createElement('td');
+      tdLast.className = 'ds-table__td ds-meta';
+      tdLast.setAttribute('data-label', 'Last Sighted');
       tdLast.textContent = p.last_seen_relative || 'Never seen';
       tr.appendChild(tdLast);
 
       // Hourly Activity Dots
       const tdDots = document.createElement('td');
+      tdDots.className = 'ds-table__td';
+      tdDots.setAttribute('data-label', 'Hourly Presence');
       const dotsWrap = document.createElement('div');
       dotsWrap.className = 'presence-activity-dots';
       // Render 24 hourly activity dots for visual presence
@@ -411,11 +424,13 @@
 
       // Actions column
       const tdActions = document.createElement('td');
-      tdActions.className = 'table-actions-cell';
+      tdActions.className = 'table-actions-cell ds-table__td ds-table__cell--numeric';
+      tdActions.setAttribute('data-label', 'Actions');
       const viewBtn = document.createElement('button');
       viewBtn.type = 'button';
-      viewBtn.className = 'btn btn--small btn--ghost filter-person-btn';
+      viewBtn.className = 'btn btn--small btn--ghost filter-person-btn ds-btn ds-btn--sm ds-btn--secondary';
       viewBtn.textContent = 'Timeline';
+      viewBtn.setAttribute('aria-label', `View chronological presence timeline for ${p.name}`);
       viewBtn.addEventListener('click', () => {
         if (presencePersonSelect) presencePersonSelect.value = p.person_id;
         currentFilteredPersonId = p.person_id;
@@ -454,9 +469,12 @@
 
     sightings.forEach((s) => {
       const tr = document.createElement('tr');
+      tr.className = 'ds-table__row';
 
       // Snapshot / Thumbnail
       const tdThumb = document.createElement('td');
+      tdThumb.className = 'ds-table__td';
+      tdThumb.setAttribute('data-label', 'Snapshot');
       if (s.has_thumbnail && s.thumbnail) {
         const img = document.createElement('img');
         img.src = s.thumbnail;
@@ -472,34 +490,49 @@
 
       // Status
       const tdStatus = document.createElement('td');
+      tdStatus.className = 'ds-table__td';
+      tdStatus.setAttribute('data-label', 'Match');
       const matchBadge = document.createElement('span');
-      matchBadge.className = 'badge badge--success';
+      matchBadge.className = 'badge badge--success ds-badge ds-badge--success';
       matchBadge.textContent = `${Math.round((s.confidence || 0) * 100)}% Match`;
       tdStatus.appendChild(matchBadge);
       tr.appendChild(tdStatus);
 
-      // Detected Expression
+      // Observed Expression
       const tdExpr = document.createElement('td');
-      tdExpr.textContent = (s.expression || 'neutral').toUpperCase();
+      tdExpr.className = 'ds-table__td';
+      tdExpr.setAttribute('data-label', 'Observed Expression');
+      const exprBadge = document.createElement('span');
+      exprBadge.className = 'badge badge--neutral ds-badge ds-badge--neutral';
+      exprBadge.textContent = (s.expression || 'neutral').toUpperCase();
+      tdExpr.appendChild(exprBadge);
       tr.appendChild(tdExpr);
 
       // Event Sighting Timestamp
       const tdTime = document.createElement('td');
+      tdTime.className = 'ds-table__td';
+      tdTime.setAttribute('data-label', 'Timestamp');
       tdTime.textContent = s.timestamp ? s.timestamp.replace('T', ' ') : '--';
       tr.appendChild(tdTime);
 
       // Relative Time
       const tdRel = document.createElement('td');
+      tdRel.className = 'ds-table__td ds-meta';
+      tdRel.setAttribute('data-label', 'Relative Time');
       tdRel.textContent = s.timestamp_relative || '--';
       tr.appendChild(tdRel);
 
       // Hourly dots
       const tdDots = document.createElement('td');
+      tdDots.className = 'ds-table__td';
+      tdDots.setAttribute('data-label', 'Hourly');
       tdDots.textContent = '--';
       tr.appendChild(tdDots);
 
       // Empty action
       const tdEmpty = document.createElement('td');
+      tdEmpty.className = 'ds-table__td ds-table__cell--numeric';
+      tdEmpty.setAttribute('data-label', 'Actions');
       tdEmpty.textContent = '';
       tr.appendChild(tdEmpty);
 
@@ -559,6 +592,23 @@
     });
   }
 
+  const exportAllPresenceBtn = document.getElementById('export-all-presence-btn');
+  if (exportAllPresenceBtn) {
+    exportAllPresenceBtn.addEventListener('click', () => {
+      if (window.AIToast && typeof window.AIToast.success === 'function') {
+        window.AIToast.success('Export Started', 'Presence log CSV download has started.');
+      }
+    });
+  }
+
+  if (exportIndividualCsvBtn) {
+    exportIndividualCsvBtn.addEventListener('click', () => {
+      if (window.AIToast && typeof window.AIToast.success === 'function') {
+        window.AIToast.success('Export Started', 'Individual presence history CSV download has started.');
+      }
+    });
+  }
+
   // Initial Data Load
   fetchDailyMetrics();
   fetchExpressionDistribution(currentRange);
@@ -566,8 +616,20 @@
   fetchPresence();
 
   // Periodic Polling for real-time latency trends and fresh metrics (every 10s)
-  setInterval(() => {
-    fetchLatencyTrends();
+  let pollInterval = setInterval(() => {
+    if (!document.hidden) {
+      fetchLatencyTrends();
+    }
   }, 10000);
+
+  function stopPolling() {
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
+  }
+
+  window.addEventListener('pagehide', stopPolling);
+  window.addEventListener('beforeunload', stopPolling);
 })();
 

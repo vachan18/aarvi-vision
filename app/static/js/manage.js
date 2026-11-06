@@ -14,6 +14,9 @@
   // DOM elements
   const searchInput = document.getElementById('search-input');
   const clearSearchBtn = document.getElementById('clear-search-btn');
+  const filterTypeSelect = document.getElementById('filter-type-select');
+  const sortBySelect = document.getElementById('sort-by-select');
+  const exportBackupBtn = document.getElementById('export-backup-btn');
   const peopleCount = document.getElementById('people-count');
   const loadingState = document.getElementById('loading-state');
   const emptyState = document.getElementById('empty-state');
@@ -21,6 +24,11 @@
   const noResultsText = document.getElementById('no-results-text');
   const resetSearchBtn = document.getElementById('reset-search-btn');
   const peopleGrid = document.getElementById('people-grid');
+
+  // Summary Metrics Elements
+  const metricTotalEnrolled = document.getElementById('metric-total-enrolled');
+  const metricStandardProfiles = document.getElementById('metric-standard-profiles');
+  const metricGuestProfiles = document.getElementById('metric-guest-profiles');
 
   const manageError = document.getElementById('manage-error');
   const manageErrorText = document.getElementById('manage-error-text');
@@ -193,21 +201,51 @@
     }
   }
 
-  function renderDirectory(query = '') {
-    const count = persons.length;
+  function getFilteredPersons() {
+    const filterType = filterTypeSelect ? filterTypeSelect.value : 'all';
+    let filtered = persons.filter(function (person) {
+      if (filterType === 'standard' && person.is_guest) return false;
+      if (filterType === 'guest' && !person.is_guest) return false;
+      return true;
+    });
 
-    if (query) {
-      clearSearchBtn.hidden = false;
-      peopleCount.textContent = `Found ${count} ${count === 1 ? 'person' : 'people'} matching "${query}"`;
+    const sortBy = sortBySelect ? sortBySelect.value : 'name-asc';
+    filtered.sort(function (a, b) {
+      if (sortBy === 'name-desc') {
+        return (b.name || '').localeCompare(a.name || '');
+      } else if (sortBy === 'newest') {
+        return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+      } else if (sortBy === 'oldest') {
+        return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+      }
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    return filtered;
+  }
+
+  function renderDirectory(query = '') {
+    const filtered = getFilteredPersons();
+    const count = filtered.length;
+    const totalCount = persons.length;
+
+    // Update compact summary metrics
+    if (metricTotalEnrolled) metricTotalEnrolled.textContent = totalCount;
+    if (metricStandardProfiles) metricStandardProfiles.textContent = persons.filter(p => !p.is_guest).length;
+    if (metricGuestProfiles) metricGuestProfiles.textContent = persons.filter(p => p.is_guest).length;
+
+    if (query || (filterTypeSelect && filterTypeSelect.value !== 'all')) {
+      clearSearchBtn.hidden = !query;
+      peopleCount.textContent = `Showing ${count} of ${totalCount} ${totalCount === 1 ? 'person' : 'people'}`;
     } else {
       clearSearchBtn.hidden = true;
-      peopleCount.textContent = `${count} ${count === 1 ? 'person' : 'people'} registered`;
+      peopleCount.textContent = `${totalCount} ${totalCount === 1 ? 'person' : 'people'} registered`;
     }
 
     if (count === 0) {
       peopleGrid.hidden = true;
-      if (query) {
-        noResultsText.textContent = `No people match "${query}".`;
+      if (query || (filterTypeSelect && filterTypeSelect.value !== 'all')) {
+        noResultsText.textContent = query ? `No people match "${query}".` : 'No registered people match the selected profile filter.';
         noResultsState.hidden = false;
       } else {
         emptyState.hidden = false;
@@ -220,7 +258,7 @@
     peopleGrid.innerHTML = '';
     peopleGrid.hidden = false;
 
-    persons.forEach(function (person, idx) {
+    filtered.forEach(function (person, idx) {
       const card = createPersonCard(person);
       card.style.setProperty('--card-index', idx);
       card.classList.add('card-entrance');
@@ -334,7 +372,7 @@
     // Spoken Name Quote Preview
     const spokenQuote = document.createElement('div');
     spokenQuote.className = 'person-card__spoken-quote';
-    spokenQuote.innerHTML = `&ldquo;Spoken name: ${person.name}&rdquo;`;
+    spokenQuote.textContent = `“Spoken name: ${person.name}”`;
     body.appendChild(spokenQuote);
 
     // Quick Action Bar
@@ -401,7 +439,8 @@
     delBtn.addEventListener('click', function () {
       personIdToDelete = person.id;
       deletePersonName.textContent = person.name;
-      openModal(deleteModal, confirmDeleteBtn);
+      const cancelBtn = document.getElementById('cancel-delete-btn');
+      openModal(deleteModal, cancelBtn || confirmDeleteBtn);
     });
 
     actions.appendChild(testAudioBtn);
@@ -413,6 +452,27 @@
     body.appendChild(actions);
     card.appendChild(body);
     return card;
+  }
+
+  // Filter Type Handling
+  if (filterTypeSelect) {
+    filterTypeSelect.addEventListener('change', function () {
+      renderDirectory(searchInput ? searchInput.value.trim() : '');
+    });
+  }
+
+  // Sort Order Handling
+  if (sortBySelect) {
+    sortBySelect.addEventListener('change', function () {
+      renderDirectory(searchInput ? searchInput.value.trim() : '');
+    });
+  }
+
+  // Backup Export Feedback
+  if (exportBackupBtn) {
+    exportBackupBtn.addEventListener('click', function () {
+      showSuccess('Generating full database backup archive (.zip)... Download started.');
+    });
   }
 
   // Search Handling
@@ -442,6 +502,7 @@
   resetSearchBtn.addEventListener('click', function () {
     searchInput.value = '';
     clearSearchBtn.hidden = true;
+    if (filterTypeSelect) filterTypeSelect.value = 'all';
     searchInput.focus();
     loadPeople('');
   });

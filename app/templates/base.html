@@ -4,14 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ config.APP_NAME }}{% endblock %} | {{ config.APP_NAME }}</title>
-  <meta name="description" content="An assistive web app that will describe the people and expressions in front of the camera for visually impaired users.">
+  <meta name="description" content="{% block description %}Assistive on-device vision intelligence platform describing faces, identities, and emotional expressions for visually impaired users with 100% private local processing.{% endblock %}">
+  {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+  <link rel="canonical" href="{{ request.base_url }}">
+
+  <!-- Social Graph & Open Graph Metadata -->
+  <meta property="og:site_name" content="{{ config.APP_NAME }}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{% block og_title %}{{ config.APP_NAME }} | Nordic Assistive Vision Intelligence{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}Assistive on-device vision intelligence platform describing faces, identities, and emotional expressions for visually impaired users with 100% private local processing.{% endblock %}">
+  <meta property="og:url" content="{{ request.base_url }}">
+  <meta property="og:image" content="{{ url_for('static', filename='icons/icon-512.png') }}">
+
+  <!-- Twitter Card Metadata -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{% block twitter_title %}{{ config.APP_NAME }}{% endblock %}">
+  <meta name="twitter:description" content="{% block twitter_description %}Real-time assistive face recognition and expression estimation running entirely on-device.{% endblock %}">
+  <meta name="twitter:image" content="{{ url_for('static', filename='icons/icon-512.png') }}">
+
   <meta name="theme-color" content="#0a0f1d">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
+  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
@@ -69,11 +90,11 @@
       </div>
       <nav aria-label="Main">
         <ul class="nav">
-          <li><a href="{{ url_for('pages.dashboard') }}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a></li>
-          <li><a href="{{ url_for('pages.register_person') }}"{% if active == 'register' %} aria-current="page"{% endif %}>Register Person</a></li>
-          <li><a href="{{ url_for('pages.manage_people') }}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
-          <li><a href="{{ url_for('pages.history') }}"{% if active == 'history' %} aria-current="page"{% endif %}>History</a></li>
-          <li><a href="{{ url_for('pages.analytics') }}"{% if active == 'analytics' %} aria-current="page"{% endif %}>Analytics</a></li>
+          <li><a href="{{ url_for('pages.dashboard') }}" class="nav__link{% if active == 'dashboard' %} is-active{% endif %}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a></li>
+          <li><a href="{{ url_for('pages.register_person') }}" class="nav__link{% if active == 'register' %} is-active{% endif %}"{% if active == 'register' %} aria-current="page"{% endif %}>Register Person</a></li>
+          <li><a href="{{ url_for('pages.manage_people') }}" class="nav__link{% if active == 'manage' %} is-active{% endif %}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
+          <li><a href="{{ url_for('pages.history') }}" class="nav__link{% if active == 'history' %} is-active{% endif %}"{% if active == 'history' %} aria-current="page"{% endif %}>History</a></li>
+          <li><a href="{{ url_for('pages.analytics') }}" class="nav__link{% if active == 'analytics' %} is-active{% endif %}"{% if active == 'analytics' %} aria-current="page"{% endif %}>Analytics</a></li>
         </ul>
       </nav>
       <div class="header-controls">
@@ -124,6 +145,14 @@
         <li><a href="{{ url_for('pages.analytics') }}" class="nav-drawer__link{% if active == 'analytics' %} is-active{% endif %}"{% if active == 'analytics' %} aria-current="page"{% endif %}>Analytics</a></li>
       </ul>
     </nav>
+    <div class="nav-drawer__footer">
+      <button type="button" id="drawer-tour-btn" class="btn btn--ghost btn--small ds-btn ds-btn--sm ds-btn--secondary nav-drawer__footer-btn">
+        Interactive Tour
+      </button>
+      <button type="button" id="drawer-shortcuts-btn" class="btn btn--ghost btn--small ds-btn ds-btn--sm ds-btn--secondary nav-drawer__footer-btn">
+        <kbd>?</kbd> Keyboard Shortcuts
+      </button>
+    </div>
   </aside>
 
   <main id="main" tabindex="-1">

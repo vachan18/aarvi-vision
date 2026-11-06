@@ -53,6 +53,8 @@
       }
     }
 
+    window.closeMobileNavDrawer = closeDrawer;
+
     toggleBtn.addEventListener('click', function (e) {
       e.preventDefault();
       if (isDrawerOpen()) {

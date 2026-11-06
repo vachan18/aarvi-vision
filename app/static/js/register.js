@@ -33,6 +33,7 @@
   // Live Camera Studio Elements
   const cameraModal = document.getElementById('camera-studio-modal');
   const closeCameraModalBtn = document.getElementById('close-camera-modal');
+  let studioTriggerElement = null;
   const cancelCameraBtn = document.getElementById('cancel-camera-btn');
   const snapPhotoBtn = document.getElementById('snap-photo-btn');
   const studioVideo = document.getElementById('studio-camera-video');
@@ -164,13 +165,91 @@
     }
   }
 
+  const stepNav1 = document.getElementById('step-nav-1');
+  const stepNav2 = document.getElementById('step-nav-2');
+  const stepStatus1 = document.getElementById('step-status-1');
+  const stepStatus2 = document.getElementById('step-status-2');
+  const step1Badge = document.getElementById('step-1-badge');
+  const duplicateWarningBanner = document.getElementById('duplicate-warning-banner');
+  const duplicateWarningText = document.getElementById('duplicate-warning-text');
+  let duplicateCheckTimer = null;
+
   function updateSubmitState() {
     if (!submitBtn) return;
     const hasName = nameInput && nameInput.value.trim().length > 0;
     const hasConsent = consentCheckbox && consentCheckbox.checked;
-    const hasAtLeastOnePhoto = getFilledSlots().length > 0;
+    const filledCount = getFilledSlots().length;
+    const hasAtLeastOnePhoto = filledCount > 0;
+    const step1Valid = Boolean(hasName && hasConsent);
 
-    submitBtn.disabled = !(hasName && hasConsent && hasAtLeastOnePhoto);
+    if (stepNav1) {
+      if (step1Valid) {
+        stepNav1.classList.add('is-completed');
+        if (stepStatus1) stepStatus1.textContent = 'Completed';
+        if (step1Badge) {
+          step1Badge.className = 'badge badge--success';
+          step1Badge.textContent = 'Step 1: Complete';
+        }
+      } else {
+        stepNav1.classList.remove('is-completed');
+        if (stepStatus1) stepStatus1.textContent = !hasName ? 'Enter full name' : 'Consent confirmation required';
+        if (step1Badge) {
+          step1Badge.className = 'badge badge--neutral';
+          step1Badge.textContent = 'Step 1 of 2';
+        }
+      }
+    }
+
+    if (stepNav2) {
+      if (hasAtLeastOnePhoto) {
+        stepNav2.classList.add('is-active');
+        if (filledCount >= 3) {
+          stepNav2.classList.add('is-completed');
+        } else {
+          stepNav2.classList.remove('is-completed');
+        }
+        if (stepStatus2) stepStatus2.textContent = `${filledCount} pose(s) ready`;
+      } else {
+        stepNav2.classList.remove('is-completed');
+        if (step1Valid) {
+          stepNav2.classList.add('is-active');
+        }
+        if (stepStatus2) stepStatus2.textContent = '1 frontal required (up to 4 poses)';
+      }
+    }
+
+    submitBtn.disabled = !(step1Valid && hasAtLeastOnePhoto);
+  }
+
+  function checkDuplicatePerson(name) {
+    if (!duplicateWarningBanner || !duplicateWarningText) return;
+    const trimmed = name.trim();
+    if (trimmed.length < 2) {
+      duplicateWarningBanner.hidden = true;
+      duplicateWarningText.textContent = '';
+      return;
+    }
+
+    fetch('/api/persons?q=' + encodeURIComponent(trimmed))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.status === 'ok' && data.persons && data.persons.length > 0) {
+          const match = data.persons.find(function (p) {
+            return p.name.trim().toLowerCase() === trimmed.toLowerCase();
+          });
+          if (match) {
+            duplicateWarningText.textContent = 'A person named "' + match.name + '" is already registered (ID #' + match.id + '). You may view their profile in Manage People or continue to register as a separate profile.';
+            duplicateWarningBanner.hidden = false;
+          } else {
+            duplicateWarningBanner.hidden = true;
+            duplicateWarningText.textContent = '';
+          }
+        } else {
+          duplicateWarningBanner.hidden = true;
+          duplicateWarningText.textContent = '';
+        }
+      })
+      .catch(function () {});
   }
 
   function updateSlotUI(slot) {
@@ -389,7 +468,9 @@
     }
 
     if (cameraModal) {
+      studioTriggerElement = document.activeElement;
       cameraModal.hidden = false;
+      if (closeCameraModalBtn) closeCameraModalBtn.focus();
     }
 
     startStudioCamera();
@@ -400,6 +481,10 @@
     stopStudioCamera();
     if (cameraModal) {
       cameraModal.hidden = true;
+      if (studioTriggerElement && typeof studioTriggerElement.focus === 'function') {
+        studioTriggerElement.focus();
+        studioTriggerElement = null;
+      }
     }
   }
 
@@ -492,10 +577,38 @@
     cancelCameraBtn.addEventListener('click', closeCameraStudio);
   }
 
-  // Keyboard accessibility: ESC closes modal
+  // Keyboard accessibility: ESC closes modal, Tab traps focus, Space captures frame
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && cameraModal && !cameraModal.hidden) {
-      closeCameraStudio();
+    if (cameraModal && !cameraModal.hidden) {
+      if (e.key === 'Escape') {
+        closeCameraStudio();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = cameraModal.querySelectorAll(
+          'button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey) {
+            if (document.activeElement === first) {
+              last.focus();
+              e.preventDefault();
+            }
+          } else {
+            if (document.activeElement === last) {
+              first.focus();
+              e.preventDefault();
+            }
+          }
+        }
+        return;
+      }
+      if (e.code === 'Space' && document.activeElement !== closeCameraModalBtn && document.activeElement !== cancelCameraBtn) {
+        e.preventDefault();
+        if (snapPhotoBtn) snapPhotoBtn.click();
+      }
     }
   });
 
@@ -514,7 +627,13 @@
 
   // Input & Consent Listeners for Real-Time Validation
   if (nameInput) {
-    nameInput.addEventListener('input', updateSubmitState);
+    nameInput.addEventListener('input', function () {
+      updateSubmitState();
+      clearTimeout(duplicateCheckTimer);
+      duplicateCheckTimer = setTimeout(function () {
+        checkDuplicatePerson(nameInput.value);
+      }, 350);
+    });
   }
   if (consentCheckbox) {
     consentCheckbox.addEventListener('change', updateSubmitState);
@@ -619,6 +738,10 @@
       }
     });
   }
+
+  // Cleanup camera streams on page unload or visibility teardown
+  window.addEventListener('pagehide', stopStudioCamera);
+  window.addEventListener('beforeunload', stopStudioCamera);
 
   // Initial validation and coverage update
   updateCoverage();

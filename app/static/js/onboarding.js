@@ -122,7 +122,17 @@
     });
   }
 
-  // Keyboard navigation
+  const drawerTourBtn = document.getElementById('drawer-tour-btn');
+  if (drawerTourBtn) {
+    drawerTourBtn.addEventListener('click', function () {
+      if (typeof window.closeMobileNavDrawer === 'function') {
+        window.closeMobileNavDrawer(false);
+      }
+      openTour();
+    });
+  }
+
+  // Keyboard navigation & accessibility focus trap
   modal.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowRight' && currentStep < STEPS.length - 1) {
       renderStep(currentStep + 1);
@@ -130,6 +140,23 @@
       renderStep(currentStep - 1);
     } else if (e.key === 'Escape') {
       closeTour(true);
+    } else if (e.key === 'Tab') {
+      const focusables = modal.querySelectorAll('button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            last.focus();
+            e.preventDefault();
+          }
+        } else {
+          if (document.activeElement === last) {
+            first.focus();
+            e.preventDefault();
+          }
+        }
+      }
     }
   });
 

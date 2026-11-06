@@ -4,415 +4,461 @@
 {% block content %}
 <div class="page enrollment-studio">
   <!-- Enrollment Header -->
-  <header class="command-header">
+  <header class="command-header ds-card ds-card--flat">
     <div class="command-header__intro">
-      <div class="command-tag">
-        <span class="command-tag__dot" aria-hidden="true"></span>
-        <span>Biometric Enrollment Studio</span>
+      <div class="ds-cluster">
+        <h1 id="page-title" class="ds-page-title">Register Person</h1>
+        <span class="ds-badge ds-badge--accent">
+          <span class="ds-status-indicator__dot" aria-hidden="true"></span>
+          Biometric Enrollment Studio
+        </span>
+        <span class="ds-badge ds-badge--neutral">Phase 7 Specification</span>
       </div>
-      <h1 id="page-title">Register Person</h1>
-      <p class="lead">
+      <p class="lead ds-body">
         Enroll a new person with multi-angle reference photos for maximum facial recognition accuracy under varying angles and lighting.
       </p>
     </div>
     <div class="command-header__meta">
-      <div class="system-readiness-card">
-        <div class="system-readiness-card__header">
-          <span class="system-readiness-card__title">Local Storage</span>
-          <span class="badge badge--success">Private</span>
+      <div class="system-readiness-card ds-card ds-card--flat">
+        <div class="system-readiness-card__header ds-cluster">
+          <span class="system-readiness-card__title ds-h4">Local Storage</span>
+          <span class="badge badge--success ds-badge ds-badge--success">Private</span>
         </div>
-        <p class="system-readiness-card__desc">Stored locally on this computer. Multi-embedding centroids extracted into SQLite offline.</p>
+        <p class="system-readiness-card__desc ds-text-sm">
+          Stored locally on this computer. Multi-embedding centroids extracted into SQLite offline. Zero cloud transmission.
+        </p>
       </div>
     </div>
   </header>
 
-  <!-- Privacy & Biometric Notice -->
-  <section class="notice notice--privacy" aria-labelledby="privacy-heading">
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M12 8v5M12 16v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    </svg>
-    <div>
-      <h2 id="privacy-heading" class="notice__title">Biometric Data &amp; Privacy Notice</h2>
-      <p class="notice__text">
-        Facial images are sensitive biometric data. Registered photos are stored locally on this computer only and will be used in future phases for offline face recognition. They are never sent to external servers or cloud services.
-      </p>
+  <!-- Privacy & Biometric Regulatory Notice -->
+  <section class="notice notice--privacy ds-card ds-card--flat" aria-labelledby="privacy-heading">
+    <div class="ds-cluster">
+      <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+        <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 8v5M12 16v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div class="ds-flex-1">
+        <h2 id="privacy-heading" class="notice__title ds-h3">Biometric Data &amp; Privacy Notice</h2>
+        <p class="notice__text ds-body">
+          Facial images are sensitive biometric data. Registered photos are stored locally on this computer only and will be used in future phases for offline face recognition. They are never sent to external servers or cloud services.
+        </p>
+      </div>
     </div>
   </section>
 
-  <!-- Live Status Announcements -->
+  <!-- Live Status Announcements & Feedback -->
   <div id="form-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
-    <div id="feedback-error" class="banner banner--error" role="alert" hidden>
+    <div id="feedback-error" class="banner banner--error ds-alert-banner" role="alert" hidden>
       <span class="banner__icon" aria-hidden="true">&#9888;</span>
-      <span id="feedback-error-text"></span>
+      <span id="feedback-error-text" class="ds-supporting"></span>
     </div>
-    <div id="feedback-success" class="banner banner--success" role="status" hidden>
-      <span class="banner__icon" aria-hidden="true">&#10003;</span>
-      <div class="banner__content">
-        <span id="feedback-success-text">Person registered successfully!</span>
-        <div class="banner__actions">
-          <a href="{{ url_for('pages.manage_people') }}" class="btn btn--small">View in directory</a>
-          <button type="button" id="register-another-btn" class="btn btn--small btn--primary">Register another</button>
+    <div id="feedback-success" class="banner banner--success ds-card" role="status" hidden>
+      <div class="ds-card__body ds-stack">
+        <div class="ds-cluster">
+          <span class="banner__icon ds-status-indicator__dot" aria-hidden="true">&#10003;</span>
+          <span id="feedback-success-text" class="ds-h3">Person registered successfully!</span>
+        </div>
+        <div class="banner__actions ds-cluster">
+          <a href="{{ url_for('pages.manage_people') }}" class="btn btn--small ds-btn ds-btn--sm ds-btn--secondary">View in directory</a>
+          <button type="button" id="register-another-btn" class="btn btn--small btn--primary ds-btn ds-btn--sm ds-btn--primary">Register another</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Enrollment Studio 2-Column Form -->
+  <!-- Multi-Step Registration Progression Stepper -->
+  <nav class="registration-stepper" aria-label="Registration Progression">
+    <ol class="stepper-list">
+      <li class="stepper-item is-active" id="step-nav-1">
+        <span class="stepper-bubble" aria-hidden="true">1</span>
+        <div class="stepper-meta">
+          <span class="stepper-label ds-h4">Step 1: Person Details &amp; Consent</span>
+          <span class="stepper-status ds-supporting" id="step-status-1">Required identity information</span>
+        </div>
+      </li>
+      <li class="stepper-divider" aria-hidden="true"></li>
+      <li class="stepper-item" id="step-nav-2">
+        <span class="stepper-bubble" aria-hidden="true">2</span>
+        <div class="stepper-meta">
+          <span class="stepper-label ds-h4">Step 2: Reference Photos</span>
+          <span class="stepper-status ds-supporting" id="step-status-2">1 frontal required (up to 4 poses)</span>
+        </div>
+      </li>
+    </ol>
+  </nav>
+
+  <!-- Enrollment Studio 2-Column Guided Form -->
   <form id="register-form" novalidate enctype="multipart/form-data">
     <div class="enrollment-grid">
-      <!-- Left Column: Person Details & Consent -->
-      <section class="card enrollment-card" aria-labelledby="identity-heading">
-        <div class="panel-header">
+      <!-- Left Column: Step 1 — Person Details & Consent -->
+      <section class="card enrollment-card ds-card" aria-labelledby="identity-heading">
+        <div class="panel-header ds-card__header">
           <div class="panel-header__title-group">
-            <h2 id="identity-heading" class="panel-title">Person Details</h2>
-            <span class="panel-subtitle">Identity &amp; Authorization</span>
+            <h2 id="identity-heading" class="panel-title ds-card-title">Person Details</h2>
+            <span class="panel-subtitle ds-supporting">Identity &amp; Authorization</span>
           </div>
-          <span class="badge badge--neutral">Step 1 of 2</span>
+          <span class="badge badge--neutral ds-badge ds-badge--neutral" id="step-1-badge">Step 1 of 2</span>
         </div>
 
-        <!-- Full Name Field -->
-        <div class="form-group">
-          <label for="person-name" class="form-label">
-            Full Name <span class="required" aria-hidden="true">*</span>
-          </label>
-          <input 
-            type="text" 
-            id="person-name" 
-            name="name" 
-            class="form-input" 
-            required 
-            maxlength="100" 
-            autocomplete="off" 
-            aria-describedby="name-hint"
-            placeholder="e.g. Jane Doe"
-          />
-          <p id="name-hint" class="form-hint">
-            Spoken announcements will use this exact name when this person is recognized in front of the camera.
-          </p>
-        </div>
-
-        <!-- Biometric Consent Checkbox -->
-        <div class="form-group consent-group">
-          <label class="checkbox-label" for="consent-checkbox">
+        <div class="ds-card__body ds-stack">
+          <!-- Full Name Field -->
+          <div class="form-group ds-input-group">
+            <label for="person-name" class="form-label ds-label">
+              Full Name <span class="required" aria-hidden="true">*</span>
+            </label>
             <input 
-              type="checkbox" 
-              id="consent-checkbox" 
-              name="consent" 
-              class="checkbox-input" 
+              type="text" 
+              id="person-name" 
+              name="name" 
+              class="form-input ds-input" 
               required 
-              aria-describedby="consent-hint"
+              maxlength="100" 
+              autocomplete="off" 
+              aria-describedby="name-hint"
+              placeholder="e.g. Jane Doe"
             />
-            <span class="checkbox-text">
-              <strong>Consent confirmation:</strong> I confirm that I have obtained explicit permission and consent from this person to store and process their facial image on this device. <span class="required" aria-hidden="true">*</span>
-            </span>
-          </label>
-          <p id="consent-hint" class="form-hint">
-            Confirmation is required by privacy regulations prior to registering biometric reference data.
-          </p>
-        </div>
-
-        <!-- Guest / Visitor & Retention Policy ([E3] Issue #55) -->
-        <div class="form-group guest-group">
-          <label class="checkbox-label" for="guest-checkbox">
-            <input 
-              type="checkbox" 
-              id="guest-checkbox" 
-              name="is_guest" 
-              value="1"
-              class="checkbox-input" 
-            />
-            <span class="checkbox-text">
-              <strong>Temporary Visitor / Guest Profile</strong> (Auto-expires according to data retention policy)
-            </span>
-          </label>
-          <div id="retention-days-container" class="retention-days-container" hidden>
-            <label for="expires-in-days" class="form-label retention-label">Expiration Period (Days)</label>
-            <input 
-              type="number" 
-              id="expires-in-days" 
-              name="expires_in_days" 
-              class="form-input retention-days-input" 
-              min="1" 
-              max="365" 
-              value="30" 
-            />
-            <p class="form-hint">Guest profiles will be automatically purged when expired.</p>
+            <p id="name-hint" class="form-hint ds-text-sm">
+              Spoken announcements will use this exact name when this person is recognized in front of the camera.
+            </p>
+            <div id="duplicate-warning-banner" class="banner banner--warning duplicate-warning ds-alert-banner" hidden role="status" aria-live="polite">
+              <span class="banner__icon" aria-hidden="true">&#9888;</span>
+              <span id="duplicate-warning-text" class="ds-supporting"></span>
+            </div>
           </div>
-        </div>
 
-        <!-- Multi-Photo Coverage Summary -->
-        <div class="enrollment-coverage-card">
-          <div class="enrollment-coverage-header">
-            <span class="enrollment-coverage-title">Enrollment Coverage</span>
-            <span id="coverage-badge" class="badge badge--neutral">0 of 4 poses</span>
+          <!-- Biometric Consent Checkbox -->
+          <div class="form-group consent-group ds-card ds-card--flat">
+            <div class="ds-card__body">
+              <label class="checkbox-label" for="consent-checkbox">
+                <input 
+                  type="checkbox" 
+                  id="consent-checkbox" 
+                  name="consent" 
+                  class="checkbox-input" 
+                  required 
+                  aria-describedby="consent-hint"
+                />
+                <span class="checkbox-text ds-supporting">
+                  <strong>Consent confirmation:</strong> I confirm that I have obtained explicit permission and consent from this person to store and process their facial image on this device. <span class="required" aria-hidden="true">*</span>
+                </span>
+              </label>
+              <p id="consent-hint" class="form-hint ds-text-sm">
+                Confirmation is required by privacy regulations prior to registering biometric reference data.
+              </p>
+            </div>
           </div>
-          <p class="enrollment-coverage-desc">
-            Capturing multiple poses (frontal, left, right, smile) yields higher match accuracy across diverse lighting and angles.
-          </p>
-          <div class="progress-bar-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="4" id="enrollment-progress">
-            <div class="progress-bar-fill progress-bar-fill--0" id="enrollment-progress-fill"></div>
-          </div>
-        </div>
 
-        <!-- Form Actions -->
-        <div class="form-actions enrollment-actions">
-          <button type="submit" id="submit-btn" class="btn btn--primary btn--large" disabled>
-            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
-            <span id="submit-btn-text">Register Person</span>
-          </button>
-          <a href="{{ url_for('pages.manage_people') }}" class="btn btn--large btn--ghost">Cancel</a>
+          <!-- Guest / Visitor & Retention Policy ([E3] Issue #55) -->
+          <div class="form-group guest-group ds-card ds-card--flat">
+            <div class="ds-card__body ds-stack">
+              <label class="checkbox-label" for="guest-checkbox">
+                <input 
+                  type="checkbox" 
+                  id="guest-checkbox" 
+                  name="is_guest" 
+                  value="1"
+                  class="checkbox-input" 
+                />
+                <span class="checkbox-text ds-supporting">
+                  <strong>Temporary Visitor / Guest Profile</strong> (Auto-expires according to data retention policy)
+                </span>
+              </label>
+              <div id="retention-days-container" class="retention-days-container" hidden>
+                <label for="expires-in-days" class="form-label retention-label ds-label">Expiration Period (Days)</label>
+                <input 
+                  type="number" 
+                  id="expires-in-days" 
+                  name="expires_in_days" 
+                  class="form-input retention-days-input ds-input" 
+                  min="1" 
+                  max="365" 
+                  value="30" 
+                />
+                <p class="form-hint ds-text-sm">Guest profiles will be automatically purged when expired.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-Photo Coverage Summary -->
+          <div class="enrollment-coverage-card ds-card ds-card--flat">
+            <div class="ds-card__body ds-stack">
+              <div class="enrollment-coverage-header ds-cluster">
+                <span class="enrollment-coverage-title ds-h4">Enrollment Coverage</span>
+                <span id="coverage-badge" class="badge badge--neutral ds-badge ds-badge--neutral">0 of 4 poses</span>
+              </div>
+              <p class="enrollment-coverage-desc ds-supporting">
+                Capturing multiple poses (frontal, left, right, smile) yields higher match accuracy across diverse lighting and angles.
+              </p>
+              <div class="progress-bar-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="4" id="enrollment-progress">
+                <div class="progress-bar-fill progress-bar-fill--0" id="enrollment-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Actions -->
+          <div class="form-actions enrollment-actions ds-cluster">
+            <button type="submit" id="submit-btn" class="btn btn--primary btn--large ds-btn ds-btn--primary" disabled>
+              <svg class="btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+              <span id="submit-btn-text">Register Person</span>
+            </button>
+            <a href="{{ url_for('pages.manage_people') }}" class="btn btn--large btn--ghost ds-btn ds-btn--ghost">Cancel</a>
+          </div>
         </div>
       </section>
 
-      <!-- Right Column: Multi-Step Photo Capture Wizard -->
-      <section class="card enrollment-card" aria-labelledby="photo-heading">
-        <div class="panel-header">
+      <!-- Right Column: Step 2 — Multi-Angle Reference Photos Studio -->
+      <section class="card enrollment-card ds-card" aria-labelledby="photo-heading">
+        <div class="panel-header ds-card__header">
           <div class="panel-header__title-group">
-            <h2 id="photo-heading" class="panel-title">Reference Photos</h2>
-            <span class="panel-subtitle">Multi-Angle Enrollment Studio</span>
+            <h2 id="photo-heading" class="panel-title ds-card-title">Reference Photos</h2>
+            <span class="panel-subtitle ds-supporting">Multi-Angle Enrollment Studio</span>
           </div>
-          <span class="badge badge--neutral">Step 2 of 2</span>
+          <span class="badge badge--neutral ds-badge ds-badge--neutral">Step 2 of 2</span>
         </div>
 
-        <p id="image-hint" class="form-hint form-hint--photo">
-          Provide 1 to 5 facial photos. 1 frontal portrait is required; 3 to 4 angles are recommended for optimal recognition accuracy.
-        </p>
+        <div class="ds-card__body ds-stack">
+          <p id="image-hint" class="form-hint form-hint--photo ds-supporting">
+            Provide 1 to 5 facial photos. 1 frontal portrait is required; 3 to 4 angles are recommended for optimal recognition accuracy.
+          </p>
 
-        <!-- Quick Multi-File Dropzone -->
-        <div class="upload-dropzone multi-upload-dropzone" id="upload-dropzone">
-          <input 
-            type="file" 
-            id="batch-upload-input" 
-            class="visually-hidden" 
-            multiple 
-            accept="image/jpeg,image/png,image/webp" 
-            aria-label="Upload multiple facial reference photos"
-          />
-          <div class="dropzone-content" id="dropzone-prompt">
-            <div class="dropzone-icon-wrap" aria-hidden="true">
-              <svg class="dropzone-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-                <circle cx="24" cy="18" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/>
-                <path d="M10 40c0-7 6.2-12 14-12s14 5 14 12" fill="none" stroke="currentColor" stroke-width="2.5"/>
-                <path d="M38 14v10M33 19h10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <p class="dropzone-title">Drag &amp; drop reference photos here</p>
-            <p class="dropzone-subtitle">Drop up to 4 images to auto-fill pose slots, or choose each photo below</p>
-            <div class="dropzone-action-buttons">
-              <label for="batch-upload-input" class="upload-trigger-btn btn btn--primary btn--small">
-                <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <!-- Quick Multi-File Dropzone -->
+          <div class="upload-dropzone multi-upload-dropzone ds-card ds-card--flat" id="upload-dropzone">
+            <input 
+              type="file" 
+              id="batch-upload-input" 
+              class="visually-hidden" 
+              multiple 
+              accept="image/jpeg,image/png,image/webp" 
+              aria-label="Upload multiple facial reference photos"
+            />
+            <div class="dropzone-content ds-stack" id="dropzone-prompt">
+              <div class="dropzone-icon-wrap" aria-hidden="true">
+                <svg class="dropzone-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                  <circle cx="24" cy="18" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <path d="M10 40c0-7 6.2-12 14-12s14 5 14 12" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                  <path d="M38 14v10M33 19h10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
                 </svg>
-                Select multiple photos
-              </label>
-            </div>
-            <span id="chosen-filename" class="file-name-display">No files selected</span>
-          </div>
-        </div>
-
-        <!-- Guided Pose Slots Grid -->
-        <div class="enrollment-slots-grid" role="region" aria-label="Facial pose capture slots">
-          <!-- Slot 0: Frontal (Required) -->
-          <div class="photo-slot-card photo-slot-card--required" id="slot-card-0" data-slot="0">
-            <div class="slot-header">
-              <div class="slot-title-group">
-                <span class="slot-title">Frontal (0°)</span>
-                <span class="badge badge--primary">Required</span>
               </div>
-              <span class="slot-status-indicator" id="slot-status-0" aria-label="Status: Empty">Empty</span>
-            </div>
-            <div class="slot-viewport">
-              <div class="slot-placeholder" id="slot-placeholder-0">
-                <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                  <circle cx="32" cy="28" r="16" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M16 54c0-8.8 7.2-16 16-16s16 7.2 16 16" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="27" cy="26" r="2" fill="currentColor"/>
-                  <circle cx="37" cy="26" r="2" fill="currentColor"/>
-                  <path d="M28 34c1.5 2 6.5 2 8 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                </svg>
-                <span class="slot-placeholder-label">Straight portrait</span>
+              <p class="dropzone-title ds-h4">Drag &amp; drop reference photos here</p>
+              <p class="dropzone-subtitle ds-supporting">Drop up to 4 images to auto-fill pose slots, or choose each photo below</p>
+              <div class="dropzone-action-buttons">
+                <label for="batch-upload-input" class="upload-trigger-btn btn btn--primary btn--small ds-btn ds-btn--sm ds-btn--primary">
+                  <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Select multiple photos
+                </label>
               </div>
-              <img id="slot-img-0" class="slot-preview-image" src="" alt="Frontal pose preview" hidden />
-            </div>
-            <div class="slot-actions">
-              <!-- Primary person-image input retained for tests & default form behavior -->
-              <input 
-                type="file" 
-                id="person-image" 
-                name="images" 
-                class="slot-input visually-hidden" 
-                accept="image/jpeg,image/png,image/webp" 
-                required 
-                aria-label="Upload frontal reference photo"
-              />
-              <label for="person-image" class="btn btn--small btn--ghost slot-browse-label">Browse</label>
-              <button type="button" class="btn btn--small btn--ghost slot-cam-trigger" data-slot="0" data-pose="frontal">Webcam</button>
-              <button type="button" class="btn btn--small btn--danger slot-remove-trigger" data-slot="0" hidden>Remove</button>
+              <span id="chosen-filename" class="file-name-display ds-meta">No files selected</span>
             </div>
           </div>
 
-          <!-- Slot 1: Slight Left (~15°) -->
-          <div class="photo-slot-card" id="slot-card-1" data-slot="1">
-            <div class="slot-header">
-              <div class="slot-title-group">
-                <span class="slot-title">Slight Left (~15°)</span>
-                <span class="badge badge--neutral">Recommended</span>
+          <!-- Guided Pose Slots Grid -->
+          <div class="enrollment-slots-grid" role="region" aria-label="Facial pose capture slots">
+            <!-- Slot 0: Frontal (Required) -->
+            <div class="photo-slot-card photo-slot-card--required ds-card" id="slot-card-0" data-slot="0">
+              <div class="slot-header ds-card__header">
+                <div class="slot-title-group">
+                  <span class="slot-title ds-h4">Frontal (0°)</span>
+                  <span class="badge badge--primary ds-badge ds-badge--accent">Required</span>
+                </div>
+                <span class="slot-status-indicator ds-badge ds-badge--neutral" id="slot-status-0" aria-label="Status: Empty">Empty</span>
               </div>
-              <span class="slot-status-indicator" id="slot-status-1" aria-label="Status: Empty">Empty</span>
-            </div>
-            <div class="slot-viewport">
-              <div class="slot-placeholder" id="slot-placeholder-1">
-                <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                  <ellipse cx="28" cy="28" rx="14" ry="16" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M14 54c0-8.8 6.5-16 14.5-16 6 0 11.5 4 14 10" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="23" cy="26" r="2" fill="currentColor"/>
-                  <circle cx="33" cy="26" r="2" fill="currentColor"/>
-                  <path d="M8 28l6-6M8 28l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span class="slot-placeholder-label">Turn head left</span>
+              <div class="slot-viewport">
+                <div class="slot-placeholder" id="slot-placeholder-0">
+                  <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                    <circle cx="32" cy="28" r="16" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <path d="M16 54c0-8.8 7.2-16 16-16s16 7.2 16 16" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="27" cy="26" r="2" fill="currentColor"/>
+                    <circle cx="37" cy="26" r="2" fill="currentColor"/>
+                    <path d="M28 34c1.5 2 6.5 2 8 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                  <span class="slot-placeholder-label ds-supporting">Straight portrait</span>
+                </div>
+                <img id="slot-img-0" class="slot-preview-image" src="" alt="Frontal pose preview" hidden />
               </div>
-              <img id="slot-img-1" class="slot-preview-image" src="" alt="Left angle preview" hidden />
+              <div class="slot-actions ds-cluster">
+                <!-- Primary person-image input retained for tests & default form behavior -->
+                <input 
+                  type="file" 
+                  id="person-image" 
+                  name="images" 
+                  class="slot-input visually-hidden" 
+                  accept="image/jpeg,image/png,image/webp" 
+                  required 
+                  aria-label="Upload frontal reference photo"
+                />
+                <label for="person-image" class="btn btn--small btn--ghost slot-browse-label ds-btn ds-btn--sm ds-btn--secondary">Browse</label>
+                <button type="button" class="btn btn--small btn--ghost slot-cam-trigger ds-btn ds-btn--sm ds-btn--secondary" data-slot="0" data-pose="frontal">Webcam</button>
+                <button type="button" class="btn btn--small btn--danger slot-remove-trigger ds-btn ds-btn--sm ds-btn--danger" data-slot="0" hidden>Remove</button>
+              </div>
             </div>
-            <div class="slot-actions">
-              <input 
-                type="file" 
-                id="person-image-left" 
-                name="images" 
-                class="slot-input visually-hidden" 
-                accept="image/jpeg,image/png,image/webp" 
-                aria-label="Upload slight left angle photo"
-              />
-              <label for="person-image-left" class="btn btn--small btn--ghost slot-browse-label">Browse</label>
-              <button type="button" class="btn btn--small btn--ghost slot-cam-trigger" data-slot="1" data-pose="left">Webcam</button>
-              <button type="button" class="btn btn--small btn--danger slot-remove-trigger" data-slot="1" hidden>Remove</button>
+
+            <!-- Slot 1: Slight Left (~15°) -->
+            <div class="photo-slot-card ds-card" id="slot-card-1" data-slot="1">
+              <div class="slot-header ds-card__header">
+                <div class="slot-title-group">
+                  <span class="slot-title ds-h4">Slight Left (~15°)</span>
+                  <span class="badge badge--neutral ds-badge ds-badge--neutral">Recommended</span>
+                </div>
+                <span class="slot-status-indicator ds-badge ds-badge--neutral" id="slot-status-1" aria-label="Status: Empty">Empty</span>
+              </div>
+              <div class="slot-viewport">
+                <div class="slot-placeholder" id="slot-placeholder-1">
+                  <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                    <ellipse cx="28" cy="28" rx="14" ry="16" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <path d="M14 54c0-8.8 6.5-16 14.5-16 6 0 11.5 4 14 10" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="23" cy="26" r="2" fill="currentColor"/>
+                    <circle cx="33" cy="26" r="2" fill="currentColor"/>
+                    <path d="M8 28l6-6M8 28l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  <span class="slot-placeholder-label ds-supporting">Turn head left</span>
+                </div>
+                <img id="slot-img-1" class="slot-preview-image" src="" alt="Left angle preview" hidden />
+              </div>
+              <div class="slot-actions ds-cluster">
+                <input 
+                  type="file" 
+                  id="person-image-left" 
+                  name="images" 
+                  class="slot-input visually-hidden" 
+                  accept="image/jpeg,image/png,image/webp" 
+                  aria-label="Upload slight left angle photo"
+                />
+                <label for="person-image-left" class="btn btn--small btn--ghost slot-browse-label ds-btn ds-btn--sm ds-btn--secondary">Browse</label>
+                <button type="button" class="btn btn--small btn--ghost slot-cam-trigger ds-btn ds-btn--sm ds-btn--secondary" data-slot="1" data-pose="left">Webcam</button>
+                <button type="button" class="btn btn--small btn--danger slot-remove-trigger ds-btn ds-btn--sm ds-btn--danger" data-slot="1" hidden>Remove</button>
+              </div>
+            </div>
+
+            <!-- Slot 2: Slight Right (~15°) -->
+            <div class="photo-slot-card ds-card" id="slot-card-2" data-slot="2">
+              <div class="slot-header ds-card__header">
+                <div class="slot-title-group">
+                  <span class="slot-title ds-h4">Slight Right (~15°)</span>
+                  <span class="badge badge--neutral ds-badge ds-badge--neutral">Recommended</span>
+                </div>
+                <span class="slot-status-indicator ds-badge ds-badge--neutral" id="slot-status-2" aria-label="Status: Empty">Empty</span>
+              </div>
+              <div class="slot-viewport">
+                <div class="slot-placeholder" id="slot-placeholder-2">
+                  <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                    <ellipse cx="36" cy="28" rx="14" ry="16" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <path d="M50 54c0-8.8-6.5-16-14.5-16-6 0-11.5 4-14 10" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="31" cy="26" r="2" fill="currentColor"/>
+                    <circle cx="41" cy="26" r="2" fill="currentColor"/>
+                    <path d="M56 28l-6-6M56 28l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  <span class="slot-placeholder-label ds-supporting">Turn head right</span>
+                </div>
+                <img id="slot-img-2" class="slot-preview-image" src="" alt="Right angle preview" hidden />
+              </div>
+              <div class="slot-actions ds-cluster">
+                <input 
+                  type="file" 
+                  id="person-image-right" 
+                  name="images" 
+                  class="slot-input visually-hidden" 
+                  accept="image/jpeg,image/png,image/webp" 
+                  aria-label="Upload slight right angle photo"
+                />
+                <label for="person-image-right" class="btn btn--small btn--ghost slot-browse-label ds-btn ds-btn--sm ds-btn--secondary">Browse</label>
+                <button type="button" class="btn btn--small btn--ghost slot-cam-trigger ds-btn ds-btn--sm ds-btn--secondary" data-slot="2" data-pose="right">Webcam</button>
+                <button type="button" class="btn btn--small btn--danger slot-remove-trigger ds-btn ds-btn--sm ds-btn--danger" data-slot="2" hidden>Remove</button>
+              </div>
+            </div>
+
+            <!-- Slot 3: Smile / Expression -->
+            <div class="photo-slot-card ds-card" id="slot-card-3" data-slot="3">
+              <div class="slot-header ds-card__header">
+                <div class="slot-title-group">
+                  <span class="slot-title ds-h4">Smile / Expression</span>
+                  <span class="badge badge--neutral ds-badge ds-badge--neutral">Recommended</span>
+                </div>
+                <span class="slot-status-indicator ds-badge ds-badge--neutral" id="slot-status-3" aria-label="Status: Empty">Empty</span>
+              </div>
+              <div class="slot-viewport">
+                <div class="slot-placeholder" id="slot-placeholder-3">
+                  <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                    <circle cx="32" cy="28" r="16" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <path d="M16 54c0-8.8 7.2-16 16-16s16 7.2 16 16" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="27" cy="25" r="2" fill="currentColor"/>
+                    <circle cx="37" cy="25" r="2" fill="currentColor"/>
+                    <path d="M25 32c2 4 12 4 14 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                  <span class="slot-placeholder-label ds-supporting">Smile or expression</span>
+                </div>
+                <img id="slot-img-3" class="slot-preview-image" src="" alt="Expression preview" hidden />
+              </div>
+              <div class="slot-actions ds-cluster">
+                <input 
+                  type="file" 
+                  id="person-image-smile" 
+                  name="images" 
+                  class="slot-input visually-hidden" 
+                  accept="image/jpeg,image/png,image/webp" 
+                  aria-label="Upload smile or expression photo"
+                />
+                <label for="person-image-smile" class="btn btn--small btn--ghost slot-browse-label ds-btn ds-btn--sm ds-btn--secondary">Browse</label>
+                <button type="button" class="btn btn--small btn--ghost slot-cam-trigger ds-btn ds-btn--sm ds-btn--secondary" data-slot="3" data-pose="smile">Webcam</button>
+                <button type="button" class="btn btn--small btn--danger slot-remove-trigger ds-btn ds-btn--sm ds-btn--danger" data-slot="3" hidden>Remove</button>
+              </div>
             </div>
           </div>
 
-          <!-- Slot 2: Slight Right (~15°) -->
-          <div class="photo-slot-card" id="slot-card-2" data-slot="2">
-            <div class="slot-header">
-              <div class="slot-title-group">
-                <span class="slot-title">Slight Right (~15°)</span>
-                <span class="badge badge--neutral">Recommended</span>
-              </div>
-              <span class="slot-status-indicator" id="slot-status-2" aria-label="Status: Empty">Empty</span>
-            </div>
-            <div class="slot-viewport">
-              <div class="slot-placeholder" id="slot-placeholder-2">
-                <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                  <ellipse cx="36" cy="28" rx="14" ry="16" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M50 54c0-8.8-6.5-16-14.5-16-6 0-11.5 4-14 10" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="31" cy="26" r="2" fill="currentColor"/>
-                  <circle cx="41" cy="26" r="2" fill="currentColor"/>
-                  <path d="M56 28l-6-6M56 28l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <span class="slot-placeholder-label">Turn head right</span>
-              </div>
-              <img id="slot-img-2" class="slot-preview-image" src="" alt="Right angle preview" hidden />
-            </div>
-            <div class="slot-actions">
-              <input 
-                type="file" 
-                id="person-image-right" 
-                name="images" 
-                class="slot-input visually-hidden" 
-                accept="image/jpeg,image/png,image/webp" 
-                aria-label="Upload slight right angle photo"
-              />
-              <label for="person-image-right" class="btn btn--small btn--ghost slot-browse-label">Browse</label>
-              <button type="button" class="btn btn--small btn--ghost slot-cam-trigger" data-slot="2" data-pose="right">Webcam</button>
-              <button type="button" class="btn btn--small btn--danger slot-remove-trigger" data-slot="2" hidden>Remove</button>
+          <!-- Format & Biometric Specs Guidance Box -->
+          <div class="specs-box ds-card ds-card--flat">
+            <div class="ds-card__body ds-stack">
+              <span class="specs-box__title ds-h4">Enrollment &amp; Biometric Rules:</span>
+              <ul class="specs-list ds-supporting">
+                <li><strong>Coverage:</strong> 1 photo minimum (frontal); up to 4 poses per identity.</li>
+                <li><strong>Formats:</strong> JPEG, PNG, WEBP (validated for decodability, max 5 MB each).</li>
+                <li><strong>Face Quality:</strong> Exactly one face must be visible per reference photo.</li>
+                <li><strong>Multi-Embedding:</strong> Generates multi-pose SFace 128-D vectors and an identity centroid.</li>
+              </ul>
             </div>
           </div>
-
-          <!-- Slot 3: Smile / Expression -->
-          <div class="photo-slot-card" id="slot-card-3" data-slot="3">
-            <div class="slot-header">
-              <div class="slot-title-group">
-                <span class="slot-title">Smile / Expression</span>
-                <span class="badge badge--neutral">Recommended</span>
-              </div>
-              <span class="slot-status-indicator" id="slot-status-3" aria-label="Status: Empty">Empty</span>
-            </div>
-            <div class="slot-viewport">
-              <div class="slot-placeholder" id="slot-placeholder-3">
-                <svg class="slot-guide-icon" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                  <circle cx="32" cy="28" r="16" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <path d="M16 54c0-8.8 7.2-16 16-16s16 7.2 16 16" fill="none" stroke="currentColor" stroke-width="2"/>
-                  <circle cx="27" cy="25" r="2" fill="currentColor"/>
-                  <circle cx="37" cy="25" r="2" fill="currentColor"/>
-                  <path d="M25 32c2 4 12 4 14 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-                </svg>
-                <span class="slot-placeholder-label">Smile or expression</span>
-              </div>
-              <img id="slot-img-3" class="slot-preview-image" src="" alt="Expression preview" hidden />
-            </div>
-            <div class="slot-actions">
-              <input 
-                type="file" 
-                id="person-image-smile" 
-                name="images" 
-                class="slot-input visually-hidden" 
-                accept="image/jpeg,image/png,image/webp" 
-                aria-label="Upload smile or expression photo"
-              />
-              <label for="person-image-smile" class="btn btn--small btn--ghost slot-browse-label">Browse</label>
-              <button type="button" class="btn btn--small btn--ghost slot-cam-trigger" data-slot="3" data-pose="smile">Webcam</button>
-              <button type="button" class="btn btn--small btn--danger slot-remove-trigger" data-slot="3" hidden>Remove</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Format & Specs Guidance Box -->
-        <div class="specs-box">
-          <span class="specs-box__title">Enrollment &amp; Biometric Rules:</span>
-          <ul class="specs-list">
-            <li><strong>Coverage:</strong> 1 photo minimum (frontal); up to 5 photos per identity.</li>
-            <li><strong>Formats:</strong> JPEG, PNG, WEBP (validated for decodability, max 5 MB each).</li>
-            <li><strong>Face Quality:</strong> Exactly one face must be visible per reference photo.</li>
-            <li><strong>Multi-Embedding:</strong> Generates multi-pose SFace 128-D vectors and an identity centroid.</li>
-          </ul>
         </div>
       </section>
     </div>
   </form>
 
-  <!-- Live Webcam Studio Modal -->
-  <div id="camera-studio-modal" class="modal modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="cam-modal-title">
-    <div class="modal-card camera-modal-card">
-      <div class="modal-header">
+  <!-- Live Webcam Studio Modal (Keyboard & Screen Reader Accessible) -->
+  <div id="camera-studio-modal" class="modal modal-overlay ds-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="cam-modal-title">
+    <div class="modal-card camera-modal-card ds-modal">
+      <div class="modal-header ds-modal__header">
         <div class="camera-modal-title-group">
-          <h3 id="cam-modal-title">Live Camera Capture</h3>
-          <p class="camera-modal-pose-desc">
+          <h3 id="cam-modal-title" class="ds-card-title">Live Camera Capture</h3>
+          <p class="camera-modal-pose-desc ds-supporting">
             Pose: <strong id="cam-active-pose-label">Frontal (0°)</strong> &bull; <span id="cam-pose-instruction">Look directly into the camera lens</span>
           </p>
         </div>
-        <button type="button" id="close-camera-modal" class="modal-close-btn" aria-label="Close camera studio">&times;</button>
+        <button type="button" id="close-camera-modal" class="modal-close-btn ds-btn-icon" aria-label="Close camera studio">&times;</button>
       </div>
 
-      <div class="camera-viewport-container">
+      <div class="camera-viewport-container ds-modal__body">
         <video id="studio-camera-video" class="studio-video" playsinline autoplay muted></video>
         <div class="camera-viewfinder-overlay" aria-hidden="true">
           <div class="viewfinder-ellipse"></div>
           <div class="viewfinder-crosshairs"></div>
         </div>
-        <div id="camera-studio-error" class="banner banner--error camera-studio-error" role="alert" hidden>
-          <span id="camera-studio-error-text"></span>
+        <div id="camera-studio-error" class="banner banner--error camera-studio-error ds-alert-banner" role="alert" hidden>
+          <span id="camera-studio-error-text" class="ds-supporting"></span>
         </div>
       </div>
 
-      <div class="modal-card__actions camera-studio-actions">
-        <button type="button" id="snap-photo-btn" class="btn btn--primary btn--large">
-          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <div class="modal-card__actions camera-studio-actions ds-modal__footer ds-cluster">
+        <button type="button" id="snap-photo-btn" class="btn btn--primary btn--large ds-btn ds-btn--primary">
+          <svg class="btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="4" fill="currentColor"/>
             <path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2"/>
           </svg>
-          <span>Capture Frame</span>
+          <span>Capture Frame (Space)</span>
         </button>
-        <button type="button" id="cancel-camera-btn" class="btn btn--ghost">Cancel</button>
+        <button type="button" id="cancel-camera-btn" class="btn btn--ghost ds-btn ds-btn--ghost">Cancel</button>
       </div>
     </div>
   </div>
