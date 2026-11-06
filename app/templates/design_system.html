@@ -96,6 +96,83 @@
             </p>
           </div>
         </article>
+
+        <!-- Live Animated Neural Eye Logo Lab -->
+        <article class="ds-card" id="iris-anim-card">
+          <div class="ds-card__header">
+            <h3 class="ds-card-title">Live Animated Neural Eye Logo</h3>
+            <span class="ds-badge ds-badge--success">180ms Natural Blink</span>
+          </div>
+          <div class="ds-card__body ds-stack">
+            <div class="iris-anim-lab" id="iris-live-lab">
+              {% with id_prefix='showcase-mark-', variant='mark', size='hero', animated=True %}
+                {% include "components/iris_logo.html" %}
+              {% endwith %}
+              {% with id_prefix='showcase-full-', variant='full', size='md', animated=True %}
+                {% include "components/iris_logo.html" %}
+              {% endwith %}
+            </div>
+            <div>
+              <p class="ds-h4">Natural Eye Blink &amp; Neural Luminescence</p>
+              <p class="ds-meta">Blink Duration: ~180ms &bull; Idle Interval: ~6.5s &bull; Neural Breathe: 4s ease-in-out</p>
+              <p class="ds-text-sm">
+                Smooth anatomical eyelid movement modeled with SVG clipping paths and masks.
+                Features a subtle Electric Blue (#2563EB) neural node pulse and responsive hover illumination.
+              </p>
+            </div>
+            <div class="iris-anim-controls">
+              <button type="button" class="btn btn--small btn--secondary ds-btn ds-btn--sm ds-btn--secondary" id="btn-toggle-logo-anim">
+                Pause Motion
+              </button>
+              <button type="button" class="btn btn--small btn--ghost ds-btn ds-btn--sm ds-btn--ghost" id="btn-trigger-blink">
+                Manual Blink Trigger
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Responsive Contexts & Static Variants -->
+        <article class="ds-card">
+          <div class="ds-card__header">
+            <h3 class="ds-card-title">Responsive Placements &amp; Static Fallbacks</h3>
+            <span class="ds-badge ds-badge--neutral">Crisp at all scales</span>
+          </div>
+          <div class="ds-card__body ds-stack">
+            <div class="iris-context-grid">
+              <!-- Context 1: Website Header (36px) -->
+              <div class="iris-context-item">
+                <span class="iris-context-label">1. Website Header (36×36px)</span>
+                {% with id_prefix='ctx-hdr-', variant='mark', size='md', animated=True %}
+                  {% include "components/iris_logo.html" %}
+                {% endwith %}
+              </div>
+              <!-- Context 2: Mobile Navigation Drawer (28px) -->
+              <div class="iris-context-item">
+                <span class="iris-context-label">2. Mobile Drawer / Sidebar (28×28px)</span>
+                {% with id_prefix='ctx-drw-', variant='mark', size='sm', animated=True %}
+                  {% include "components/iris_logo.html" %}
+                {% endwith %}
+              </div>
+              <!-- Context 3: Modal / Tour Loading Splash (64px) -->
+              <div class="iris-context-item">
+                <span class="iris-context-label">3. Splash / Loading Screen (64×64px)</span>
+                {% with id_prefix='ctx-spl-', variant='mark', size='lg', animated=True %}
+                  {% include "components/iris_logo.html" %}
+                {% endwith %}
+              </div>
+              <!-- Context 4: Static Variant (Reduced Motion) -->
+              <div class="iris-context-item">
+                <span class="iris-context-label">4. Static Mark (No Keyframes)</span>
+                {% with id_prefix='ctx-stat-', variant='mark', size='md', animated=False %}
+                  {% include "components/iris_logo.html" %}
+                {% endwith %}
+              </div>
+            </div>
+            <p class="ds-meta">
+              Fully compliant with WCAG 2.2 AA and <code>prefers-reduced-motion: reduce</code>. Zero layout shifts.
+            </p>
+          </div>
+        </article>
       </div>
     </section>
 

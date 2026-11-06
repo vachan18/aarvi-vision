@@ -44,6 +44,10 @@ The IRIS Neural Eye logo symbol synthesizes three core concepts:
 - `app/static/img/iris-logo.png`: Cropped transparent full logo (Symbol + Wordmark).
 - `app/static/img/iris-logo-white.png`: Full logo on solid white background.
 - `app/static/img/iris-mark.png`: Neural Eye symbol mark alone (Icon version).
+- `app/static/img/iris-animated-mark.svg`: Standalone animated SVG mark (Neural Eye with natural blinking & neural pulse).
+- `app/static/img/iris-animated-logo.svg`: Standalone animated SVG full logo (Mark + Wordmark).
+- `app/static/img/iris-static-mark.svg`: Crisp static SVG mark for small placements or reduced-motion.
+- `app/templates/components/iris_logo.html`: Reusable Jinja template component for responsive embedding.
 - `app/static/icons/icon-512.png`: 512×512 PWA app icon.
 - `app/static/icons/icon-192.png`: 192×192 PWA app icon.
 - `app/static/icons/favicon.svg`: Neural Eye vector favicon.
@@ -57,7 +61,27 @@ The IRIS Neural Eye logo symbol synthesizes three core concepts:
 
 ---
 
-## 5. Naming Note
+## 5. Animated Brand Logo Specification (Motion Engineering)
+
+### Motion Principles
+1. **Anatomical Eyelid Blinking**:
+   - The eye does not vertically squash or stretch. Eyelid movement is achieved using SVG `<mask maskUnits="userSpaceOnUse">` with curved upper and lower occluding curtains that meet naturally along a downward arc.
+   - **Blink Duration**: ~180ms total event (closure in ~95ms, closed seam for ~30ms, reopening in ~90ms).
+   - **Idle Interval**: ~6.5 seconds of serene, open gaze.
+   - **Eyelid Crease**: A subtle eyelid seam line (`.iris-eyelid-crease`) fades in only during peak closure.
+2. **Neural Luminescence**:
+   - The neural-network nodes and synaptic lines gently breathe in opacity (`0.82` to `1.0` with subtle blue drop-shadow over a 4-second sinusoidal cycle).
+3. **Rock-Solid Stability**:
+   - The four scanning recognition brackets and the IRIS wordmark remain **100% static, stable, and anchored**.
+4. **Interactive Hover Response**:
+   - Hovering over the mark illuminates the iris core with an Electric Blue glow (`filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.55))`). It intentionally **does not** trigger continuous or rapid blinking.
+5. **Accessibility & Ergonomics**:
+   - Fully honors `@media (prefers-reduced-motion: reduce)` by freezing eyelids in the open state and turning off all keyframes.
+   - Zero layout shifts across screen sizes (`viewBox` preservation).
+
+---
+
+## 6. Naming Note
 
 *IRIS* is the selected working product name. Check relevant trademark, company-name, and domain availability in target operating markets prior to general commercial availability.
 

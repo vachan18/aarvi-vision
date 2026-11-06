@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 160" width="100%" height="100%" class="iris-animated-logo" role="img" aria-label="IRIS Intelligent Vision Full Logo">
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="iris-full-bracket-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="iris-full-lens-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="50%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#172B4D" />
+    </linearGradient>
+    <linearGradient id="iris-full-pupil-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070D18" />
+      <stop offset="100%" stop-color="#172B4D" />
+    </linearGradient>
+    <linearGradient id="iris-full-sclera-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#EDF2F7" />
+    </linearGradient>
+
+    <!-- Clip Path for the Eye Opening scaled to mark origin (x=16, y=16, size=128x128) -->
+    <!-- In 200-scale local units placed at translate(16, 16) scale(0.64) -->
+    <clipPath id="iris-full-palpebral-clip">
+      <path d="M 34 100 C 58 56, 142 56, 166 100 C 142 144, 58 144, 34 100 Z" />
+    </clipPath>
+
+    <!-- Mask for Upper and Lower Eyelid Blinking Movement -->
+    <mask id="iris-full-blink-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+      <rect x="0" y="0" width="200" height="200" fill="#FFFFFF" />
+      <path class="iris-eyelid iris-eyelid--upper" fill="#000000"
+            d="M 20 -20 L 180 -20 L 180 105 C 145 111, 55 111, 20 105 Z" />
+      <path class="iris-eyelid iris-eyelid--lower" fill="#000000"
+            d="M 20 220 L 180 220 L 180 105 C 145 111, 55 111, 20 105 Z" />
+    </mask>
+
+    <style>
+      @keyframes iris-full-blink-upper {
+        0%, 94.5%, 100% {
+          transform: translateY(-130px);
+        }
+        96.2% {
+          transform: translateY(0px);
+        }
+        97.4% {
+          transform: translateY(0px);
+        }
+        98.8% {
+          transform: translateY(-130px);
+        }
+      }
+
+      @keyframes iris-full-blink-lower {
+        0%, 94.5%, 100% {
+          transform: translateY(130px);
+        }
+        96.2% {
+          transform: translateY(0px);
+        }
+        97.4% {
+          transform: translateY(0px);
+        }
+        98.8% {
+          transform: translateY(130px);
+        }
+      }
+
+      @keyframes iris-full-crease-fade {
+        0%, 95.2%, 98.6%, 100% {
+          opacity: 0;
+        }
+        96.4%, 97.4% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes iris-full-neural-glow {
+        0%, 100% {
+          opacity: 0.82;
+        }
+        50% {
+          opacity: 1;
+          filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.5));
+        }
+      }
+
+      .iris-animated-logo .iris-eyelid--upper {
+        animation: iris-full-blink-upper 6.5s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+        transform-origin: 100px 50px;
+      }
+
+      .iris-animated-logo .iris-eyelid--lower {
+        animation: iris-full-blink-lower 6.5s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+        transform-origin: 100px 150px;
+      }
+
+      .iris-animated-logo .iris-eyelid-crease {
+        animation: iris-full-crease-fade 6.5s ease-in-out infinite;
+      }
+
+      .iris-animated-logo .iris-neural-network {
+        animation: iris-full-neural-glow 4s ease-in-out infinite;
+      }
+
+      .iris-animated-logo:hover .iris-lens-core {
+        filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.55));
+        transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .iris-brand-wordmark {
+        font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-weight: 800;
+        font-size: 64px;
+        letter-spacing: 0.04em;
+        fill: #172B4D;
+      }
+
+      .iris-brand-descriptor {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-weight: 600;
+        font-size: 13.5px;
+        letter-spacing: 0.28em;
+        fill: #526179;
+        text-transform: uppercase;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .iris-animated-logo .iris-eyelid--upper,
+        .iris-animated-logo .iris-eyelid--lower,
+        .iris-animated-logo .iris-eyelid-crease,
+        .iris-animated-logo .iris-neural-network {
+          animation: none !important;
+        }
+        .iris-animated-logo .iris-eyelid--upper {
+          transform: translateY(-130px) !important;
+        }
+        .iris-animated-logo .iris-eyelid--lower {
+          transform: translateY(130px) !important;
+        }
+        .iris-animated-logo .iris-eyelid-crease {
+          opacity: 0 !important;
+        }
+      }
+    </style>
+  </defs>
+
+  <!-- Left: Animated Neural Eye Mark -->
+  <g transform="translate(16, 16) scale(0.64)">
+    <!-- Four Recognition Brackets -->
+    <g class="iris-brackets" stroke="url(#iris-full-bracket-grad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M 24 54 L 24 30 A 6 6 0 0 1 30 24 L 54 24" />
+      <path d="M 146 24 L 170 24 A 6 6 0 0 1 176 30 L 176 54" />
+      <path d="M 176 146 L 176 170 A 6 6 0 0 1 170 176 L 146 176" />
+      <path d="M 54 176 L 30 176 A 6 6 0 0 1 24 170 L 24 146" />
+    </g>
+
+    <!-- Permanent Anatomical Eye Rim -->
+    <path class="iris-eye-rim" d="M 34 100 C 58 56, 142 56, 166 100 C 142 144, 58 144, 34 100 Z" 
+          fill="url(#iris-full-sclera-grad)" stroke="#2563EB" stroke-width="2.5" stroke-linejoin="round" />
+
+    <!-- Masked Eye Contents -->
+    <g clip-path="url(#iris-full-palpebral-clip)">
+      <g mask="url(#iris-full-blink-mask)">
+        <circle cx="100" cy="100" r="34" fill="url(#iris-full-lens-grad)" class="iris-lens-core" />
+
+        <g class="iris-neural-network" stroke="#FFFFFF" stroke-width="1.3" stroke-opacity="0.8" fill="#FFFFFF">
+          <line x1="76" y1="88" x2="100" y2="74" />
+          <line x1="100" y1="74" x2="124" y2="88" />
+          <line x1="76" y1="112" x2="100" y2="126" />
+          <line x1="100" y1="126" x2="124" y2="112" />
+          <line x1="70" y1="100" x2="80" y2="100" />
+          <line x1="120" y1="100" x2="130" y2="100" />
+          <circle cx="100" cy="74" r="3" />
+          <circle cx="100" cy="126" r="3" />
+          <circle cx="76" cy="88" r="2.5" />
+          <circle cx="124" cy="88" r="2.5" />
+          <circle cx="76" cy="112" r="2.5" />
+          <circle cx="124" cy="112" r="2.5" />
+          <circle cx="70" cy="100" r="2" />
+          <circle cx="130" cy="100" r="2" />
+        </g>
+
+        <circle cx="100" cy="100" r="17" fill="url(#iris-full-pupil-grad)" class="iris-pupil" />
+
+        <ellipse cx="107" cy="93" rx="4.5" ry="3" transform="rotate(-30 107 93)" fill="#FFFFFF" opacity="0.95" />
+        <circle cx="94" cy="106" r="1.8" fill="#FFFFFF" opacity="0.75" />
+      </g>
+    </g>
+
+    <path class="iris-eyelid-crease" d="M 34 100 C 58 105, 142 105, 166 100"
+          stroke="#2563EB" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0" />
+  </g>
+
+  <!-- Right: Stable Brand Wordmark and Descriptor -->
+  <g transform="translate(170, 0)">
+    <text x="0" y="86" class="iris-brand-wordmark">IRIS</text>
+    <text x="2" y="116" class="iris-brand-descriptor">INTELLIGENT VISION</text>
+  </g>
+</svg>
+
