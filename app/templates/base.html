@@ -66,22 +66,9 @@
     <div class="site-header__inner">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
-          <svg class="brand-logo__svg" viewBox="0 0 36 36" fill="none">
-            <defs>
-              <linearGradient id="logoGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#2563EB"/>
-                <stop offset="100%" stop-color="#172B4D"/>
-              </linearGradient>
-            </defs>
-            <rect x="2" y="2" width="32" height="32" rx="8" class="brand-logo__bg"/>
-            <path class="brand-logo__bracket brand-logo__bracket--tl" d="M8 13V9a1 1 0 0 1 1-1h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <path class="brand-logo__bracket brand-logo__bracket--tr" d="M23 8h4a1 1 0 0 1 1 1v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <path class="brand-logo__bracket brand-logo__bracket--br" d="M28 23v4a1 1 0 0 1-1 1h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <path class="brand-logo__bracket brand-logo__bracket--bl" d="M13 28H9a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <circle class="brand-logo__ring" cx="18" cy="18" r="6" stroke="url(#logoGrad)" stroke-width="1.8"/>
-            <circle class="brand-logo__core" cx="18" cy="18" r="2.5" fill="#2563EB"/>
-            <line class="brand-logo__scan-line" x1="9" y1="18" x2="27" y2="18" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+          {% with id_prefix='hdr-nav-', variant='mark', size='md', animated=True %}
+            {% include "components/iris_logo.html" %}
+          {% endwith %}
         </div>
         <div class="brand-text">
           <span class="brand-badge" aria-hidden="true">INTELLIGENT VISION</span>
@@ -132,7 +119,9 @@
     <div class="nav-drawer__header">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
-          <img src="{{ url_for('static', filename='img/iris-mark.png') }}" alt="" class="brand-logo__img" width="32" height="32">
+          {% with id_prefix='drawer-nav-', variant='mark', size='sm', animated=True %}
+            {% include "components/iris_logo.html" %}
+          {% endwith %}
         </div>
         <div class="brand-text">
           <span class="brand-badge">INTELLIGENT VISION</span>
