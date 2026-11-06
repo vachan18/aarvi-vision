@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ config.APP_NAME }}{% endblock %} | {{ config.APP_NAME }}</title>
-  <meta name="description" content="{% block description %}Assistive on-device vision intelligence platform describing faces, identities, and emotional expressions for visually impaired users with 100% private local processing.{% endblock %}">
+  <title>{% block title %}Vision Command Center{% endblock %} | IRIS — {{ config.APP_NAME }}</title>
+  <meta name="description" content="{% block description %}IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback with 100% private local processing.{% endblock %}">
   {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
   <link rel="canonical" href="{{ request.base_url }}">
 
   <!-- Social Graph & Open Graph Metadata -->
-  <meta property="og:site_name" content="{{ config.APP_NAME }}">
+  <meta property="og:site_name" content="IRIS — Intelligent Vision">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{% block og_title %}{{ config.APP_NAME }} | Nordic Assistive Vision Intelligence{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}Assistive on-device vision intelligence platform describing faces, identities, and emotional expressions for visually impaired users with 100% private local processing.{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}IRIS | Intelligent Vision &amp; Assistive Recognition{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback.{% endblock %}">
   <meta property="og:url" content="{{ request.base_url }}">
-  <meta property="og:image" content="{{ url_for('static', filename='icons/icon-512.png') }}">
+  <meta property="og:image" content="{{ url_for('static', filename='img/iris-logo-white.png') }}">
 
   <!-- Twitter Card Metadata -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{% block twitter_title %}{{ config.APP_NAME }}{% endblock %}">
-  <meta name="twitter:description" content="{% block twitter_description %}Real-time assistive face recognition and expression estimation running entirely on-device.{% endblock %}">
-  <meta name="twitter:image" content="{{ url_for('static', filename='icons/icon-512.png') }}">
+  <meta name="twitter:title" content="{% block twitter_title %}IRIS — Intelligent Vision{% endblock %}">
+  <meta name="twitter:description" content="{% block twitter_description %}AI-powered assistive vision and person-recognition with spoken voice feedback.{% endblock %}">
+  <meta name="twitter:image" content="{{ url_for('static', filename='img/iris-logo-white.png') }}">
 
-  <meta name="theme-color" content="#0a0f1d">
+  <meta name="theme-color" content="#172B4D">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
@@ -69,8 +69,8 @@
           <svg class="brand-logo__svg" viewBox="0 0 36 36" fill="none">
             <defs>
               <linearGradient id="logoGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#0ea5e9"/>
-                <stop offset="100%" stop-color="#14b8a6"/>
+                <stop offset="0%" stop-color="#2563EB"/>
+                <stop offset="100%" stop-color="#172B4D"/>
               </linearGradient>
             </defs>
             <rect x="2" y="2" width="32" height="32" rx="8" class="brand-logo__bg"/>
@@ -79,13 +79,13 @@
             <path class="brand-logo__bracket brand-logo__bracket--br" d="M28 23v4a1 1 0 0 1-1 1h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             <path class="brand-logo__bracket brand-logo__bracket--bl" d="M13 28H9a1 1 0 0 1-1-1v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             <circle class="brand-logo__ring" cx="18" cy="18" r="6" stroke="url(#logoGrad)" stroke-width="1.8"/>
-            <circle class="brand-logo__core" cx="18" cy="18" r="2.5" fill="#38bdf8"/>
-            <line class="brand-logo__scan-line" x1="9" y1="18" x2="27" y2="18" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>
+            <circle class="brand-logo__core" cx="18" cy="18" r="2.5" fill="#2563EB"/>
+            <line class="brand-logo__scan-line" x1="9" y1="18" x2="27" y2="18" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
         </div>
         <div class="brand-text">
-          <span class="brand-badge" aria-hidden="true">Vision Command Center</span>
-          <p class="brand">{{ config.APP_NAME }}</p>
+          <span class="brand-badge" aria-hidden="true">INTELLIGENT VISION</span>
+          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| {{ config.APP_NAME }}</span></p>
         </div>
       </div>
       <nav aria-label="Main">
@@ -131,8 +131,13 @@
   <aside id="mobile-nav-drawer" class="nav-drawer" aria-label="Mobile Navigation" hidden>
     <div class="nav-drawer__header">
       <div class="brand-group">
-        <span class="brand-badge">Navigation Menu</span>
-        <p class="brand">{{ config.APP_NAME }}</p>
+        <div class="brand-logo" aria-hidden="true">
+          <img src="{{ url_for('static', filename='img/iris-mark.png') }}" alt="" class="brand-logo__img" width="32" height="32">
+        </div>
+        <div class="brand-text">
+          <span class="brand-badge">INTELLIGENT VISION</span>
+          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| {{ config.APP_NAME }}</span></p>
+        </div>
       </div>
       <button type="button" id="close-nav-drawer-btn" class="nav-drawer__close" aria-label="Close navigation menu">&times;</button>
     </div>

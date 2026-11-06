@@ -1,12 +1,12 @@
 {
-  "name": "AI Person Recognition & Voice Assistant",
+  "name": "IRIS — Intelligent Vision",
   "short_name": "VisionAI",
-  "description": "On-device, offline facial recognition and expression analysis with spoken voice feedback for accessibility.",
+  "description": "IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0a0f1d",
-  "theme_color": "#0ea5e9",
+  "background_color": "#F7F9FC",
+  "theme_color": "#172B4D",
   "icons": [
     {
       "src": "/static/icons/icon-192.png",
@@ -23,4 +23,3 @@
   ],
   "categories": ["accessibility", "utilities", "photo"]
 }
-

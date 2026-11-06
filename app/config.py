@@ -35,6 +35,13 @@ def _env_float(name: str, default: float) -> float:
 
 class Config:
     APP_NAME = "AI Person Recognition"
+    PRODUCT_NAME = "IRIS"
+    BRAND_DESCRIPTOR = "Intelligent Vision"
+    BRAND_TAGLINE = "AI-Powered Assistive Recognition"
+    BRAND_DESCRIPTION = (
+        "IRIS is an AI-powered assistive vision and person-recognition product designed to "
+        "help users identify registered individuals and receive spoken feedback."
+    )
     APP_VERSION = "1.0.0"
     PHASE = 7
 

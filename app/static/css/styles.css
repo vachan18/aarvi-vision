@@ -233,6 +233,43 @@ main:focus {
   justify-content: center;
 }
 
+.brand-logo__img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.brand-logo:hover .brand-logo__img {
+  transform: scale(1.05);
+}
+
+.brand__name {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ds-text-primary, #172B4D);
+}
+
+.brand__sub {
+  font-weight: 400;
+  opacity: 0.82;
+  font-size: 0.85em;
+}
+
+.brand-product-title {
+  color: var(--ds-accent, #2563EB);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.brand-product-sub {
+  font-weight: 500;
+  opacity: 0.9;
+  font-size: 0.8em;
+}
+
 .brand-logo__svg {
   width: 100%;
   height: 100%;

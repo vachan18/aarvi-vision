@@ -1,0 +1,38 @@
+IRIS — BRAND COPY
+
+PRODUCT NAME
+IRIS
+
+BRAND DESCRIPTOR
+INTELLIGENT VISION
+
+TAGLINE
+AI-Powered Assistive Recognition
+
+SHORT DESCRIPTION
+IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback.
+
+BRAND IDEA
+Intelligent vision. Human-centered assistance.
+
+LOGO CONCEPT
+Neural Eye: an abstract eye with a network-inspired iris and recognition-frame corners.
+
+COLOR PALETTE
+Deep Navy: #172B4D
+Electric Blue: #2563EB
+White: #FFFFFF
+Slate Blue-Gray: #526179
+
+LOGO USAGE
+- Use the complete logo for the website, login screen, presentations and documentation.
+- Use the eye symbol alone for the app icon, favicon and compact navigation spaces.
+- Prefer white or very light neutral backgrounds.
+- Keep clear space around the logo.
+- Do not stretch, skew or arbitrarily recolor the logo.
+
+PRODUCT POSITIONING
+A human-centered assistive vision platform that helps users understand who is nearby through AI-powered person recognition and spoken feedback.
+
+NAMING NOTE
+IRIS is the selected working product name. Check trademark and domain availability before public launch.
