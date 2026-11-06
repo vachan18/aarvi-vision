@@ -31,6 +31,9 @@
   const latencyDetectPath = document.getElementById('latency-detect-path');
   const latencyTotalPath = document.getElementById('latency-total-path');
   const latencyDataPoints = document.getElementById('latency-data-points');
+  const latencyThresholdLine = document.getElementById('latency-threshold-line');
+  const latencyThresholdText = document.getElementById('latency-threshold-text');
+  const latencyEmptyState = document.getElementById('latency-empty-state');
   const statAvgDetection = document.getElementById('stat-avg-detection');
   const statAvgRecognition = document.getElementById('stat-avg-recognition');
   const statLatencySpikes = document.getElementById('stat-latency-spikes');
@@ -40,15 +43,31 @@
   const presenceSearchInput = document.getElementById('presence-search-input');
   const presenceTableBody = document.getElementById('presence-table-body');
   const presenceEmptyState = document.getElementById('presence-empty-state');
+  const presenceEmptyTitle = presenceEmptyState && presenceEmptyState.querySelector('h3');
+  const presenceEmptyDesc = presenceEmptyState && presenceEmptyState.querySelector('p');
   const presenceDetailBanner = document.getElementById('presence-person-detail-banner');
   const presenceDetailName = document.getElementById('presence-detail-name');
   const presenceDetailDesc = document.getElementById('presence-detail-desc');
   const clearPersonFilterBtn = document.getElementById('clear-person-filter-btn');
   const exportIndividualCsvBtn = document.getElementById('export-individual-csv-btn');
+  const presenceHeaders = [
+    document.getElementById('presence-col-primary'),
+    document.getElementById('presence-col-status'),
+    document.getElementById('presence-col-today'),
+    document.getElementById('presence-col-total'),
+    document.getElementById('presence-col-last'),
+    document.getElementById('presence-col-hourly'),
+  ];
 
   let currentRange = '7d';
   let allPersonsPresence = [];
   let currentFilteredPersonId = null;
+
+  function setPresenceHeaders(labels) {
+    presenceHeaders.forEach((header, index) => {
+      if (header && labels[index]) header.textContent = labels[index];
+    });
+  }
 
   function showError(msg) {
     if (analyticsError && analyticsErrorText) {
@@ -66,7 +85,7 @@
   function formatChangeBadge(el, pct) {
     if (!el) return;
     if (pct === null || pct === undefined) {
-      el.textContent = '0%';
+      el.textContent = '—';
       el.className = 'badge badge--neutral metric-card__change ds-badge ds-badge--neutral';
       return;
     }
@@ -102,14 +121,15 @@
         if (metricUnique) metricUnique.textContent = today.unique_people || 0;
         formatChangeBadge(metricUniqueChange, changes.unique_people_pct);
 
-        if (metricConfidence) metricConfidence.textContent = `${today.avg_confidence_pct || 0}%`;
-        formatChangeBadge(metricConfidenceChange, changes.avg_confidence_pct);
+        if (metricConfidence) metricConfidence.textContent = today.confidence_count > 0 ? `${today.avg_confidence_pct}%` : '—';
+        formatChangeBadge(metricConfidenceChange, today.confidence_count > 0 && (data.yesterday || {}).confidence_count > 0 ? changes.avg_confidence_pct : null);
 
         if (metricPeakHour) metricPeakHour.textContent = today.peak_hour || 'N/A';
         if (metricPeakCount) metricPeakCount.textContent = `${today.peak_hour_count || 0} events`;
       }
     } catch (err) {
       console.warn('Could not fetch metrics:', err);
+      showError('Could not load today’s recognition summary. Select Refresh Metrics to try again.');
     }
   }
 
@@ -127,6 +147,7 @@
       }
     } catch (err) {
       console.warn('Could not fetch expression distribution:', err);
+      showError('Could not load expression estimates. Select Refresh Metrics to try again.');
     }
   }
 
@@ -141,7 +162,7 @@
     if (total === 0 || !data.distribution || data.distribution.length === 0) {
       const emptyRow = document.createElement('p');
       emptyRow.className = 'empty-state-text';
-      emptyRow.textContent = 'No expression detections recorded for this period.';
+      emptyRow.textContent = 'No facial-expression estimates are recorded for this date range.';
       breakdownList.appendChild(emptyRow);
       return;
     }
@@ -152,6 +173,9 @@
 
     data.distribution.forEach((item) => {
       const pct = item.percentage / 100.0;
+      const displayLabel = item.raw_label === 'unusable' || item.raw_label === 'unavailable'
+        ? 'Not estimated'
+        : `${item.label} expression estimate`;
       const strokeLength = circumference * pct;
       const spaceLength = circumference - strokeLength;
 
@@ -170,7 +194,7 @@
       circle.setAttribute('transform', `rotate(${rotationDeg.toFixed(2)} 80 80)`);
 
       const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-      titleEl.textContent = `${item.label}: ${item.count} (${item.percentage}%)`;
+      titleEl.textContent = `${displayLabel}: ${item.count} of ${total} recorded estimates (${item.percentage}%)`;
       circle.appendChild(titleEl);
       donutSegments.appendChild(circle);
 
@@ -189,7 +213,7 @@
 
       const name = document.createElement('span');
       name.className = 'expression-name';
-      name.textContent = item.label;
+      name.textContent = displayLabel;
 
       labelGroup.appendChild(dot);
       labelGroup.appendChild(name);
@@ -199,11 +223,12 @@
 
       const countSpan = document.createElement('span');
       countSpan.className = 'expression-count';
-      countSpan.textContent = item.count;
+      countSpan.textContent = `${item.count} recorded`;
 
       const pctSpan = document.createElement('span');
       pctSpan.className = 'expression-pct';
       pctSpan.textContent = `${item.percentage}%`;
+      itemEl.title = `${name.textContent}: ${item.count} of ${total} recorded estimates (${item.percentage}%).`;
 
       statsGroup.appendChild(countSpan);
       statsGroup.appendChild(pctSpan);
@@ -228,16 +253,11 @@
       }
     } catch (err) {
       console.warn('Could not fetch latency trends:', err);
+      showError('Could not load scan timing. Select Refresh Metrics to try again.');
     }
   }
 
   function renderLatencyChart(data) {
-    if (realtimeFpsBadge) realtimeFpsBadge.textContent = `${data.current_fps || 0} FPS`;
-    if (latencyAvgBadge) latencyAvgBadge.textContent = `${data.avg_total_ms || 0} ms avg`;
-    if (statAvgDetection) statAvgDetection.textContent = `${data.avg_detection_ms || 0} ms`;
-    if (statAvgRecognition) statAvgRecognition.textContent = `${data.avg_recognition_ms || 0} ms`;
-    if (statLatencySpikes) statLatencySpikes.textContent = data.spikes_count || 0;
-
     const samples = data.history || [];
     if (!latencyDetectPath || !latencyTotalPath || !latencyDataPoints) return;
 
@@ -246,12 +266,25 @@
     if (samples.length === 0) {
       latencyDetectPath.setAttribute('d', '');
       latencyTotalPath.setAttribute('d', '');
+      if (realtimeFpsBadge) realtimeFpsBadge.textContent = '— scans/s';
+      if (latencyAvgBadge) latencyAvgBadge.textContent = '— ms average';
+      if (statAvgDetection) statAvgDetection.textContent = '—';
+      if (statAvgRecognition) statAvgRecognition.textContent = '—';
+      if (statLatencySpikes) statLatencySpikes.textContent = '—';
+      if (latencyEmptyState) latencyEmptyState.hidden = false;
       return;
     }
+    if (latencyEmptyState) latencyEmptyState.hidden = true;
+
+    if (realtimeFpsBadge) realtimeFpsBadge.textContent = `${data.current_fps || 0} scans/s`;
+    if (latencyAvgBadge) latencyAvgBadge.textContent = `${data.avg_total_ms || 0} ms average`;
+    if (statAvgDetection) statAvgDetection.textContent = `${data.avg_detection_ms || 0} ms`;
+    if (statAvgRecognition) statAvgRecognition.textContent = `${data.avg_recognition_ms || 0} ms`;
+    if (statLatencySpikes) statLatencySpikes.textContent = data.spikes_count || 0;
 
     // Chart dimensions: viewBox 0 0 400 140
     // Max ms scale: 250ms -> y=10 (top), 0ms -> y=130 (bottom)
-    const chartW = 400;
+    const chartW = 370;
     const chartH = 140;
     const paddingY = 15;
     const maxYScale = 250.0;
@@ -261,13 +294,24 @@
       return (chartH - paddingY) - (clamped / maxYScale) * (chartH - 2 * paddingY);
     }
 
-    const stepX = samples.length > 1 ? chartW / (samples.length - 1) : chartW;
+    const stepX = samples.length > 1 ? chartW / (samples.length - 1) : 0;
+    const xOffset = 30;
+    const thresholdMs = Number(data.spike_threshold_ms) || 200;
+    const thresholdY = msToY(thresholdMs);
+    if (latencyThresholdLine) {
+      latencyThresholdLine.setAttribute('y1', thresholdY.toFixed(1));
+      latencyThresholdLine.setAttribute('y2', thresholdY.toFixed(1));
+    }
+    if (latencyThresholdText) {
+      latencyThresholdText.setAttribute('y', (thresholdY - 3).toFixed(1));
+      latencyThresholdText.textContent = `${thresholdMs} ms reference`;
+    }
 
     let detectPathStr = '';
     let totalPathStr = '';
 
     samples.forEach((sample, idx) => {
-      const x = (idx * stepX).toFixed(1);
+      const x = (xOffset + idx * stepX).toFixed(1);
       const yTotal = msToY(sample.total_ms).toFixed(1);
       const yDetect = msToY(sample.detection_ms).toFixed(1);
 
@@ -279,6 +323,28 @@
         totalPathStr += ` L ${x} ${yTotal}`;
       }
 
+      let timeLabel = sample.timestamp || 'Time unavailable';
+      if (sample.timestamp) {
+        const parsed = new Date(sample.timestamp);
+        if (!Number.isNaN(parsed.getTime())) {
+          timeLabel = `${parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC' })} UTC`;
+        }
+      }
+      [
+        { y: yDetect, cls: 'latency-point latency-point--detect', label: 'Face detection', value: sample.detection_ms },
+        { y: yTotal, cls: 'latency-point latency-point--total', label: 'Total processing', value: sample.total_ms },
+      ].forEach((point) => {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', x);
+        circle.setAttribute('cy', point.y);
+        circle.setAttribute('r', '3');
+        circle.setAttribute('class', point.cls);
+        const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        title.textContent = `${timeLabel} · ${point.label}: ${point.value} ms · Face matching: ${sample.recognition_ms} ms`;
+        circle.appendChild(title);
+        latencyDataPoints.appendChild(circle);
+      });
+
       // Add circle dot for spikes
       if (sample.is_spike) {
         const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -287,7 +353,7 @@
         circle.setAttribute('r', '4');
         circle.setAttribute('class', 'latency-spike-dot');
         const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-        titleEl.textContent = `Latency Spike: ${sample.total_ms} ms (${sample.fps} FPS)`;
+        titleEl.textContent = `Above ${thresholdMs} ms reference: ${sample.total_ms} ms at ${timeLabel}`;
         circle.appendChild(titleEl);
         latencyDataPoints.appendChild(circle);
       }
@@ -318,6 +384,7 @@
       }
     } catch (err) {
       console.warn('Could not fetch presence:', err);
+      showError('Could not load presence records. Select Refresh Metrics to try again.');
     }
   }
 
@@ -336,12 +403,17 @@
 
   function renderPresenceTable(persons) {
     if (!presenceTableBody) return;
+    setPresenceHeaders(['Person', 'Status', 'Events today', 'Events all time', 'Last recognized', 'Events by hour (UTC)']);
     presenceTableBody.innerHTML = '';
 
     if (presenceDetailBanner) presenceDetailBanner.hidden = true;
 
     if (!persons || persons.length === 0) {
       if (presenceEmptyState) presenceEmptyState.hidden = false;
+      if (presenceEmptyTitle) presenceEmptyTitle.textContent = allPersonsPresence.length === 0 ? 'No people registered yet' : 'No people match this search';
+      if (presenceEmptyDesc) presenceEmptyDesc.textContent = allPersonsPresence.length === 0
+        ? 'Register a person to begin recording recognized visits.'
+        : 'Try another name or clear the search to show all registered people.';
       return;
     }
     if (presenceEmptyState) presenceEmptyState.hidden = true;
@@ -373,10 +445,10 @@
       const statusBadge = document.createElement('span');
       if (p.is_present_today) {
         statusBadge.className = 'badge badge--success ds-badge ds-badge--success';
-        statusBadge.textContent = 'Active Today';
+        statusBadge.textContent = 'Seen today';
       } else {
         statusBadge.className = 'badge badge--neutral ds-badge ds-badge--neutral';
-        statusBadge.textContent = 'Absent Today';
+        statusBadge.textContent = 'Not seen today';
       }
       tdStatus.appendChild(statusBadge);
       tr.appendChild(tdStatus);
@@ -385,14 +457,14 @@
       const tdToday = document.createElement('td');
       tdToday.className = 'ds-table__td';
       tdToday.setAttribute('data-label', 'Today Sightings');
-      tdToday.textContent = `${p.appearances_today || 0} times`;
+      tdToday.textContent = `${p.appearances_today || 0} events`;
       tr.appendChild(tdToday);
 
       // Total seen
       const tdTotal = document.createElement('td');
       tdTotal.className = 'ds-table__td';
       tdTotal.setAttribute('data-label', 'Total Seen');
-      tdTotal.textContent = `${p.total_appearances || 0} times`;
+      tdTotal.textContent = `${p.total_appearances || 0} events`;
       tr.appendChild(tdTotal);
 
       // Last sighted
@@ -408,13 +480,18 @@
       tdDots.setAttribute('data-label', 'Hourly Presence');
       const dotsWrap = document.createElement('div');
       dotsWrap.className = 'presence-activity-dots';
-      // Render 24 hourly activity dots for visual presence
+      // Each highlighted hour comes from this person's recognition log timestamps.
+      const hourlyCounts = Array.isArray(p.hourly_frequency_today) ? p.hourly_frequency_today : [];
+      const activeHours = hourlyCounts.map((count, hour) => count > 0 ? `${String(hour).padStart(2, '0')}:00 (${count})` : '').filter(Boolean);
+      dotsWrap.setAttribute('role', 'img');
+      dotsWrap.setAttribute('aria-label', activeHours.length ? `Events by UTC hour: ${activeHours.join(', ')}` : 'No events recorded today');
       for (let h = 0; h < 24; h++) {
         const dot = document.createElement('span');
         dot.className = 'presence-dot';
-        dot.title = `${h}:00 - ${h + 1}:00`;
-        // Highlighting for active today
-        if (p.is_present_today && h >= 9 && h <= 18 && (p.appearances_today > 0)) {
+        const count = Number(hourlyCounts[h]) || 0;
+        const nextHour = String((h + 1) % 24).padStart(2, '0');
+        dot.title = `${String(h).padStart(2, '0')}:00–${nextHour}:00 UTC · ${count} event${count === 1 ? '' : 's'}`;
+        if (count > 0) {
           dot.classList.add('presence-dot--sample');
         }
         dotsWrap.appendChild(dot);
@@ -447,12 +524,15 @@
     if (!data.person || !presenceTableBody) return;
     const person = data.person;
     const sightings = data.recent_sightings || [];
+    setPresenceHeaders(['Snapshot', 'Recorded score', 'Expression estimate', 'Timestamp (UTC)', 'Relative time', 'Events by hour today']);
 
     if (presenceDetailBanner) {
       presenceDetailBanner.hidden = false;
       if (presenceDetailName) presenceDetailName.textContent = person.name;
       if (presenceDetailDesc) {
-        presenceDetailDesc.textContent = `${person.name} was last seen ${person.last_seen_relative}. Sighted ${person.appearances_today} time(s) today across ${person.total_appearances} all-time events.`;
+        const hours = Array.isArray(person.hourly_frequency_today) ? person.hourly_frequency_today : [];
+        const hourlySummary = hours.map((count, hour) => count > 0 ? `${String(hour).padStart(2, '0')}:00 (${count})` : '').filter(Boolean).join(', ') || 'none today';
+        presenceDetailDesc.textContent = `${person.name} was last recognized ${person.last_seen_relative}. ${person.appearances_today} events today; ${person.total_appearances} all time. Events by UTC hour today: ${hourlySummary}.`;
       }
       if (exportIndividualCsvBtn) {
         exportIndividualCsvBtn.href = `/api/analytics/presence/export?person_id=${person.id}`;
@@ -463,6 +543,8 @@
 
     if (sightings.length === 0) {
       if (presenceEmptyState) presenceEmptyState.hidden = false;
+      if (presenceEmptyTitle) presenceEmptyTitle.textContent = 'No recognition events recorded';
+      if (presenceEmptyDesc) presenceEmptyDesc.textContent = `There are no stored sightings for ${person.name} yet.`;
       return;
     }
     if (presenceEmptyState) presenceEmptyState.hidden = true;
@@ -494,7 +576,7 @@
       tdStatus.setAttribute('data-label', 'Match');
       const matchBadge = document.createElement('span');
       matchBadge.className = 'badge badge--success ds-badge ds-badge--success';
-      matchBadge.textContent = `${Math.round((s.confidence || 0) * 100)}% Match`;
+      matchBadge.textContent = s.confidence == null ? 'Score not recorded' : `${Math.round(s.confidence * 100)}% recorded score`;
       tdStatus.appendChild(matchBadge);
       tr.appendChild(tdStatus);
 
@@ -504,7 +586,9 @@
       tdExpr.setAttribute('data-label', 'Observed Expression');
       const exprBadge = document.createElement('span');
       exprBadge.className = 'badge badge--neutral ds-badge ds-badge--neutral';
-      exprBadge.textContent = (s.expression || 'neutral').toUpperCase();
+      exprBadge.textContent = !s.expression || s.expression === 'unavailable' || s.expression === 'unusable'
+        ? 'Not estimated'
+        : `${s.expression} expression estimate`;
       tdExpr.appendChild(exprBadge);
       tr.appendChild(tdExpr);
 
@@ -526,7 +610,7 @@
       const tdDots = document.createElement('td');
       tdDots.className = 'ds-table__td';
       tdDots.setAttribute('data-label', 'Hourly');
-      tdDots.textContent = '--';
+      tdDots.textContent = 'See daily totals above';
       tr.appendChild(tdDots);
 
       // Empty action
@@ -558,9 +642,11 @@
       rangeBtns.forEach((b) => {
         b.classList.remove('is-active', 'btn--primary');
         b.classList.add('btn--ghost');
+        b.setAttribute('aria-pressed', 'false');
       });
       btn.classList.add('is-active', 'btn--primary');
       btn.classList.remove('btn--ghost');
+      btn.setAttribute('aria-pressed', 'true');
       currentRange = btn.getAttribute('data-range') || '7d';
       fetchExpressionDistribution(currentRange);
     });

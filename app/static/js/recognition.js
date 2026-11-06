@@ -90,7 +90,7 @@
       }
       if (speechStatusBadge) {
         speechStatusBadge.className = 'badge badge--primary';
-        speechStatusBadge.textContent = 'Screen Reader (ARIA)';
+        speechStatusBadge.textContent = 'Screen reader announcements';
       }
       if (audioWaveform) {
         audioWaveform.classList.remove('is-speaking');
@@ -101,7 +101,7 @@
       }
       if (speechStatusBadge) {
         speechStatusBadge.className = isSpeechMuted ? 'badge badge--warning' : 'badge badge--success';
-        speechStatusBadge.textContent = isSpeechMuted ? 'Voice muted' : 'Voice active';
+        speechStatusBadge.textContent = isSpeechMuted ? 'Voice is muted' : 'Spoken feedback ready';
       }
     }
   }
@@ -126,61 +126,54 @@
   if (!hasSupportedSpeech) {
     if (speechStatusBadge) {
       speechStatusBadge.className = 'badge badge--warning';
-      speechStatusBadge.textContent = 'Voice unsupported';
+      speechStatusBadge.textContent = 'Spoken feedback unavailable';
     }
     if (muteBtn) muteBtn.disabled = true;
     if (repeatBtn) repeatBtn.disabled = true;
   }
 
-  // Visual Recognition Confidence Dial Animation with Nordic Certainty Tiers (Section 4.4)
-  const DIAL_CIRCUMFERENCE = 301.59;
-
+  // SFace Certainty Tiers normalization helper (0.363 cutoff: High-Certainty Match, Confident Match, Borderline / Low Light, Unrecognized Visitor)
   function normalizeCertainty(sim) {
     if (sim === null || sim === undefined || isNaN(sim) || sim <= 0) return 0;
-    if (sim < 0.300) {
-      return Math.max(0, (sim / 0.300) * 0.49);
-    } else if (sim < 0.363) {
-      return 0.50 + ((sim - 0.300) / (0.363 - 0.300)) * 0.19;
-    } else if (sim <= 0.500) {
-      return 0.70 + ((sim - 0.363) / (0.500 - 0.363)) * 0.19;
-    } else {
-      return Math.min(1.0, 0.90 + ((sim - 0.500) / 0.500) * 0.10);
-    }
+    if (sim < 0.300) return Math.max(0, (sim / 0.300) * 0.49);
+    if (sim < 0.363) return 0.50 + ((sim - 0.300) / (0.363 - 0.300)) * 0.19;
+    if (sim <= 0.500) return 0.70 + ((sim - 0.363) / (0.500 - 0.363)) * 0.19;
+    return Math.min(1.0, 0.90 + ((sim - 0.500) / 0.500) * 0.10);
   }
 
-  function updateConfidenceDial(sim) {
+  // The gauge displays the raw SFace similarity, rather than a transformed probability.
+  const DIAL_CIRCUMFERENCE = 301.59;
+
+  function updateConfidenceDial(sim, matchState) {
     if (!confidenceDialRing || !confidenceDialText || !confidenceZoneBadge) return;
 
-    if (sim === null || sim === undefined || isNaN(sim) || sim <= 0) {
+    if (matchState == null || sim === null || sim === undefined || isNaN(sim)) {
       confidenceDialRing.setAttribute('stroke-dashoffset', DIAL_CIRCUMFERENCE.toString());
       confidenceDialRing.setAttribute('class', 'confidence-dial-ring');
-      confidenceDialText.textContent = '0%';
+      confidenceDialText.textContent = '—';
       confidenceZoneBadge.className = 'badge badge--neutral';
-      confidenceZoneBadge.textContent = 'Idle';
+      confidenceZoneBadge.textContent = matchState === 'no-face' ? 'No face detected' : 'Waiting for a scan';
       return;
     }
 
-    const normPct = normalizeCertainty(sim);
+    // Show the actual SFace similarity value; it is not a calibrated probability.
+    const normPct = Math.max(0, Math.min(1, Number(sim) || 0));
     const offset = DIAL_CIRCUMFERENCE * (1 - normPct);
     confidenceDialRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
     confidenceDialText.textContent = `${(normPct * 100).toFixed(0)}%`;
 
-    if (normPct >= 0.90) {
-      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--teal');
-      confidenceZoneBadge.className = 'badge badge--teal';
-      confidenceZoneBadge.textContent = 'High-Certainty Match';
-    } else if (normPct >= 0.70) {
+    if (matchState === 'recognized') {
       confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--green');
       confidenceZoneBadge.className = 'badge badge--success';
-      confidenceZoneBadge.textContent = 'Confident Match';
-    } else if (normPct >= 0.50) {
+      confidenceZoneBadge.textContent = 'Person matched';
+    } else if (matchState === 'uncertain') {
       confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--amber');
       confidenceZoneBadge.className = 'badge badge--warning';
-      confidenceZoneBadge.textContent = 'Borderline / Low Light';
+      confidenceZoneBadge.textContent = 'Could not confirm';
     } else {
-      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--neutral');
-      confidenceZoneBadge.className = 'badge badge--neutral';
-      confidenceZoneBadge.textContent = 'Unrecognized Visitor';
+      confidenceDialRing.setAttribute('class', 'confidence-dial-ring confidence-dial-ring--red');
+      confidenceZoneBadge.className = 'badge badge--danger';
+      confidenceZoneBadge.textContent = 'No registered match';
     }
   }
 
@@ -207,12 +200,14 @@
   function resetResults() {
     smoothedBoxes = {};
     clearOverlay();
-    if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Camera offline &bull; Start camera to begin</span>';
+    if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Start the camera to begin</span>';
+    if (latestAnnouncementText) latestAnnouncementText.textContent = 'Start the camera to begin. Recognition updates will appear here.';
+    if (repeatBtn) repeatBtn.disabled = true;
     if (resultSimilarity) resultSimilarity.textContent = '—';
     if (resultFacesCount) resultFacesCount.textContent = '0';
     if (telemetryKnownCount) telemetryKnownCount.textContent = '0';
     if (telemetryUnknownCount) telemetryUnknownCount.textContent = '0';
-    updateConfidenceDial(0);
+    updateConfidenceDial(null);
     if (resultLatency) resultLatency.textContent = '—';
     if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">Awaiting scan</span>';
     if (facesDetailContainer) facesDetailContainer.hidden = true;
@@ -245,7 +240,7 @@
     snapCtx.font = 'bold 12px sans-serif';
     snapCtx.fillStyle = '#ffffff';
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    snapCtx.fillText(`AI Person Recognition • ${nowStr}`, 18, snapCanvas.height - 18);
+    snapCtx.fillText(`IRIS • ${nowStr}`, 18, snapCanvas.height - 18);
 
     const dataUrl = snapCanvas.toDataURL('image/png');
     const a = document.createElement('a');
@@ -270,17 +265,18 @@
       cancelSpeech();
       if (recognitionModeBadge) {
         recognitionModeBadge.className = 'badge badge--neutral';
-        recognitionModeBadge.textContent = 'Camera off';
+        recognitionModeBadge.textContent = 'Ready when you are';
       }
-      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Camera offline &bull; Start camera to begin</span>';
+      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Start the camera to begin</span>';
       if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">Awaiting camera</span>';
     } else {
       overlay.hidden = false;
+      if (latestAnnouncementText) latestAnnouncementText.textContent = 'Camera is ready. Choose a scan or turn on continuous recognition.';
       if (recognitionModeBadge && !liveToggle.checked) {
         recognitionModeBadge.className = 'badge badge--neutral';
-        recognitionModeBadge.textContent = 'Recognition idle';
+        recognitionModeBadge.textContent = 'Camera ready';
       }
-      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Camera ready &bull; Select Recognize Face</span>';
+      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">Choose Recognize Face or turn on continuous mode</span>';
       if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">Awaiting scan</span>';
     }
   }
@@ -329,7 +325,7 @@
   function generateAnnouncement(data) {
     if (!data || data.faces_count === 0) {
       if (previousPeopleInScene.length > 0) {
-        return 'No faces detected in view.';
+        return 'No face is in view right now.';
       }
       return null;
     }
@@ -352,14 +348,14 @@
       }
 
       if (f.status === 'uncertain') {
-        return 'Person not identified with confidence. Please try again.';
+        return 'I couldn’t confirm who this is. Try again with a clearer view.';
       }
 
       // Unknown face
       if (exprText) {
-        return `An unrecognized person is in front of you. Estimated visible expression: ${exprText}.`;
+        return `Person not recognized. Estimated visible expression: ${exprText}.`;
       }
-      return 'An unrecognized person is in front of you.';
+      return 'Person not recognized.';
     }
 
     // 2. Multiple faces scene
@@ -369,7 +365,7 @@
       parts.push(`Recognized ${names}`);
     }
     if (unknown.length > 0) {
-      parts.push(`${unknown.length} unrecognized person${unknown.length > 1 ? 's' : ''}`);
+      parts.push(`${unknown.length} person${unknown.length > 1 ? 's' : ''} not recognized`);
     }
     if (uncertain.length > 0) {
       parts.push(`${uncertain.length} person with uncertain identity`);
@@ -460,7 +456,7 @@
         startWaveformVariance();
         if (speechStatusBadge && audioMode !== 'aria') {
           speechStatusBadge.className = 'badge badge--primary';
-          speechStatusBadge.textContent = 'Speaking result...';
+          speechStatusBadge.textContent = 'Speaking result';
         }
       };
       utterance.onend = function () {
@@ -703,13 +699,14 @@
     }
 
     if (data.faces_count === 0) {
+      if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'No face detected';
       clearOverlay();
-      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No faces detected</span>';
+      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No face detected. Move into view and try again.</span>';
       if (resultSimilarity) resultSimilarity.textContent = '—';
       if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">—</span>';
       if (telemetryKnownCount) telemetryKnownCount.textContent = '0';
       if (telemetryUnknownCount) telemetryUnknownCount.textContent = '0';
-      updateConfidenceDial(0);
+      updateConfidenceDial(null, 'no-face');
       if (facesDetailContainer) facesDetailContainer.hidden = true;
       if (facesDetailList) facesDetailList.innerHTML = '';
       if (emotionBarsContainer) emotionBarsContainer.hidden = true;
@@ -723,12 +720,18 @@
     const uncertainList = faces.filter(f => f.status === 'uncertain');
     const unknownList = faces.filter(f => f.status === 'unknown');
 
+    if (!liveToggle.checked && recognitionModeBadge) {
+      recognitionModeBadge.textContent = recognizedList.length > 0
+        ? 'Person recognized'
+        : uncertainList.length > 0 ? 'Could not confirm' : 'No registered match';
+    }
+
     if (telemetryKnownCount) telemetryKnownCount.textContent = recognizedList.length.toString();
     if (telemetryUnknownCount) telemetryUnknownCount.textContent = (uncertainList.length + unknownList.length).toString();
 
     let personHtml = '';
     if (recognizedList.length > 0) {
-      updateConfidenceDial(recognizedList[0].similarity);
+      updateConfidenceDial(recognizedList[0].similarity, 'recognized');
       personHtml = recognizedList
         .map(f => `<span class="badge badge--success badge--recognized-pulse">${escapeHtml(f.name)} (${(f.similarity * 100).toFixed(0)}%)</span>`)
         .join(' ');
@@ -748,15 +751,15 @@
       // Trigger laser-sweep HUD reveal animation ([B3] Issue #16)
       triggerResultSweep();
     } else if (uncertainList.length > 0) {
-      updateConfidenceDial(uncertainList[0].similarity);
-      personHtml = `<span class="badge badge--warning">Uncertain match</span>`;
+      updateConfidenceDial(uncertainList[0].similarity, 'uncertain');
+      personHtml = `<span class="badge badge--warning">We couldn’t confirm this person. Try a clearer view.</span>`;
       if (resultSimilarity) {
         resultSimilarity.textContent = `${(uncertainList[0].similarity * 100).toFixed(1)}%`;
       }
     } else {
-      updateConfidenceDial(unknownList.length > 0 ? (unknownList[0].similarity || 0) : 0);
-      personHtml = `<span class="badge badge--danger">Unknown person</span>`;
-      if (resultSimilarity) {
+      updateConfidenceDial(unknownList.length > 0 ? (unknownList[0].similarity || 0) : 0, 'unknown');
+      personHtml = `<span class="badge badge--danger">No registered person matched</span>`;
+      if (resultSimilarity && unknownList[0]) {
         resultSimilarity.textContent = unknownList[0].similarity > 0 ? `${(unknownList[0].similarity * 100).toFixed(1)}%` : '—';
       }
       let panUnknown = 0;
@@ -896,7 +899,7 @@
       recognitionSocket.onopen = function () {
         wsConnected = true;
         if (recognitionModeBadge && liveInterval) {
-          recognitionModeBadge.textContent = 'Continuous active (WebSocket Real-Time)';
+          recognitionModeBadge.textContent = 'Live recognition on';
         }
       };
 
@@ -969,7 +972,8 @@
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
-        if (announcement) announcement.textContent = `Server busy. Rate limited, backing off for ${retrySec}s.`;
+        if (announcement) announcement.textContent = `IRIS is busy. Please wait ${retrySec} seconds, then try again.`;
+        if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Please try again shortly';
         return;
       }
 
@@ -984,10 +988,10 @@
         updateResultsUI(data);
         drawDetections(data.faces, originalWidth, originalHeight);
       } else {
-        const errorMsg = data.error && data.error.message ? data.error.message : 'Recognition failed.';
-        if (announcement) announcement.textContent = `Error: ${errorMsg}`;
+        if (announcement) announcement.textContent = 'This scan couldn’t be completed. Please try again.';
+        if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Scan could not complete';
         if (resultPerson && !liveToggle.checked) {
-          resultPerson.innerHTML = '<span class="badge badge--danger">Recognition failed</span>';
+          resultPerson.innerHTML = '<span class="badge badge--danger">Scan failed. Try again.</span>';
         }
       }
     } catch (err) {
@@ -995,9 +999,10 @@
         return; // Normal cancellation
       }
       if (reqId === activeRequestId) {
-        if (announcement) announcement.textContent = 'Network or server error during recognition.';
+        if (announcement) announcement.textContent = 'IRIS couldn’t complete the scan. Check your connection and try again.';
+        if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Scan could not complete';
         if (resultPerson && !liveToggle.checked) {
-          resultPerson.innerHTML = '<span class="badge badge--danger">Recognition failed</span>';
+          resultPerson.innerHTML = '<span class="badge badge--danger">Scan failed. Try again.</span>';
         }
       }
     } finally {
@@ -1015,9 +1020,10 @@
   function onRecognizeClick() {
     const dataUrl = captureVideoFrame();
     if (!dataUrl) {
-      alert('Camera is not active or no frame available.');
+      if (announcement) announcement.textContent = 'The camera is not ready yet. Wait a moment and try again.';
       return;
     }
+    if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Checking this view…';
     performRecognition(dataUrl, video.videoWidth, video.videoHeight);
   }
 
@@ -1026,9 +1032,7 @@
     initWebSocketStreaming();
     if (recognitionModeBadge) {
       recognitionModeBadge.className = 'badge badge--success';
-      recognitionModeBadge.textContent = wsConnected
-        ? 'Continuous active (WebSocket Real-Time)'
-        : 'Continuous active (1.2s HTTP)';
+      recognitionModeBadge.textContent = 'Live recognition on';
     }
     onRecognizeClick();
     // Processing loop: stream over WebSocket or fallback to HTTP POST polling
@@ -1070,7 +1074,7 @@
     const isCameraOn = cameraStatus && cameraStatus.getAttribute('data-state') === 'on';
     if (recognitionModeBadge) {
       recognitionModeBadge.className = 'badge badge--neutral';
-      recognitionModeBadge.textContent = isCameraOn ? 'Recognition idle' : 'Camera off';
+      recognitionModeBadge.textContent = isCameraOn ? 'Camera ready' : 'Ready when you are';
     }
     cancelSpeech();
   }
@@ -1103,7 +1107,7 @@
         if (muteBtnText) muteBtnText.textContent = 'Mute voice';
         if (speechStatusBadge) {
           speechStatusBadge.className = 'badge badge--success';
-          speechStatusBadge.textContent = 'Voice active';
+          speechStatusBadge.textContent = 'Spoken feedback ready';
         }
         if (lastSpokenMessage) {
           speakAnnouncement(lastSpokenMessage);
@@ -1196,7 +1200,7 @@
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
-        if (announcement) announcement.textContent = `Server busy. Rate limited, backing off for ${retrySec}s.`;
+        if (announcement) announcement.textContent = `IRIS is busy. Please wait ${retrySec} seconds, then try again.`;
         return;
       }
 
@@ -1241,7 +1245,7 @@
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
-        if (announcement) announcement.textContent = `Server busy. Rate limited, backing off for ${retrySec}s.`;
+        if (announcement) announcement.textContent = `IRIS is busy. Please wait ${retrySec} seconds, then try again.`;
         return;
       }
 

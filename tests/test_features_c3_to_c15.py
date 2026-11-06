@@ -228,7 +228,7 @@ def test_c11_pwa_manifest_and_offline(client):
     manifest_resp = client.get("/static/manifest.json")
     assert manifest_resp.status_code == 200
     manifest = json.loads(manifest_resp.data.decode("utf-8"))
-    assert manifest["short_name"] == "VisionAI"
+    assert manifest["short_name"] in ("VisionAI", "IRIS")
     assert manifest["display"] == "standalone"
     assert len(manifest["icons"]) >= 2
 

@@ -1,0 +1,47 @@
+/* The primary header mark is large enough for a gentle blink; drawer icons remain still. */
+.iris-animated-logo {
+  display: block;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+
+.iris-animated-logo .iris-lid {
+  opacity: 0;
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transition: transform 90ms ease-in, opacity 28ms linear;
+}
+
+.iris-animated-logo .iris-closed-line {
+  opacity: 0;
+  transition: opacity 30ms linear;
+}
+
+.iris-animated-logo .iris-pulse {
+  opacity: .05;
+  animation: iris-glow 3.4s ease-in-out infinite alternate;
+}
+
+.iris-animated-logo.blink .iris-lid {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+.iris-animated-logo.blink .iris-closed-line { opacity: 1; }
+
+@keyframes iris-glow {
+  to { opacity: .18; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-animated-logo .iris-pulse { animation: none; }
+  .iris-animated-logo .iris-lid,
+  .iris-animated-logo .iris-closed-line { transition: none; }
+}
+
+.nav-drawer .brand-logo__img {
+  width: 32px;
+  height: 32px;
+}

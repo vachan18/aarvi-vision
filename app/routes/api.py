@@ -441,9 +441,9 @@ def recognize():
                 try:
                     exp_obj = face.get("expression")
                     exp_label = (
-                        exp_obj.get("label")
+                        exp_obj.get("label") or "unavailable"
                         if isinstance(exp_obj, dict)
-                        else str(exp_obj or "neutral")
+                        else str(exp_obj or "unavailable")
                     )
                     RecognitionLogService.log_recognition(
                         person_id=face.get("person_id"),
@@ -938,7 +938,7 @@ def analytics_metrics():
 
 @api_bp.get("/analytics/expressions")
 def analytics_expressions():
-    """Retrieve aggregated emotion and facial expression distribution ([G2] Issue #66)."""
+    """Retrieve aggregated observed facial-expression estimate labels ([G2] Issue #66)."""
     from app.services.analytics_service import AnalyticsService
     date_range = request.args.get("range", "7d")
     dist = AnalyticsService.get_expression_distribution(date_range=date_range)

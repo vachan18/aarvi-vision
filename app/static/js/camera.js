@@ -30,10 +30,10 @@
   var requestId = 0;
 
   var STATE_TEXT = {
-    off: 'Camera off',
-    starting: 'Starting camera. Waiting for permission.',
-    on: 'Camera on. Live preview is showing.',
-    error: 'Camera error'
+    off: 'Camera is off',
+    starting: 'Waiting for camera permission…',
+    on: 'Camera is on',
+    error: 'Camera needs attention'
   };
 
   // Futuristic Camera Start Boot Animation ([B9] Issue #22)

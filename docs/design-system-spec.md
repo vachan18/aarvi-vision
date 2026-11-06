@@ -12,7 +12,7 @@
 
 ## 1. Design Direction & Core Philosophy
 
-The **Nordic Clean Health-Tech** interface is designed for an assistive vision command center serving blind, visually impaired, or cognitively diverse individuals and their caregivers.
+The **Nordic Clean Health-Tech** interface is designed for IRIS, an assistive vision application serving blind, visually impaired, or cognitively diverse individuals and their caregivers.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐

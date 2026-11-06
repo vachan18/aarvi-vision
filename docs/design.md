@@ -334,7 +334,7 @@ Continuous recognition runs every $1200\text{ ms}$. If the same person remains i
 
 ```mermaid
 flowchart TD
-    Dashboard["/ (Dashboard - Vision Command & Companion)"]
+    Dashboard["/ (IRIS Dashboard)"]
     Register["/register (Guided 3-Step Enrollment Studio)"]
     Manage["/manage (Identity Library & Directory)"]
     Person["/person/:id (Biographical Identity Dossier)"]

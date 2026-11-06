@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Vision Command Center - Assistive AI Frontend Design System
+   IRIS — Intelligent Vision · Assistive AI Frontend Design System
    Strict Content Security Policy (CSP) compliant. Zero external CDN dependencies.
    System typography with scalable rem units and accessible focus states.
    ========================================================================== */
@@ -5392,6 +5392,8 @@ main#main.is-exiting,
 
 .range-selector-group {
   display: flex;
+  max-width: 100%;
+  overflow-x: auto;
   gap: 0.25rem;
   background: var(--surface-raised);
   padding: 0.25rem;
@@ -5568,6 +5570,17 @@ main#main.is-exiting,
   display: block;
 }
 
+.latency-grid-line {
+  stroke: var(--line-strong);
+  stroke-width: 0.75;
+  opacity: 0.55;
+}
+
+.latency-axis-label {
+  fill: var(--muted);
+  font-size: 8px;
+}
+
 .latency-threshold-line {
   stroke: #ef4444;
   stroke-width: 1.5;
@@ -5593,6 +5606,14 @@ main#main.is-exiting,
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
+
+.latency-point {
+  stroke: var(--surface);
+  stroke-width: 1.25;
+}
+
+.latency-point--detect { fill: #3b82f6; }
+.latency-point--total { fill: #10b981; }
 
 .latency-spike-dot {
   fill: #ef4444;
@@ -5706,6 +5727,16 @@ main#main.is-exiting,
 .presence-dot--sample {
   background-color: var(--primary);
   box-shadow: 0 0 4px var(--primary-glow);
+}
+
+.empty-state-text {
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+  color: var(--muted);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
 }
 
 .table-sighting-thumb {

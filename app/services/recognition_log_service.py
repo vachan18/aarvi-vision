@@ -175,7 +175,7 @@ class RecognitionLogService:
 
         iso_timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         conf_rounded = round(float(confidence), 4) if confidence is not None else None
-        expr_clean = str(expression).strip() if expression else "neutral"
+        expr_clean = str(expression).strip() if expression else "unavailable"
 
         db = get_db()
         # Verify person_id exists in persons table to prevent foreign key violations

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Vision Command Center{% endblock %} | IRIS — {{ config.APP_NAME }}</title>
+  <title>{% block title %}IRIS{% endblock %} | INTELLIGENT VISION</title>
   <meta name="description" content="{% block description %}IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback with 100% private local processing.{% endblock %}">
   {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
   <link rel="canonical" href="{{ request.base_url }}">
@@ -25,6 +25,7 @@
   <meta name="theme-color" content="#172B4D">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
   <link rel="dns-prefetch" href="https://fonts.googleapis.com">
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
@@ -34,6 +35,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/iris-animation.css') }}">
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/transitions.js') }}" defer></script>
@@ -42,6 +44,7 @@
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/onboarding.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/audio_feedback.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/events.js') }}" defer></script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/iris-animation.js') }}" defer></script>
 </head>
 <body>
   <!-- PWA Install Banner ([C11] Issue #36) -->
@@ -66,13 +69,21 @@
     <div class="site-header__inner">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
-          {% with id_prefix='hdr-nav-', variant='mark', size='md', animated=True %}
-            {% include "components/iris_logo.html" %}
-          {% endwith %}
+          <svg class="brand-logo__img brand-logo__svg iris-animated-logo" viewBox="0 0 640 640" role="img" aria-label="IRIS Neural Eye">
+            <defs>
+              <linearGradient id="iris-lid-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2563EB"/><stop offset=".52" stop-color="#0878DF"/><stop offset="1" stop-color="#172B4D"/></linearGradient>
+              <radialGradient id="iris-glow-fill"><stop stop-color="#65D7FF" stop-opacity=".8"/><stop offset="1" stop-color="#2563EB" stop-opacity="0"/></radialGradient>
+            </defs>
+            <image href="{{ url_for('static', filename='img/iris-mark.png') }}" width="640" height="640"/>
+            <path class="iris-lid iris-lid--top brand-logo__ring" fill="url(#iris-lid-fill)" d="M44 320 Q320 70 596 320 Q320 190 44 320Z" aria-hidden="true"/>
+            <path class="iris-lid iris-lid--bottom brand-logo__bracket" fill="url(#iris-lid-fill)" d="M72 320 Q320 570 568 320 Q320 450 72 320Z" aria-hidden="true"/>
+            <path class="iris-closed-line brand-logo__scan-line" d="M65 320 Q320 314 575 320" fill="none" stroke="#60A5FA" stroke-width="7" stroke-linecap="round" aria-hidden="true"/>
+            <circle class="iris-pulse brand-logo__core" cx="320" cy="356" r="104" fill="url(#iris-glow-fill)" aria-hidden="true"/>
+          </svg>
         </div>
         <div class="brand-text">
           <span class="brand-badge" aria-hidden="true">INTELLIGENT VISION</span>
-          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| {{ config.APP_NAME }}</span></p>
+          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| AI-Powered Assistive Recognition</span></p>
         </div>
       </div>
       <nav aria-label="Main">
@@ -119,13 +130,11 @@
     <div class="nav-drawer__header">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
-          {% with id_prefix='drawer-nav-', variant='mark', size='sm', animated=True %}
-            {% include "components/iris_logo.html" %}
-          {% endwith %}
+          <img src="{{ url_for('static', filename='img/iris-mark.png') }}" alt="" class="brand-logo__img" width="32" height="32">
         </div>
         <div class="brand-text">
           <span class="brand-badge">INTELLIGENT VISION</span>
-          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| {{ config.APP_NAME }}</span></p>
+          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| AI-Powered Assistive Recognition</span></p>
         </div>
       </div>
       <button type="button" id="close-nav-drawer-btn" class="nav-drawer__close" aria-label="Close navigation menu">&times;</button>
@@ -154,7 +163,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>Version {{ config.APP_VERSION }}. Runs 100% locally on this computer. Assistive web application for person recognition and facial expression analysis.</p>
+    <p>IRIS · INTELLIGENT VISION · AI-Powered Assistive Recognition · Version {{ config.APP_VERSION }}. Runs locally on this computer.</p>
   </footer>
 
   <!-- Keyboard Shortcuts Cheat Sheet Modal ([C5] Issue #30) -->

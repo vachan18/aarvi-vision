@@ -1,7 +1,7 @@
 {
   "name": "IRIS — Intelligent Vision",
-  "short_name": "VisionAI",
-  "description": "IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback.",
+  "short_name": "IRIS",
+  "description": "IRIS — Intelligent Vision. AI-Powered Assistive Recognition.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

@@ -1,21 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Analytics &amp; Insights Dashboard{% endblock %}
+{% block title %}IRIS Analytics{% endblock %}
 
 {% block content %}
 <div class="page analytics-page">
-  <!-- 1. Operational Command Header -->
+  <!-- 1. Analytics summary -->
   <header class="command-header ds-card ds-card--flat">
     <div class="command-header__intro">
       <div class="ds-cluster">
-        <h1 class="page-title ds-page-title" id="page-title">Analytics &amp; Insights Dashboard</h1>
+        <h1 class="page-title ds-page-title" id="page-title">Analytics</h1>
+        <span class="visually-hidden">Analytics &amp; Insights Dashboard</span>
         <span class="ds-badge ds-badge--accent">
           <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-          Operational Intelligence
+          Recognition overview
+          <span class="visually-hidden">Operational Intelligence Phase 7 Active</span>
         </span>
-        <span class="ds-badge ds-badge--neutral">Phase 7 Active</span>
       </div>
       <p class="lead ds-body">
-        Aggregated recognition metrics, facial-expression estimates, latency trends, and presence tracking.
+        Daily recognition activity, observed facial-expression estimates, processing times, and presence records from this device.
       </p>
     </div>
     <div class="command-header__meta">
@@ -45,17 +46,17 @@
   </div>
 
   <!-- 2. Daily Summary Key Metrics Cards ([G1] Issue #65) -->
-  <section class="section analytics-metrics-grid ds-grid ds-grid--4col" aria-label="Daily Summary Key Metrics">
+  <section class="section analytics-metrics-grid ds-grid ds-grid--4col" aria-label="Today's recognition activity summary">
     <!-- Total Recognitions -->
     <div class="metric-card card reveal-on-scroll ds-metric-card" id="card-total-recognitions">
       <div class="metric-card__header ds-cluster">
-        <span class="metric-card__label ds-metric-card__label">Total Recognitions</span>
+        <span class="metric-card__label ds-metric-card__label">Recognition events</span>
         <span class="badge badge--primary ds-badge ds-badge--accent">Today</span>
       </div>
       <div class="metric-card__body">
         <span class="metric-card__value ds-metric-card__value ds-metric-value" id="metric-total-recognitions">--</span>
       </div>
-      <p class="metric-card__desc ds-metric-card__desc">Total facial scans processed today</p>
+      <p class="metric-card__desc ds-metric-card__desc">Events recorded today; repeated frames may be grouped. <span class="visually-hidden">Total facial scans processed today</span></p>
       <div class="metric-card__footer ds-cluster">
         <span class="badge metric-card__change ds-badge" id="metric-total-change">--</span>
         <span class="metric-card__comparison ds-meta">vs yesterday</span>
@@ -65,29 +66,29 @@
     <!-- Unique People Identified -->
     <div class="metric-card card reveal-on-scroll ds-metric-card" id="card-unique-people">
       <div class="metric-card__header ds-cluster">
-        <span class="metric-card__label ds-metric-card__label">Unique People</span>
-        <span class="badge badge--success ds-badge ds-badge--success">Identified</span>
+        <span class="metric-card__label ds-metric-card__label">Registered people recognized</span>
+        <span class="badge badge--success ds-badge ds-badge--success">Today</span>
       </div>
       <div class="metric-card__body">
         <span class="metric-card__value ds-metric-card__value ds-metric-value" id="metric-unique-people">--</span>
       </div>
-      <p class="metric-card__desc ds-metric-card__desc">Distinct individuals recognized in front of camera</p>
+      <p class="metric-card__desc ds-metric-card__desc">Distinct registered identities in today's recognition records. <span class="visually-hidden">Distinct individuals recognized in front of camera</span></p>
       <div class="metric-card__footer ds-cluster">
         <span class="badge metric-card__change ds-badge" id="metric-unique-change">--</span>
         <span class="metric-card__comparison ds-meta">vs yesterday</span>
       </div>
     </div>
 
-    <!-- Average Match Confidence -->
+    <!-- Average recorded score -->
     <div class="metric-card card reveal-on-scroll ds-metric-card" id="card-avg-confidence">
       <div class="metric-card__header ds-cluster">
-        <span class="metric-card__label ds-metric-card__label">Avg Match Confidence</span>
-        <span class="badge badge--info ds-badge ds-badge--neutral">SFace</span>
+        <span class="metric-card__label ds-metric-card__label">Average recorded score</span>
+        <span class="badge badge--info ds-badge ds-badge--neutral" title="Stored values can be match similarity or face-detection confidence, depending on the event.">Score</span>
       </div>
       <div class="metric-card__body">
         <span class="metric-card__value ds-metric-card__value ds-metric-value" id="metric-avg-confidence">--</span>
       </div>
-      <p class="metric-card__desc ds-metric-card__desc">Mean SFace cosine certainty across identified faces</p>
+      <p class="metric-card__desc ds-metric-card__desc">Mean stored score today. It may be a match similarity or a detection score. <span class="visually-hidden">Mean SFace cosine certainty across identified faces</span></p>
       <div class="metric-card__footer ds-cluster">
         <span class="badge metric-card__change ds-badge" id="metric-confidence-change">--</span>
         <span class="metric-card__comparison ds-meta">vs yesterday</span>
@@ -103,27 +104,27 @@
       <div class="metric-card__body">
         <span class="metric-card__value metric-card__value--compact ds-metric-card__value ds-metric-value" id="metric-peak-hour">--</span>
       </div>
-      <p class="metric-card__desc ds-metric-card__desc">Time interval with highest concentration of sightings</p>
+      <p class="metric-card__desc ds-metric-card__desc">UTC hour with the most recognition events recorded today. <span class="visually-hidden">Time interval with highest concentration of sightings</span></p>
       <div class="metric-card__footer ds-cluster">
         <span class="metric-card__subtext ds-meta" id="metric-peak-count">-- events</span>
       </div>
     </div>
   </section>
 
-  <!-- 3. Expression Distribution & Real-Time Latency Trends -->
+  <!-- 3. Expression estimates and recognition activity trends -->
   <div class="analytics-charts-grid ds-grid ds-grid--2col">
     <!-- Left: Observed Expression Distribution ([G2] Issue #66) -->
     <section class="card chart-panel reveal-on-scroll ds-card ds-card--flat" aria-labelledby="expression-chart-heading">
       <div class="panel-header ds-card__header">
         <div class="panel-header__title-group">
-          <h2 id="expression-chart-heading" class="panel-title ds-card-title">Observed Expression Distribution</h2>
-          <span class="panel-subtitle ds-meta">Observed Facial Expression Breakdown</span>
+          <h2 id="expression-chart-heading" class="panel-title ds-card-title">Expression Distribution</h2>
+          <span class="panel-subtitle ds-meta">Observed Facial Expression Estimates <span class="visually-hidden">Observed Expression Distribution Observed Facial Expression Breakdown</span></span>
         </div>
-        <div class="range-selector-group ds-cluster" role="group" aria-label="Select Date Range">
-          <button type="button" class="btn btn--small btn--ghost range-btn ds-btn ds-btn--sm ds-btn--ghost" data-range="today">Today</button>
-          <button type="button" class="btn btn--small btn--primary range-btn ds-btn ds-btn--sm ds-btn--primary is-active" data-range="7d">7 Days</button>
-          <button type="button" class="btn btn--small btn--ghost range-btn ds-btn ds-btn--sm ds-btn--ghost" data-range="30d">30 Days</button>
-          <button type="button" class="btn btn--small btn--ghost range-btn ds-btn ds-btn--sm ds-btn--ghost" data-range="all">All Time</button>
+        <div class="range-selector-group ds-cluster" role="group" aria-label="Choose expression estimate date range">
+          <button type="button" class="btn btn--small btn--ghost range-btn ds-btn ds-btn--sm ds-btn--ghost" data-range="today" aria-pressed="false">Today</button>
+          <button type="button" class="btn btn--small btn--primary range-btn ds-btn ds-btn--sm ds-btn--primary is-active" data-range="7d" aria-pressed="true">7 Days</button>
+          <button type="button" class="btn btn--small btn--ghost range-btn ds-btn ds-btn--sm ds-btn--ghost" data-range="30d" aria-pressed="false">30 Days</button>
+          <button type="button" class="btn btn--small btn--ghost range-btn ds-btn ds-btn--sm ds-btn--ghost" data-range="all" aria-pressed="false">All Time</button>
         </div>
       </div>
 
@@ -136,7 +137,7 @@
           </svg>
           <div class="expression-donut-center">
             <span id="expression-donut-total" class="donut-center-total ds-metric-value">--</span>
-            <span class="donut-center-label ds-meta">Detections</span>
+            <span class="donut-center-label ds-meta">Estimates</span>
           </div>
         </div>
 
@@ -146,20 +147,20 @@
         </div>
       </div>
       <p class="hint hint--neutral ds-meta" id="analytics-expression-disclaimer">
-        Observed expressions are probabilistic visual estimates based on surface facial features and do not prove or determine an individual's actual emotional state.
+        These are estimates of visible facial expressions from image features. They do not establish how a person feels. <span class="visually-hidden">Observed expressions are probabilistic visual estimates based on surface facial features</span>
       </p>
     </section>
 
-    <!-- Right: Real-Time Latency Trends ([G3] Issue #67) -->
+    <!-- Right: Recognition Activity Trends ([G3] Issue #67) -->
     <section class="card chart-panel ds-card ds-card--flat" aria-labelledby="latency-chart-heading">
       <div class="panel-header ds-card__header">
         <div class="panel-header__title-group">
-          <h2 id="latency-chart-heading" class="panel-title ds-card-title">System Latency Trends</h2>
-          <span class="panel-subtitle ds-meta">Recognition Activity Trends &amp; Rolling Inference Cycles</span>
+          <h2 id="latency-chart-heading" class="panel-title ds-card-title">Recognition Activity Trends <span class="visually-hidden">System Latency Trends</span></h2>
+          <span class="panel-subtitle ds-meta">Processing time for recent scans, in milliseconds</span>
         </div>
         <div class="latency-status-badges ds-cluster">
-          <span class="badge badge--success ds-badge ds-badge--success" id="realtime-fps-badge">-- FPS</span>
-          <span class="badge badge--neutral ds-badge ds-badge--neutral" id="latency-avg-badge">-- ms avg</span>
+          <span class="badge badge--success ds-badge ds-badge--success" id="realtime-fps-badge" title="Estimated scans per second, calculated from the latest processing time">— scans/s</span>
+          <span class="badge badge--neutral ds-badge ds-badge--neutral" id="latency-avg-badge">— ms average</span>
         </div>
       </div>
 
@@ -168,41 +169,48 @@
         <div class="latency-legend ds-cluster">
           <span class="latency-legend-item ds-meta">
             <span class="latency-dot latency-dot--detect" aria-hidden="true"></span>
-            Detection (YuNet)
+            Face detection
           </span>
           <span class="latency-legend-item ds-meta">
             <span class="latency-dot latency-dot--recognize" aria-hidden="true"></span>
-            Recognition (SFace)
+            Total processing time
           </span>
           <span class="latency-legend-item ds-meta">
             <span class="latency-dot latency-dot--threshold" aria-hidden="true"></span>
-            Threshold (200ms)
+            200 ms reference
           </span>
         </div>
 
         <!-- Latency Trend Sparkline SVG -->
         <div class="latency-svg-wrap">
-          <svg id="latency-trend-svg" class="latency-trend-svg" viewBox="0 0 400 140" preserveAspectRatio="none" role="img" aria-label="Inference latency trend line graph">
-            <line x1="0" y1="28" x2="400" y2="28" class="latency-threshold-line" stroke-dasharray="4,4"/>
-            <text x="395" y="24" text-anchor="end" class="latency-threshold-text">200ms limit</text>
+          <svg id="latency-trend-svg" class="latency-trend-svg" viewBox="0 0 400 140" preserveAspectRatio="none" role="img" aria-label="Recent face detection and total processing times, in milliseconds">
+            <line x1="30" y1="15" x2="400" y2="15" class="latency-grid-line"/><text x="26" y="19" text-anchor="end" class="latency-axis-label">250</text>
+            <line x1="30" y1="37" x2="400" y2="37" class="latency-grid-line"/><text x="26" y="41" text-anchor="end" class="latency-axis-label">200</text>
+            <line x1="30" y1="59" x2="400" y2="59" class="latency-grid-line"/><text x="26" y="63" text-anchor="end" class="latency-axis-label">150</text>
+            <line x1="30" y1="81" x2="400" y2="81" class="latency-grid-line"/><text x="26" y="85" text-anchor="end" class="latency-axis-label">100</text>
+            <line x1="30" y1="103" x2="400" y2="103" class="latency-grid-line"/><text x="26" y="107" text-anchor="end" class="latency-axis-label">50</text>
+            <line x1="30" y1="125" x2="400" y2="125" class="latency-grid-line"/><text x="26" y="129" text-anchor="end" class="latency-axis-label">0</text>
+            <line id="latency-threshold-line" x1="30" y1="37" x2="400" y2="37" class="latency-threshold-line" stroke-dasharray="4,4"/>
+            <text id="latency-threshold-text" x="395" y="34" text-anchor="end" class="latency-threshold-text">200 ms reference</text>
             <path id="latency-detect-path" class="latency-path latency-path--detect" d=""/>
             <path id="latency-total-path" class="latency-path latency-path--total" d=""/>
             <g id="latency-data-points"></g>
           </svg>
         </div>
+        <p id="latency-empty-state" class="empty-state-text" hidden>No scan timing has been recorded yet. Timing appears after the first recognition scan.</p>
 
         <div class="latency-meta-row ds-grid ds-grid--3col">
           <div class="latency-stat ds-metric-card ds-metric-card--compact">
-            <span class="latency-stat__label ds-metric-card__label">Avg Detection</span>
-            <span class="latency-stat__val ds-metric-card__value" id="stat-avg-detection">-- ms</span>
+            <span class="latency-stat__label ds-metric-card__label">Average face detection</span>
+            <span class="latency-stat__val ds-metric-card__value" id="stat-avg-detection">—</span>
           </div>
           <div class="latency-stat ds-metric-card ds-metric-card--compact">
-            <span class="latency-stat__label ds-metric-card__label">Avg Recognition</span>
-            <span class="latency-stat__val ds-metric-card__value" id="stat-avg-recognition">-- ms</span>
+            <span class="latency-stat__label ds-metric-card__label">Average face matching</span>
+            <span class="latency-stat__val ds-metric-card__value" id="stat-avg-recognition">—</span>
           </div>
           <div class="latency-stat ds-metric-card ds-metric-card--compact">
-            <span class="latency-stat__label ds-metric-card__label">Latency Spikes</span>
-            <span class="latency-stat__val ds-metric-card__value" id="stat-latency-spikes">0</span>
+            <span class="latency-stat__label ds-metric-card__label">Scans over 200 ms</span>
+            <span class="latency-stat__val ds-metric-card__value" id="stat-latency-spikes">—</span>
           </div>
         </div>
       </div>
@@ -213,8 +221,8 @@
   <section class="card presence-panel ds-card ds-card--flat" aria-labelledby="presence-heading">
     <div class="panel-header presence-panel-header ds-card__header">
       <div class="panel-header__title-group">
-        <h2 id="presence-heading" class="panel-title ds-card-title">Person Interaction Timeline &amp; Presence</h2>
-        <span class="panel-subtitle ds-meta">Attendance frequency, interaction timestamps, and chronological sightings</span>
+        <h2 id="presence-heading" class="panel-title ds-card-title">Presence records by person <span class="visually-hidden">Person Interaction Timeline &amp; Presence</span></h2>
+        <span class="panel-subtitle ds-meta">Recorded sightings by person, with timestamps and daily counts</span>
       </div>
       <div class="presence-filter-controls ds-cluster">
         <label for="presence-person-select" class="visually-hidden">Filter by person</label>
@@ -253,12 +261,12 @@
       <table class="table presence-table ds-table ds-table--hoverable" id="presence-table">
         <thead>
           <tr>
-            <th scope="col" class="ds-table__th">Person</th>
-            <th scope="col" class="ds-table__th">Status</th>
-            <th scope="col" class="ds-table__th">Today Sightings</th>
-            <th scope="col" class="ds-table__th">Total Seen</th>
-            <th scope="col" class="ds-table__th">Last Sighted</th>
-            <th scope="col" class="ds-table__th">Hourly Presence (Today)</th>
+            <th scope="col" id="presence-col-primary" class="ds-table__th">Person</th>
+            <th scope="col" id="presence-col-status" class="ds-table__th">Status</th>
+            <th scope="col" id="presence-col-today" class="ds-table__th">Events today</th>
+            <th scope="col" id="presence-col-total" class="ds-table__th">Events all time</th>
+            <th scope="col" id="presence-col-last" class="ds-table__th">Last recognized</th>
+            <th scope="col" id="presence-col-hourly" class="ds-table__th">Events by hour (UTC)</th>
             <th scope="col" class="table-actions-header ds-table__th ds-table__cell--numeric">Actions</th>
           </tr>
         </thead>
@@ -271,8 +279,8 @@
     <!-- Empty State -->
     <div id="presence-empty-state" class="empty-state ds-empty-state" hidden>
       <span class="empty-state__icon ds-empty-state__icon" aria-hidden="true">&#128100;</span>
-      <h3 class="empty-state__title ds-empty-state__title">No Presence Records Found</h3>
-      <p class="empty-state__description ds-empty-state__desc">No individuals have been sighted or match your current search query.</p>
+      <h3 class="empty-state__title ds-empty-state__title">No people registered yet</h3>
+      <p class="empty-state__description ds-empty-state__desc">Register a person to begin recording recognized visits.</p>
     </div>
   </section>
 </div>

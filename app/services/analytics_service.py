@@ -1,6 +1,6 @@
 """Analytics & Insights Service ([G1] - [G4] Issues #64, #65, #66, #67, #68).
 
-Aggregates recognition statistics, calculates daily metrics, tracks emotional expression
+Aggregates recognition statistics, calculates daily metrics, tracks observed expression estimates
 distributions, records rolling inference latency trends, and generates personal interaction
 timelines and presence logs.
 """
@@ -30,7 +30,7 @@ _METRICS_LOCK = threading.Lock()
 
 
 class AnalyticsService:
-    """Provides aggregated recognition statistics, emotion distributions, latency trends, and presence timelines."""
+    """Provides recognition statistics, expression estimate distributions, timing trends, and presence timelines."""
 
     # --------------------------------------------------------------------------
     # Cache Invalidation ([G1] Issue #65)
@@ -67,6 +67,7 @@ class AnalyticsService:
             SELECT 
                 COUNT(*) as total_recognitions,
                 COUNT(DISTINCT person_id) as unique_people,
+                COUNT(confidence) as confidence_count,
                 COALESCE(AVG(confidence), 0.0) as avg_confidence
             FROM recognition_logs
             WHERE date(timestamp) = ?
@@ -84,6 +85,7 @@ class AnalyticsService:
             SELECT 
                 COUNT(*) as total_recognitions,
                 COUNT(DISTINCT person_id) as unique_people,
+                COUNT(confidence) as confidence_count,
                 COALESCE(AVG(confidence), 0.0) as avg_confidence
             FROM recognition_logs
             WHERE date(timestamp) = ?
@@ -145,6 +147,7 @@ class AnalyticsService:
             "today": {
                 "total_recognitions": today_total,
                 "unique_people": today_unique,
+                "confidence_count": today_row["confidence_count"] if today_row else 0,
                 "avg_confidence": today_avg_conf,
                 "avg_confidence_pct": round(today_avg_conf * 100, 1),
                 "peak_hour": peak_hour_str,
@@ -153,6 +156,7 @@ class AnalyticsService:
             "yesterday": {
                 "total_recognitions": yesterday_total,
                 "unique_people": yesterday_unique,
+                "confidence_count": yesterday_row["confidence_count"] if yesterday_row else 0,
                 "avg_confidence": yesterday_avg_conf,
             },
             "change_vs_yesterday": {
@@ -177,10 +181,10 @@ class AnalyticsService:
     # --------------------------------------------------------------------------
     @classmethod
     def get_expression_distribution(cls, date_range: str = "7d") -> Dict[str, Any]:
-        """Aggregate historical emotional expression counts over a given timeframe."""
+        """Aggregate stored facial-expression estimate labels over a given timeframe."""
         db = get_db()
         clean_range = date_range.lower().strip()
-        sql = "SELECT COALESCE(expression, 'neutral') as expr, COUNT(*) as cnt FROM recognition_logs WHERE 1=1"
+        sql = "SELECT COALESCE(expression, 'unavailable') as expr, COUNT(*) as cnt FROM recognition_logs WHERE 1=1"
         params: List[Any] = []
 
         now_utc = datetime.now(timezone.utc)
@@ -218,6 +222,7 @@ class AnalyticsService:
             "fear": "#ec4899",        # Pink
             "disgust": "#14b8a6",     # Teal
             "unusable": "#6b7280",    # Gray
+            "unavailable": "#64748b", # Slate: no estimate was stored
         }
 
         distribution = []
@@ -456,6 +461,24 @@ class AnalyticsService:
             (today_date,),
         ).fetchall()
 
+        # Populate the hourly chart only from actual recognition log timestamps.
+        hourly_rows = db.execute(
+            """
+            SELECT person_id, strftime('%H', timestamp) as hr, COUNT(*) as cnt
+            FROM recognition_logs
+            WHERE person_id IS NOT NULL AND date(timestamp) = ?
+            GROUP BY person_id, hr
+            """,
+            (today_date,),
+        ).fetchall()
+        hourly_by_person: Dict[int, List[int]] = {}
+        for row in hourly_rows:
+            person_key = int(row["person_id"])
+            buckets = hourly_by_person.setdefault(person_key, [0] * 24)
+            hour = int(row["hr"])
+            if 0 <= hour < 24:
+                buckets[hour] = row["cnt"]
+
         presence_list = []
         for p in persons_rows:
             last_seen_val = p["last_seen"]
@@ -481,6 +504,7 @@ class AnalyticsService:
                     "total_appearances": tot_cnt,
                     "is_present_today": today_cnt > 0,
                     "status_summary": status_summary,
+                    "hourly_frequency_today": hourly_by_person.get(int(p["id"]), [0] * 24),
                 }
             )
 
@@ -500,8 +524,8 @@ class AnalyticsService:
                 l.timestamp,
                 COALESCE(p.id, 0) as person_id,
                 COALESCE(p.name, 'Unknown') as person_name,
-                COALESCE(l.confidence, 0.0) as confidence,
-                COALESCE(l.expression, 'neutral') as expression
+                l.confidence as confidence,
+                COALESCE(l.expression, 'unavailable') as expression
             FROM recognition_logs l
             LEFT JOIN persons p ON l.person_id = p.id
         """
