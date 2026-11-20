@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Nordic Clean Health-Tech Design System — Reusable Components (Phase 02)
-   Strictly adheres to Nordic Clean principles:
+   IRIS Design System — Reusable Components (Phase 02)
+   Theme colors, typography, and shared surfaces are supplied by mixpanel-modern.css.
    - Trust, Reliability, Accessibility, Clarity, Technical Sophistication
    - Restrained light palette, 4px spatial scale, WCAG 2.2 AAA/AA compliance
    - Zero unnecessary gradients, no excessive glassmorphism, no random shadows
@@ -164,7 +164,7 @@
   background: var(--ds-accent);
   color: var(--ds-text-inverse);
   border-color: var(--ds-accent);
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 1px 2px rgba(167, 139, 250, 0.2);
 }
 
 .ds-btn--primary:hover {
@@ -1604,20 +1604,21 @@
   flex-shrink: 0;
 }
 
-.iris-swatch-dot--navy {
-  background: #172B4D;
+.iris-swatch-dot--ink {
+  background: #1F2023;
 }
 
-.iris-swatch-dot--blue {
-  background: #2563EB;
+.iris-swatch-dot--violet {
+  background: #A78BFA;
 }
 
-.iris-swatch-dot--white {
-  background: #FFFFFF;
+.iris-swatch-dot--neutral {
+  background: #FAFAFA;
+  border: 1px solid #E7E5EE;
 }
 
-.iris-swatch-dot--slate {
-  background: #526179;
+.iris-swatch-dot--muted {
+  background: #6E6A7A;
 }
 
 /* --------------------------------------------------------------------------
@@ -1698,7 +1699,7 @@
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.5));
+    filter: drop-shadow(0 0 3px rgba(167, 139, 250, 0.5));
   }
 }
 
@@ -1725,7 +1726,7 @@
 .iris-animated-logo:hover .iris-lens-core,
 .iris-brand-mark-container:hover .iris-lens-core,
 .iris-brand-logo-container:hover .iris-lens-core {
-  filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.55));
+  filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.55));
   transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

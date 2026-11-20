@@ -312,7 +312,8 @@ Implemented under Parent Epic [#41](https://github.com/vachan18/ai-person-recogn
 
 ## 13. Documentation Index
 
-- [docs/design.md](docs/design.md): Nordic Clean Health-Tech UI/UX design standards, semantic color tokens, spatial grid, spatial audio pipeline, and WCAG 2.2 AAA accessibility specifications.
+- [docs/mixpanel-modern.md](docs/mixpanel-modern.md): Current Mixpanel Modern visual tokens, typography, spacing, shapes, and component specifications.
+- [docs/design.md](docs/design.md): Project-specific accessibility, assistive interaction, and AI feedback design standards.
 - [docs/architecture.md](docs/architecture.md): Complete system architecture, component breakdown, data flow, API endpoints, and Mermaid diagrams.
 - [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md): Quantitative benchmark data, test environment, threshold analysis, and accessibility audit.
 - [docs/project-report-outline.md](docs/project-report-outline.md): Comprehensive academic project report outline structured according to `MINI PROJECT HCB.pdf`.

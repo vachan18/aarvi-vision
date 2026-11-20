@@ -211,11 +211,11 @@ def test_a8_navigation_js_script_and_features(client):
 
 
 # ==============================================================================
-# [A9] Issue #11: Google Fonts Integration (Inter / Outfit)
+# [A9] Typography font fallbacks
 # ==============================================================================
 
 def test_a9_google_fonts_in_templates_and_csp(client):
-    """base.html must load Inter and Outfit fonts, and CSP must allow Google Fonts origins."""
+    """base.html loads the available font fallback and CSP permits its provider."""
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
@@ -223,8 +223,7 @@ def test_a9_google_fonts_in_templates_and_csp(client):
     # Google fonts preconnect & stylesheet
     assert 'rel="preconnect" href="https://fonts.googleapis.com"' in html
     assert 'rel="preconnect" href="https://fonts.gstatic.com"' in html
-    assert "family=Inter" in html
-    assert "family=Outfit" in html
+    assert "family=Plus+Jakarta+Sans" in html
 
     # CSP headers allow Google Fonts
     csp = resp.headers.get("Content-Security-Policy", "")
@@ -233,11 +232,12 @@ def test_a9_google_fonts_in_templates_and_csp(client):
 
 
 def test_a9_typography_tokens_in_css():
-    """styles.css must declare modern font tokens and assign them to headings and body."""
-    css = (STATIC / "css" / "styles.css").read_text(encoding="utf-8")
+    """The active theme must use Garnett roles with an available sans-serif fallback."""
+    css = (STATIC / "css" / "mixpanel-modern.css").read_text(encoding="utf-8")
 
-    assert '--font-display: "Outfit"' in css or "--font-display: 'Outfit'" in css
-    assert '--font-sans: "Inter"' in css or "--font-sans: 'Inter'" in css
+    assert '--font-display: "Garnett Medium"' in css
+    assert '--font-body: "Garnett Regular"' in css
+    assert '"Plus Jakarta Sans"' in css
     assert "font-family: var(--font-display);" in css
 
 
@@ -251,6 +251,6 @@ def test_a10_gradient_accent_borders_in_css():
 
     assert ".card--active" in css
     assert ".card--glow-border" in css
-    assert "linear-gradient(135deg, #0ea5e9, #14b8a6, #38bdf8)" in css
+    assert "linear-gradient(135deg, #a78bfa, #c956ff, #c4f1ed)" in css
     assert "prefers-reduced-motion: reduce" in css
 

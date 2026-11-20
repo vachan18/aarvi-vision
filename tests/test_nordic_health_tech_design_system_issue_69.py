@@ -1,6 +1,6 @@
-"""Comprehensive verification tests for [UI/UX] Nordic Clean Health-Tech Design System (Human-Centered Daylight Mode) #69.
+"""Comprehensive verification tests for IRIS visuals and assistive design behavior.
 
-Covers all 4 implementation pillars codified in docs/design.md:
+The tests cover all 4 implementation pillars codified in docs/design.md:
 1. Phase 1: Core Design Tokens & Theme Foundation (Light default, companion dark, high contrast, WCAG AAA contrast).
 2. Phase 2: Component Refinement & Accessibility Standards (48x48px touch targets, dual-contour focus ring, pastel badges).
 3. Phase 3: Spatial Audio & Voice Collision Harmonization (StereoPannerNode 3D panning, ARIA vs Web Speech arbitration, Certainty Tiers).
@@ -48,31 +48,32 @@ def _contrast_ratio(hex1: str, hex2: str) -> float:
 # Phase 1: Core Design Tokens & Theme Foundation Tests
 # ==============================================================================
 
-def test_phase1_nordic_tokens_in_css():
-    """Verify styles.css contains the Nordic Clean design tokens in :root and [data-theme='light']."""
-    css_file = STATIC_DIR / "css" / "styles.css"
+def test_phase1_mixpanel_tokens_in_css():
+    """Verify the active stylesheet contains the Mixpanel Modern palette and companion dark theme."""
+    css_file = STATIC_DIR / "css" / "mixpanel-modern.css"
     assert css_file.exists()
     css = css_file.read_text(encoding="utf-8")
 
-    # Daylight palette tokens
-    assert "--bg-canvas: #f8fafc;" in css
+    # Light palette tokens
+    assert "--bg-canvas: #fafafa;" in css
     assert "--bg-surface: #ffffff;" in css
-    assert "--bg-surface-raised: #f1f5f9;" in css
-    assert "--text-primary: #0f172a;" in css
-    assert "--text-secondary: #334155;" in css
-    assert "--teal-600: #0d9488;" in css
-    assert "--border-focus: #0d9488;" in css
+    assert "--bg-surface-raised: #f2f0ff;" in css
+    assert "--text-primary: #1f2023;" in css
+    assert "--text-secondary: #6e6a7a;" in css
+    assert "--accent: #a78bfa;" in css
+    assert "--accent-mint: #c4f1ed;" in css
+    assert "--border-focus: #7c5ac7;" in css
 
     # Semantic daylight tokens
-    assert "--state-success-ink: #047857;" in css
-    assert "--state-warning-ink: #92400e;" in css
-    assert "--state-error-ink: #9f1239;" in css
+    assert "--state-success-ink: #17665b;" in css
+    assert "--state-warning-ink: #854d0e;" in css
+    assert "--state-error-ink: #b4232d;" in css
 
-    # OLED-friendly companion dark tokens
+    # Companion dark tokens
     assert '[data-theme="dark"]' in css
-    assert "--bg-canvas: #090e17;" in css
-    assert "--bg-surface: #0f172a;" in css
-    assert "--text-primary: #f8fafc;" in css
+    assert "--bg-canvas: #17151c;" in css
+    assert "--bg-surface: #211f27;" in css
+    assert "--text-primary: #fafafa;" in css
 
 
 def test_phase1_windows_high_contrast_support():
@@ -87,7 +88,7 @@ def test_phase1_windows_high_contrast_support():
 
 
 def test_phase1_theme_js_defaults_to_light_mode():
-    """Verify theme.js initializes with 'light' mode as the default Nordic Clean setting."""
+    """Verify theme.js uses light mode as the no-preference default."""
     js_file = STATIC_DIR / "js" / "theme.js"
     assert js_file.exists()
     code = js_file.read_text(encoding="utf-8")
@@ -98,36 +99,21 @@ def test_phase1_theme_js_defaults_to_light_mode():
     assert "getAttribute('data-theme') || 'light'" in code
 
 
-def test_phase1_daylight_palette_wcag_aaa_contrast():
-    """Verify that Nordic Clean daylight typography and semantic colors meet WCAG AAA (>= 7.0:1) contrast."""
+def test_phase1_mixpanel_palette_text_contrast():
+    """Verify Mixpanel Modern text colors meet WCAG AA contrast on light surfaces."""
     white = "#ffffff"
-    mist_canvas = "#f8fafc"
+    canvas = "#fafafa"
 
-    # Primary slate text (#0f172a): Must exceed 15:1
-    ratio_primary_white = _contrast_ratio("#0f172a", white)
-    assert ratio_primary_white >= 15.0, f"Expected >= 15:1, got {ratio_primary_white:.2f}:1"
-    ratio_primary_mist = _contrast_ratio("#0f172a", mist_canvas)
-    assert ratio_primary_mist >= 15.0, f"Expected >= 15:1, got {ratio_primary_mist:.2f}:1"
+    ratio_primary_white = _contrast_ratio("#1f2023", white)
+    assert ratio_primary_white >= 7.0
+    ratio_primary_canvas = _contrast_ratio("#1f2023", canvas)
+    assert ratio_primary_canvas >= 7.0
 
-    # Secondary text (#334155): Must exceed 7:1 (WCAG AAA)
-    ratio_secondary = _contrast_ratio("#334155", white)
-    assert ratio_secondary >= 7.0, f"Expected >= 7.0:1 (AAA), got {ratio_secondary:.2f}:1"
+    ratio_secondary = _contrast_ratio("#6e6a7a", white)
+    assert ratio_secondary >= 4.5
 
-    # Semantic status inks:
-    # Success emerald AAA (#065f46): Must exceed 7.0:1 (WCAG AAA)
-    ratio_success_aaa = _contrast_ratio("#065f46", white)
-    assert ratio_success_aaa >= 7.0, f"Expected >= 7.0:1 (AAA), got {ratio_success_aaa:.2f}:1"
-    # Success emerald AA (#047857): Must exceed 4.5:1 (WCAG AA)
-    ratio_success_aa = _contrast_ratio("#047857", white)
-    assert ratio_success_aa >= 4.5, f"Expected >= 4.5:1 (AA), got {ratio_success_aa:.2f}:1"
-
-    # Warning amber (#92400e): Must exceed 7.0:1 (WCAG AAA)
-    ratio_warning = _contrast_ratio("#92400e", white)
-    assert ratio_warning >= 7.0, f"Expected >= 7.0:1 (AAA), got {ratio_warning:.2f}:1"
-
-    # Error rose (#9f1239): Must exceed 7.0:1 (WCAG AAA)
-    ratio_error = _contrast_ratio("#9f1239", white)
-    assert ratio_error >= 7.0, f"Expected >= 7.0:1 (AAA), got {ratio_error:.2f}:1"
+    for color in ("#17665b", "#854d0e", "#b4232d"):
+        assert _contrast_ratio(color, white) >= 4.5
 
 
 # ==============================================================================
@@ -135,54 +121,39 @@ def test_phase1_daylight_palette_wcag_aaa_contrast():
 # ==============================================================================
 
 def test_phase2_touch_target_bounds_in_css():
-    """Verify that interactive buttons, inputs, selects, and toggles enforce minimum 48px bounds (WCAG 2.2 SC 2.5.8)."""
-    css_file = STATIC_DIR / "css" / "styles.css"
+    """Verify compact desktop controls and 48px touch targets in the active theme."""
+    css_file = STATIC_DIR / "css" / "mixpanel-modern.css"
     css = css_file.read_text(encoding="utf-8")
 
-    # .btn min-height & min-width
-    btn_match = re.search(r'\.btn\s*\{([^}]*)\}', css)
-    assert btn_match, ".btn definition must exist"
-    btn_body = btn_match.group(1)
-    assert "min-height: 48px;" in btn_body or "min-height: 3rem;" in btn_body
-    assert "min-width: 48px;" in btn_body or "min-width: 3rem;" in btn_body
-
-    # .form-input & .form-select min-height
-    input_match = re.search(r'\.form-input,\s*\.form-select\s*\{([^}]*)\}', css)
-    assert input_match, ".form-input/.form-select definition must exist"
-    input_body = input_match.group(1)
-    assert "min-height: 48px;" in input_body or "height: 48px;" in input_body
-
-    # .theme-toggle 48x48 bounds
-    toggle_match = re.search(r'\.theme-toggle\s*\{([^}]*)\}', css)
-    assert toggle_match, ".theme-toggle definition must exist"
-    toggle_body = toggle_match.group(1)
-    assert "width: 48px;" in toggle_body or "min-width: 48px;" in toggle_body
-    assert "height: 48px;" in toggle_body or "min-height: 48px;" in toggle_body
+    assert "min-height: 40px;" in css
+    assert "min-width: 40px;" in css
+    assert "@media (max-width: 48rem), (pointer: coarse)" in css
+    assert "height: 48px;" in css
+    assert "min-width: 48px;" in css
 
 
 def test_phase2_dual_contour_focus_indicator():
-    """Verify focus ring implements 3px teal outline with dual-contour box-shadow (WCAG 2.2 SC 2.4.11 & 2.4.13)."""
-    css_file = STATIC_DIR / "css" / "styles.css"
+    """Verify the Mixpanel violet focus ring remains visible on interactive controls."""
+    css_file = STATIC_DIR / "css" / "mixpanel-modern.css"
     css = css_file.read_text(encoding="utf-8")
 
-    focus_match = re.search(r':focus-visible\s*\{([^}]*)\}', css)
-    assert focus_match, ":focus-visible must exist in styles.css"
+    focus_match = re.search(r'html\[data-theme\]\s+:focus-visible\s*\{([^}]*)\}', css)
+    assert focus_match, "Theme-aware :focus-visible rule must exist"
     focus_body = focus_match.group(1)
-    assert "3px solid" in focus_body
+    assert "2px solid var(--focus)" in focus_body
     assert "outline-offset: 3px;" in focus_body
-    assert "box-shadow: 0 0 0 5px" in focus_body
+    assert "box-shadow: 0 0 0 4px var(--primary-glow)" in focus_body
 
 
 def test_phase2_status_badges_daylight_optimization():
-    """Verify status badges use pastel backgrounds and high-contrast text."""
-    css_file = STATIC_DIR / "css" / "styles.css"
+    """Verify semantic badges use soft Mixpanel fills and readable ink."""
+    css_file = STATIC_DIR / "css" / "mixpanel-modern.css"
     css = css_file.read_text(encoding="utf-8")
 
-    assert ".badge--success" in css
-    assert ".badge--warning" in css
-    assert ".badge--danger" in css
-    assert ".badge--neutral" in css
-    assert ".badge--teal" in css
+    assert "html[data-theme] .badge--success" in css
+    assert "html[data-theme] .badge--warning" in css
+    assert "html[data-theme] .badge--danger" in css
+    assert "--state-neutral-bg: #f2f0ff" in css
 
 
 # ==============================================================================

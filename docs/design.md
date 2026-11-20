@@ -1,5 +1,7 @@
-# Nordic Clean Health-Tech: UI & UX Design Standards
-## Human-Centered Daylight Design System for Assistive AI Person & Expression Recognition
+# Project-Specific UI & UX Standards: Assistive AI
+## Accessibility, AI Communication, and Interaction Design
+
+> The current visual palette, typography, and shared component style are defined in [Mixpanel Modern](./mixpanel-modern.md). The Nordic palette examples below are historical; the assistive interaction, accessibility, and AI feedback guidance remains project-specific.
 
 - **Document Version:** 1.0.0 (Phase 7 Standard)
 - **Status:** Approved Architecture Standard

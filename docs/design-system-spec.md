@@ -1,4 +1,6 @@
-# Nordic Clean Health-Tech Design System Specification (v2.0)
+# Historical Nordic Clean Health-Tech Specification (v2.0)
+
+> The current visual design is [Mixpanel Modern](./mixpanel-modern.md). This document is retained for historical accessibility and component-design context.
 ## Assistive Computer Vision & Human-Centered Interaction
 
 - **Architectural Status:** Phase 02 Complete — Design System Architecture Standard

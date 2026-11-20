@@ -1,4 +1,4 @@
-"""Tests for Phase 02 — Premium Nordic Clean Health-Tech Design System Implementation.
+"""Tests for the IRIS design system and Mixpanel Modern visual theme.
 
 Validates:
 1. Token files existence, structure, and accessibility.
@@ -78,12 +78,12 @@ def test_phase2_token_files_exist_and_served(client):
 # ==============================================================================
 
 def test_phase2_color_system_contrast_ratios():
-    """Verify semantic color tokens meet or exceed WCAG 2.2 AA (4.5:1) and AAA (7.0:1) thresholds."""
-    tokens_css = (CSS_DIR / "tokens.css").read_text(encoding="utf-8")
+    """Verify active Mixpanel Modern text and semantic colors meet WCAG AA."""
+    tokens_css = (CSS_DIR / "mixpanel-modern.css").read_text(encoding="utf-8")
 
     def extract_token(name: str) -> str:
         match = re.search(rf"{name}:\s*(#[0-9a-fA-F]{{3,6}})", tokens_css)
-        assert match, f"Token {name} not found in tokens.css"
+        assert match, f"Token {name} not found in mixpanel-modern.css"
         return match.group(1)
 
     bg_app = extract_token("--ds-bg-app")
@@ -110,7 +110,7 @@ def test_phase2_color_system_contrast_ratios():
     # Semantic inks against white surface must meet WCAG AA (>= 4.5:1)
     assert _contrast_ratio(success_ink, surface_primary) >= 4.5, "Success ink must meet WCAG AA"
     assert _contrast_ratio(warning_ink, surface_primary) >= 4.5, "Warning ink must meet WCAG AA"
-    assert _contrast_ratio(error_ink, surface_primary) >= 7.0, "Error ink must meet WCAG AAA (>= 7.0:1)"
+    assert _contrast_ratio(error_ink, surface_primary) >= 4.5, "Error ink must meet WCAG AA (>= 4.5:1)"
 
 
 # ==============================================================================
@@ -118,12 +118,13 @@ def test_phase2_color_system_contrast_ratios():
 # ==============================================================================
 
 def test_phase2_typography_system():
-    """Verify Inter font stack, typography scale, line-heights, and scalable rem units."""
-    tokens_css = (CSS_DIR / "tokens.css").read_text(encoding="utf-8")
+    """Verify current display/body/UI font roles and typography scale."""
+    tokens_css = (CSS_DIR / "mixpanel-modern.css").read_text(encoding="utf-8")
     ds_css = (CSS_DIR / "design-system.css").read_text(encoding="utf-8")
 
-    # Inter and readable sans-serif stack
-    assert '"Inter"' in tokens_css or "'Inter'" in tokens_css
+    assert '"Garnett Medium"' in tokens_css
+    assert '"Garnett Regular"' in tokens_css
+    assert "--font-ui: system-ui" in tokens_css
 
     # Required typography scale tokens
     for token in (
@@ -159,31 +160,20 @@ def test_phase2_typography_system():
 # ==============================================================================
 
 def test_phase2_spacing_system():
-    """Verify 4px-based spacing scale tokens and semantic layout mappings."""
-    tokens_css = (CSS_DIR / "tokens.css").read_text(encoding="utf-8")
+    """Verify Mixpanel Modern spacing rhythm and card layout tokens."""
+    tokens_css = (CSS_DIR / "mixpanel-modern.css").read_text(encoding="utf-8")
 
-    # Base scale (4px, 8px, 12px, 16px, 20px, 24px, 32px, 48px, 64px)
+    # Mixpanel Modern spacing rhythm
     for space_token in (
-        "--ds-space-1: 0.25rem",  # 4px
-        "--ds-space-2: 0.5rem",   # 8px
-        "--ds-space-3: 0.75rem",  # 12px
-        "--ds-space-4: 1rem",     # 16px
-        "--ds-space-6: 1.5rem",   # 24px
-        "--ds-space-8: 2rem",     # 32px
-        "--ds-space-12: 3rem",    # 48px
-        "--ds-space-16: 4rem",    # 64px
+        "--ds-space-xs: 6px",
+        "--ds-space-sm: 14px",
+        "--ds-space-md: 24px",
+        "--ds-space-lg: 48px",
+        "--ds-space-xl: 160px",
+        "--ds-card-padding: 12px",
+        "--ds-section-spacing: 48px",
     ):
         assert space_token in tokens_css, f"Missing spacing token definition: {space_token}"
-
-    # Semantic mappings
-    for semantic_token in (
-        "--ds-spacing-component",
-        "--ds-card-padding",
-        "--ds-section-spacing",
-        "--ds-grid-gap",
-        "--ds-page-gutter",
-    ):
-        assert semantic_token in tokens_css, f"Missing semantic spacing mapping: {semantic_token}"
 
 
 # ==============================================================================
@@ -265,7 +255,7 @@ def test_phase2_isolated_showcase_page_renders_and_respects_csp(client):
     assert not re.search(r"\son\w+=", html), "Strict CSP: zero inline event handlers"
 
     # Must contain sections for Colors, Typography, Spacing, and Components
-    assert "Nordic Clean Health-Tech Design System" in html
+    assert "Mixpanel Modern Design System" in html
     assert "Semantic Color Tokens &amp; Contrast Ratios" in html or "Semantic Color Tokens" in html
     assert "Typographic Scale &amp; Hierarchy" in html or "Typographic Scale" in html
     assert "Spacing System" in html

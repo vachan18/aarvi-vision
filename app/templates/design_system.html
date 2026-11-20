@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Design System Showcase — Nordic Clean Health-Tech{% endblock %}
+{% block title %}Design System Showcase — Mixpanel Modern{% endblock %}
 
 {% block content %}
 <main id="main" class="main-content" tabindex="-1">
@@ -20,14 +20,13 @@
     <header class="page-header">
       <div class="page-header__content">
         <div class="ds-cluster">
-          <h1 class="ds-page-title">Nordic Clean Health-Tech Design System</h1>
-          <span class="ds-badge ds-badge--accent">v2.0 Architectural Specification</span>
-          <span class="ds-badge ds-badge--success">WCAG 2.2 AAA / AA Compliant</span>
+          <h1 class="ds-page-title">Mixpanel Modern Design System</h1>
+          <span class="ds-badge ds-badge--accent">IRIS Visual System</span>
+          <span class="ds-badge ds-badge--success">Accessible Controls</span>
         </div>
         <p class="ds-body">
-          A disciplined, human-centered design system engineered for calm computing in assistive vision environments.
-          Rooted in Scandinavian restraint: glare-free daylight surfaces, deep slate typography, ocean cobalt accents,
-          predictable 4px spacing, and robust non-visual ergonomics.
+          An airy product interface with dark ink, violet-forward accents, soft mint highlights, compact pill controls,
+          and restrained borders. Accessibility and assistive feedback remain core to every IRIS workflow.
         </p>
       </div>
     </header>
@@ -74,20 +73,20 @@
               <p class="ds-h4">Core Brand Colors</p>
               <ul class="iris-swatch-list">
                 <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--navy" aria-hidden="true"></span>
-                  <span><strong>Deep Navy:</strong> #172B4D (Primary Ink &amp; Brand Base)</span>
+                  <span class="iris-swatch-dot iris-swatch-dot--ink" aria-hidden="true"></span>
+                  <span><strong>Deep Ink:</strong> #1F2023 (Primary Text &amp; Actions)</span>
                 </li>
                 <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--blue" aria-hidden="true"></span>
-                  <span><strong>Electric Blue:</strong> #2563EB (Active Focus &amp; Accent)</span>
+                  <span class="iris-swatch-dot iris-swatch-dot--violet" aria-hidden="true"></span>
+                  <span><strong>Soft Violet:</strong> #A78BFA (Accent &amp; Active States)</span>
                 </li>
                 <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--white" aria-hidden="true"></span>
-                  <span><strong>White:</strong> #FFFFFF (Clean Surface Canvas)</span>
+                  <span class="iris-swatch-dot iris-swatch-dot--neutral" aria-hidden="true"></span>
+                  <span><strong>Neutral:</strong> #FAFAFA (Application Canvas)</span>
                 </li>
                 <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--slate" aria-hidden="true"></span>
-                  <span><strong>Slate Blue-Gray:</strong> #526179 (Secondary Slate Ink)</span>
+                  <span class="iris-swatch-dot iris-swatch-dot--muted" aria-hidden="true"></span>
+                  <span><strong>Muted:</strong> #6E6A7A (Supporting Text)</span>
                 </li>
               </ul>
             </div>
@@ -117,7 +116,7 @@
               <p class="ds-meta">Blink Duration: ~180ms &bull; Idle Interval: ~6.5s &bull; Neural Breathe: 4s ease-in-out</p>
               <p class="ds-text-sm">
                 Smooth anatomical eyelid movement modeled with SVG clipping paths and masks.
-                Features a subtle Electric Blue (#2563EB) neural node pulse and responsive hover illumination.
+                Features a soft violet (#A78BFA) neural pulse, mint highlights, and responsive hover illumination.
               </p>
             </div>
             <div class="iris-anim-controls">
@@ -180,7 +179,7 @@
     <section class="section" aria-labelledby="heading-color-tokens">
       <h2 id="heading-color-tokens" class="ds-section-title">1. Semantic Color Tokens & Contrast Ratios</h2>
       <p class="ds-supporting">
-        Every color token is strictly calibrated against relative luminance to exceed WCAG contrast thresholds.
+        Text and semantic inks are selected for contrast; expressive accents are reserved for decorative and softly tinted surfaces.
       </p>
 
       <div class="ds-grid ds-grid--3col">
@@ -193,8 +192,8 @@
           <div class="ds-card__body ds-stack">
             <div>
               <p class="ds-h4">Application Background</p>
-              <p class="ds-meta">--ds-bg-app: #F7F9FC</p>
-              <p class="ds-text-sm">Nordic daylight mist base, glare-reducing canvas.</p>
+              <p class="ds-meta">--ds-bg-app: #FAFAFA</p>
+              <p class="ds-text-sm">Airy neutral canvas with a restrained lavender wash.</p>
             </div>
             <div>
               <p class="ds-h4">Primary Surface</p>
@@ -203,8 +202,8 @@
             </div>
             <div>
               <p class="ds-h4">Secondary Surface</p>
-              <p class="ds-meta">--ds-surface-secondary: #F1F5F9</p>
-              <p class="ds-text-sm">Subtle well and input container background.</p>
+              <p class="ds-meta">--ds-surface-secondary: #FAFAFA</p>
+              <p class="ds-text-sm">Quiet surface variation for embedded product areas.</p>
             </div>
           </div>
         </article>
@@ -218,18 +217,18 @@
           <div class="ds-card__body ds-stack">
             <div>
               <p class="ds-h4">Primary Text</p>
-              <p class="ds-meta">--ds-text-primary: #172B4D</p>
-              <p class="ds-text-sm">Contrast ratio <strong>14.07:1</strong> (Exceeds WCAG AAA 7.0:1).</p>
+              <p class="ds-meta">--ds-text-primary: #1F2023</p>
+              <p class="ds-text-sm">Dark ink provides clear contrast against white surfaces.</p>
             </div>
             <div>
               <p class="ds-h4">Secondary Text</p>
-              <p class="ds-meta">--ds-text-secondary: #526179</p>
-              <p class="ds-text-sm">Contrast ratio <strong>6.34:1</strong> (Exceeds WCAG AA 4.5:1).</p>
+              <p class="ds-meta">--ds-text-secondary: #6E6A7A</p>
+              <p class="ds-text-sm">A calm gray-violet for supporting copy.</p>
             </div>
             <div>
               <p class="ds-h4">Muted Text / Metadata</p>
-              <p class="ds-meta">--ds-text-muted: #64748B</p>
-              <p class="ds-text-sm">Contrast ratio <strong>4.80:1</strong> (WCAG AA compliant).</p>
+              <p class="ds-meta">--ds-text-muted: #6E6A7A</p>
+              <p class="ds-text-sm">Muted gray-violet for metadata and subdued navigation.</p>
             </div>
           </div>
         </article>
@@ -242,9 +241,14 @@
           </div>
           <div class="ds-card__body ds-stack">
             <div>
-              <p class="ds-h4">Primary Accent (Ocean Cobalt)</p>
-              <p class="ds-meta">--ds-accent: #2563EB</p>
-              <span class="ds-badge ds-badge--accent">Interactive Accent</span>
+              <p class="ds-h4">Primary Accent (Soft Violet)</p>
+              <p class="ds-meta">--ds-accent: #A78BFA</p>
+              <span class="ds-badge ds-badge--accent">Accent Surface</span>
+            </div>
+            <div>
+              <p class="ds-h4">Secondary Accent (Mint)</p>
+              <p class="ds-meta">--accent-mint: #C4F1ED</p>
+              <span class="ds-badge ds-badge--neutral">Subtle Highlight</span>
             </div>
             <div>
               <p class="ds-h4">Success (Verified Identity)</p>
@@ -258,8 +262,8 @@
             </div>
             <div>
               <p class="ds-h4">Error (Sensor / Connection Block)</p>
-              <p class="ds-meta">--ds-error: #DC2626 / Ink: #991B1B</p>
-              <span class="ds-badge ds-badge--error">7.1:1 Contrast (AAA)</span>
+              <p class="ds-meta">--ds-error: #FF5A5F / Ink: #B4232D</p>
+              <span class="ds-badge ds-badge--error">Validation &amp; Alerts</span>
             </div>
           </div>
         </article>
@@ -270,7 +274,7 @@
     <section class="section" aria-labelledby="heading-typography">
       <h2 id="heading-typography" class="ds-section-title">2. Typographic Scale & Hierarchy</h2>
       <p class="ds-supporting">
-        Built on Inter with clear semantic roles, scalable REM units, and proportional line heights.
+        Garnett-led editorial text pairs with a neutral sans-serif UI. Garnett falls back to the available Plus Jakarta Sans stack when unavailable.
       </p>
 
       <div class="ds-card">

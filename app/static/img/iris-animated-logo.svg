@@ -2,21 +2,21 @@
   <defs>
     <!-- Gradients -->
     <linearGradient id="iris-full-bracket-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563EB" />
-      <stop offset="100%" stop-color="#1D4ED8" />
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#7C5AC7" />
     </linearGradient>
     <linearGradient id="iris-full-lens-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3B82F6" />
-      <stop offset="50%" stop-color="#2563EB" />
-      <stop offset="100%" stop-color="#172B4D" />
+      <stop offset="0%" stop-color="#C956FF" />
+      <stop offset="50%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#51417E" />
     </linearGradient>
     <linearGradient id="iris-full-pupil-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070D18" />
-      <stop offset="100%" stop-color="#172B4D" />
+      <stop offset="0%" stop-color="#1F2023" />
+      <stop offset="100%" stop-color="#51417E" />
     </linearGradient>
     <linearGradient id="iris-full-sclera-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F8FAFC" />
-      <stop offset="100%" stop-color="#EDF2F7" />
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F2F0FF" />
     </linearGradient>
 
     <!-- Clip Path for the Eye Opening scaled to mark origin (x=16, y=16, size=128x128) -->
@@ -80,7 +80,7 @@
         }
         50% {
           opacity: 1;
-          filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.5));
+          filter: drop-shadow(0 0 3px rgba(167, 139, 250, 0.5));
         }
       }
 
@@ -103,24 +103,24 @@
       }
 
       .iris-animated-logo:hover .iris-lens-core {
-        filter: drop-shadow(0 0 8px rgba(37, 99, 235, 0.55));
+        filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.55));
         transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
       }
 
       .iris-brand-wordmark {
-        font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family: 'Garnett Medium', 'Plus Jakarta Sans', system-ui, sans-serif;
         font-weight: 800;
         font-size: 64px;
         letter-spacing: 0.04em;
-        fill: #172B4D;
+        fill: #1F2023;
       }
 
       .iris-brand-descriptor {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-weight: 600;
         font-size: 13.5px;
         letter-spacing: 0.28em;
-        fill: #526179;
+        fill: #6E6A7A;
         text-transform: uppercase;
       }
 
@@ -156,7 +156,7 @@
 
     <!-- Permanent Anatomical Eye Rim -->
     <path class="iris-eye-rim" d="M 34 100 C 58 56, 142 56, 166 100 C 142 144, 58 144, 34 100 Z" 
-          fill="url(#iris-full-sclera-grad)" stroke="#2563EB" stroke-width="2.5" stroke-linejoin="round" />
+          fill="url(#iris-full-sclera-grad)" stroke="#A78BFA" stroke-width="2.5" stroke-linejoin="round" />
 
     <!-- Masked Eye Contents -->
     <g clip-path="url(#iris-full-palpebral-clip)">
@@ -188,7 +188,7 @@
     </g>
 
     <path class="iris-eyelid-crease" d="M 34 100 C 58 105, 142 105, 166 100"
-          stroke="#2563EB" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0" />
+          stroke="#C4F1ED" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0" />
   </g>
 
   <!-- Right: Stable Brand Wordmark and Descriptor -->

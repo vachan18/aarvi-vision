@@ -74,23 +74,28 @@ def test_iris_branding_in_base_template_and_dashboard(client):
 
 
 def test_iris_web_manifest():
-    """manifest.json carries official IRIS name, short_name, and brand navy theme color."""
+    """manifest.json carries official IRIS identity and Mixpanel Modern theme colors."""
     manifest_path = STATIC_DIR / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     assert "IRIS" in manifest["name"]
     assert manifest["short_name"] in ("IRIS", "VisionAI")
-    assert manifest["theme_color"] == "#172B4D"
-    assert manifest["background_color"] == "#F7F9FC"
+    assert manifest["theme_color"] == "#FAFAFA"
+    assert manifest["background_color"] == "#FAFAFA"
 
 
 def test_iris_brand_colors_in_tokens():
-    """tokens.css semantic tokens align exactly with IRIS brand palette."""
-    tokens_css = (STATIC_DIR / "css" / "tokens.css").read_text(encoding="utf-8")
-    assert "#172B4D" in tokens_css  # Deep Navy
-    assert "#2563EB" in tokens_css  # Electric Blue
-    assert "#FFFFFF" in tokens_css  # White
-    assert "#526179" in tokens_css  # Slate Blue-Gray
+    """Active theme tokens align with the Mixpanel Modern palette."""
+    theme_css = (STATIC_DIR / "css" / "mixpanel-modern.css").read_text(encoding="utf-8")
+    assert "#1f2023" in theme_css  # Primary ink
+    assert "#a78bfa" in theme_css  # Violet accent
+    assert "#fafafa" in theme_css  # Neutral canvas
+    assert "#6e6a7a" in theme_css  # Supporting text
+
+    favicon = (STATIC_DIR / "icons" / "favicon.svg").read_text(encoding="utf-8")
+    assert "#1F2023" in favicon
+    assert "#A78BFA" in favicon
+    assert "#C4F1ED" in favicon
 
 
 def test_iris_design_system_showcase(client):
@@ -101,8 +106,8 @@ def test_iris_design_system_showcase(client):
 
     assert "IRIS Brand Identity" in html
     assert "iris-logo.png" in html
-    assert "Deep Navy" in html
-    assert "#172B4D" in html
-    assert "Electric Blue" in html
-    assert "#2563EB" in html
+    assert "Deep Ink" in html
+    assert "#1F2023" in html
+    assert "Soft Violet" in html
+    assert "#A78BFA" in html
 

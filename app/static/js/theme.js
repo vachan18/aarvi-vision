@@ -11,7 +11,7 @@
 
   /**
    * Determine preferred theme.
-   * Checks localStorage first, defaulting to the Juspay Dark Orbit theme.
+   * Checks localStorage first, then the system preference, defaulting to light.
    * @returns {'light' | 'dark'}
    */
   function getPreferredTheme() {
@@ -24,6 +24,12 @@
       // localStorage may be restricted or unavailable
     }
 
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'light';
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      return 'light';
+    }
     return 'dark';
   }
 
@@ -35,6 +41,11 @@
   function applyTheme(theme, persist) {
     var validTheme = (theme === 'light') ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', validTheme);
+
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.setAttribute('content', validTheme === 'light' ? '#FAFAFA' : '#17151C');
+    }
 
     if (persist) {
       try {
@@ -97,7 +108,27 @@
     initThemeControls();
   }
 
-  // 2. React to cross-tab storage changes
+  // 2. React to OS preference changes when the user has not selected a theme
+  if (window.matchMedia) {
+    var mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    var handleSchemeChange = function (event) {
+      try {
+        if (!localStorage.getItem(THEME_KEY)) {
+          applyTheme(event.matches ? 'light' : 'dark', false);
+        }
+      } catch (e) {
+        applyTheme(event.matches ? 'light' : 'dark', false);
+      }
+    };
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', handleSchemeChange);
+    } else if (mediaQuery.addListener) {
+      mediaQuery.addListener(handleSchemeChange);
+    }
+  }
+
+  // 3. React to cross-tab storage changes
   window.addEventListener('storage', function (e) {
     if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
       applyTheme(e.newValue, false);

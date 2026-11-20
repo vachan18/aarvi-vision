@@ -78,8 +78,8 @@ def test_full_animated_logo_wordmark_and_typography():
     assert "iris-brand-descriptor" in full_svg
 
     # Stable wordmark colors
-    assert "#172B4D" in full_svg  # Deep Navy
-    assert "#526179" in full_svg  # Slate Blue-Gray
+    assert "#1F2023" in full_svg  # Primary ink
+    assert "#6E6A7A" in full_svg  # Supporting text
 
 
 def test_design_system_showcase_presents_animated_logo(client):

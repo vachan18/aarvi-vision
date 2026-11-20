@@ -1,14 +1,14 @@
 /* ==========================================================================
-   IRIS — Intelligent Vision · Assistive AI Frontend Design System
-   Strict Content Security Policy (CSP) compliant. Zero external CDN dependencies.
-   System typography with scalable rem units and accessible focus states.
+   IRIS — Intelligent Vision · Assistive AI Frontend Layout and Components
+   Mixpanel Modern color and typography tokens are applied by mixpanel-modern.css.
+   Layout and accessible component behavior remain defined here.
    ========================================================================== */
 
 @import "tokens.css";
 @import "design-system.css";
 
 :root {
-  /* Nordic Clean Health-Tech Daylight Tokens (Default) */
+  /* Fallback theme tokens; mixpanel-modern.css supplies the active palette. */
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
   --bg-surface-raised: #f1f5f9;
@@ -427,6 +427,7 @@ main:focus {
 
 .command-header {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
@@ -4840,6 +4841,16 @@ body.nav-drawer-open {
    Responsive & Accessibility Modes
    ========================================================================== */
 
+@media (max-width: 64rem) {
+  .nav-toggle {
+    display: inline-flex;
+  }
+
+  .site-header nav[aria-label="Main"] {
+    display: none;
+  }
+}
+
 @media (max-width: 48rem) {
   .nav-toggle {
     display: inline-flex;
@@ -4856,6 +4867,11 @@ body.nav-drawer-open {
 
   .command-header {
     flex-direction: column;
+  }
+  .command-header__intro,
+  .command-header__meta {
+    flex: 0 1 auto;
+    width: 100%;
   }
   .workspace-toolbar__stream,
   .workspace-toolbar__recognition {
@@ -6028,7 +6044,7 @@ html, body, .history-table-container, .presence-table-wrap, .shortcuts-table, .n
   inset: -1.5px;
   border-radius: inherit;
   padding: 1.5px;
-  background: linear-gradient(135deg, #0ea5e9, #14b8a6, #38bdf8);
+  background: linear-gradient(135deg, #a78bfa, #c956ff, #c4f1ed);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;

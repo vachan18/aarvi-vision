@@ -60,7 +60,7 @@ def offline():
 
 @pages_bp.get("/design-system")
 def design_system():
-    """Nordic Clean Health-Tech Design System Showcase (Phase 02)."""
+    """Mixpanel Modern design system showcase."""
     return render_template("design_system.html", active="design_system")
 
 

@@ -27,8 +27,8 @@ def test_theme_toggle_markup_in_all_templates(client):
         # theme-toggle button with accessibility attributes
         assert 'id="theme-toggle"' in html
         assert 'class="theme-toggle"' in html
-        assert 'aria-label="Switch to light theme"' in html
-        assert 'aria-pressed="false"' in html
+        assert 'aria-label="Switch to dark theme"' in html
+        assert 'aria-pressed="true"' in html
 
         # SVG icons for both sun and moon states
         assert 'theme-toggle__icon--sun' in html
