@@ -8,15 +8,12 @@ Covers:
 - Automatic activity logging during /api/recognize
 - /history page rendering, controls, and strict CSP compliance
 """
-import io
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 import numpy as np
 import pytest
 
 from app.db import get_db
-from app.services.person_service import PersonService
 from app.services.recognition_log_service import RecognitionLogService
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
@@ -229,7 +226,7 @@ def test_api_history_endpoints(client, app):
     data = resp.get_json()
     assert data["status"] == "ok"
     assert data["total"] >= 1
-    assert any(l["id"] == log_id for l in data["logs"])
+    assert any(entry["id"] == log_id for entry in data["logs"])
 
     # 2. GET /api/history/stats
     resp_stats = client.get("/api/history/stats")

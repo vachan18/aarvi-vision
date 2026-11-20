@@ -17,7 +17,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app
-from app.auth import _active_admin_sessions, create_admin_session, revoke_admin_session
+from app.auth import create_admin_session, revoke_admin_session
 from app.config import TestingConfig
 from app.db import get_db
 from app.services.consent_service import ConsentService

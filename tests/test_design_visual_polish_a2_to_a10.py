@@ -1,7 +1,5 @@
 """Tests for [Parent] A. Design & Visual Polish (Sub-issues #4 to #12 / A2 to A10)."""
-import re
 from pathlib import Path
-import pytest
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 

@@ -6,10 +6,10 @@ paired with face detection and landmark alignment. Does not use external AI serv
 import logging
 import os
 import threading
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Union
 
 import cv2
-from flask import current_app, g
+from flask import current_app
 import numpy as np
 
 log = logging.getLogger(__name__)

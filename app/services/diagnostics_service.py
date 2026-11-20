@@ -3,7 +3,6 @@
 from datetime import datetime, timezone
 import os
 import platform
-import sys
 from typing import Any, Dict
 
 import cv2
