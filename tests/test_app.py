@@ -88,6 +88,10 @@ def test_dashboard_has_camera_controls_and_status_region(client):
     assert re.search(r'id="camera-status"[^>]*role="status"', html)
     assert re.search(r'id="camera-error"[^>]*role="alert"', html)
     assert "<video" in html and 'aria-label="Live camera preview"' in html
+    assert 'id="eye-blink-toggle"' in html
+    assert re.search(r'id="eye-blink-status"[^>]*role="status"', html)
+    assert "blink counts remain in memory and are not saved" in html
+    assert "js/eye_blink.js" in html
 
 
 def test_dashboard_navigation(client):
@@ -149,7 +153,22 @@ def test_static_assets_served(client):
     assert client.get("/static/js/person_detail.js").status_code == 200
     assert client.get("/static/js/diagnostics.js").status_code == 200
     assert client.get("/static/js/pwa.js").status_code == 200
+    assert client.get("/static/js/eye_blink.js").status_code == 200
+    assert client.get("/static/js/eye_blink_core.js").status_code == 200
+    assert client.get("/static/js/eye_blink_worker.js").status_code == 200
+    assert client.get("/static/vendor/mediapipe/vision_bundle.mjs").status_code == 200
     assert client.get("/static/manifest.json").status_code == 200
+
+
+def test_eye_blink_model_and_wasm_assets_are_bundled():
+    assert (STATIC / "models" / "face_landmarker.task").stat().st_size > 1_000_000
+    assert (
+        STATIC
+        / "vendor"
+        / "mediapipe"
+        / "wasm"
+        / "vision_wasm_module_internal.wasm"
+    ).stat().st_size > 1_000_000
 
 
 
@@ -202,6 +221,8 @@ def test_oversized_request_rejected(app):
 def test_security_headers_present(client):
     h = client.get("/").headers
     assert "script-src 'self'" in h["Content-Security-Policy"]
+    assert "'wasm-unsafe-eval'" in h["Content-Security-Policy"]
+    assert "worker-src 'self'" in h["Content-Security-Policy"]
     assert "frame-ancestors 'none'" in h["Content-Security-Policy"]
     assert h["X-Content-Type-Options"] == "nosniff"
     assert h["Referrer-Policy"] == "no-referrer"

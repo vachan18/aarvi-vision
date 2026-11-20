@@ -200,6 +200,21 @@
               </div>
             </div>
 
+            <div class="observation-summary__item">
+              <span class="observation-summary__label ds-label">Eye blink detection</span>
+              <div class="observation-summary__value ds-stack">
+                <label class="toggle-control" for="eye-blink-toggle">
+                  <input type="checkbox" id="eye-blink-toggle" class="toggle-checkbox" />
+                  <span class="ds-supporting">Detect blinks on this device</span>
+                </label>
+                <span class="ds-meta"><span id="eye-blink-count">0</span> blinks this camera session</span>
+                <span id="eye-blink-status" class="ds-supporting" role="status" aria-live="polite">
+                  Off. Enable blink detection to analyze the live camera locally.
+                </span>
+                <span class="ds-meta">Optional; blink counts remain in memory and are not saved.</span>
+              </div>
+            </div>
+
             <!-- People in View Telemetry -->
             <div class="observation-summary__item observation-summary__item--count" id="telemetry-people-widget" role="region" aria-label="People currently in view">
               <span class="observation-summary__label ds-label">People in View</span>
@@ -381,4 +396,5 @@
 {% block scripts %}
 <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/camera.js') }}" defer></script>
 <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/recognition.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/eye_blink.js') }}" defer></script>
 {% endblock %}

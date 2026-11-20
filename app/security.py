@@ -20,11 +20,16 @@ def register_security_headers(app: Flask) -> None:
     @app.after_request
     def add_headers(response: Response) -> Response:
         nonce = getattr(g, "csp_nonce", None)
-        script_src = f"script-src 'self' 'nonce-{nonce}'" if nonce else "script-src 'self'"
+        script_src = (
+            f"script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval'"
+            if nonce
+            else "script-src 'self' 'wasm-unsafe-eval'"
+        )
 
         csp_directives = [
             "default-src 'self'",
             script_src,
+            "worker-src 'self'",
             "style-src 'self' https://fonts.googleapis.com",
             "img-src 'self' data:",
             "media-src 'self' blob:",

@@ -28,10 +28,11 @@ Visual impairment creates significant barriers in recognizing acquaintances, ide
 2. **Identity Recognition:** Compare detected facial representations against registered identities using cosine similarity (SFace).
 3. **Unknown-Person Handling:** Accurately flag and announce un-registered individuals when matching is below confidence thresholds.
 4. **Facial Expression Estimation:** Classify visible facial expressions into 7 universal categories using an independent classifier (MobileFaceNet).
-5. **Spoken Audio Feedback:** Convert recognition and expression results into natural spoken announcements via browser speech synthesis.
-6. **Accessible Profile Management:** Provide accessible web interfaces to register consented individuals, upload/validate photos, and manage profiles.
-7. **Accessibility & Visual Design System:** Full keyboard accessibility (visible 3px focus rings), Dark and Light theme toggle, WCAG AA/AAA contrast compliance, polite screen-reader announcements, and graceful hardware error handling.
-8. **Rigorous Local Evaluation:** Quantitatively evaluate latency, matching thresholds, memory/CPU footprint, and reliability on CPU.
+5. **Eye-Blink Detection:** Optionally count closed-to-open eye events from the live camera using a locally bundled browser model. Blink counts stay in memory and are not saved.
+6. **Spoken Audio Feedback:** Convert recognition and expression results into natural spoken announcements via browser speech synthesis.
+7. **Accessible Profile Management:** Provide accessible web interfaces to register consented individuals, upload/validate photos, and manage profiles.
+8. **Accessibility & Visual Design System:** Full keyboard accessibility (visible 3px focus rings), Dark and Light theme toggle, WCAG AA/AAA contrast compliance, polite screen-reader announcements, and graceful hardware error handling.
+9. **Rigorous Local Evaluation:** Quantitatively evaluate latency, matching thresholds, memory/CPU footprint, and reliability on CPU.
 
 ---
 
@@ -61,6 +62,10 @@ The application combines three pre-trained, open-source computer vision models i
   "Recognized Alice. Estimated visible expression: smiling."
 ```
 
+Optional eye-blink detection runs alongside this pipeline in a same-origin browser
+worker using a locally bundled MediaPipe model. Its opt-in state and session count
+are separate from recognition history; see [eye-blink detection](docs/eye-blink-detection.md).
+
 ### Models Used
 1. **Face Detection (YuNet):**
    - File: `models/face_detection_yunet_2023mar.onnx` (338 KB)
@@ -86,7 +91,8 @@ The application combines three pre-trained, open-source computer vision models i
 - **Backend:** Python 3.12, Flask 3.1.3, SQLite 3
 - **Computer Vision & ML:** OpenCV 4.13.0 (`cv2.FaceDetectorYN`, `cv2.FaceRecognizerSF`, `cv2.dnn`), NumPy 2.2.6, Pillow 11.1.0
 - **Frontend Architecture:** 
-  - Vanilla HTML5 semantic structure with strict Content Security Policy (`script-src 'self'`).
+  - Vanilla HTML5 semantic structure with a strict Content Security Policy, same-origin workers, and narrowly scoped WebAssembly support.
+  - Optional on-device eye-blink detection with the locally bundled MediaPipe Tasks Vision Web runtime and Face Landmarker model.
   - Accessible CSS3 design system with full Dark/Light theme custom property tokens.
   - Client-side theme manager with `localStorage` persistence, OS `prefers-color-scheme` auto-detection, and cross-tab synchronization.
   - Smooth page transition animations with CSS View Transitions API (`@view-transition`), enter/exit CSS keyframes, top viewport navigation progress bar, and comprehensive `prefers-reduced-motion` accessibility support.
