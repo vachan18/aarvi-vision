@@ -11,7 +11,7 @@
 
   /**
    * Determine preferred theme.
-   * Checks localStorage first, then media query, defaulting to 'light' (Nordic Clean daylight mode).
+   * Checks localStorage first, defaulting to the Juspay Dark Orbit theme.
    * @returns {'light' | 'dark'}
    */
   function getPreferredTheme() {
@@ -24,13 +24,7 @@
       // localStorage may be restricted or unavailable
     }
 
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'light';
-    }
-    return 'light';
+    return 'dark';
   }
 
   /**
@@ -103,27 +97,7 @@
     initThemeControls();
   }
 
-  // 2. React to OS preference changes (only if user hasn't set an explicit preference)
-  if (window.matchMedia) {
-    var mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
-    var handleSchemeChange = function (e) {
-      try {
-        if (!localStorage.getItem(THEME_KEY)) {
-          applyTheme(e.matches ? 'light' : 'dark', false);
-        }
-      } catch (err) {
-        applyTheme(e.matches ? 'light' : 'dark', false);
-      }
-    };
-
-    if (mediaQuery.addEventListener) {
-      mediaQuery.addEventListener('change', handleSchemeChange);
-    } else if (mediaQuery.addListener) {
-      mediaQuery.addListener(handleSchemeChange);
-    }
-  }
-
-  // 3. React to cross-tab storage changes
+  // 2. React to cross-tab storage changes
   window.addEventListener('storage', function (e) {
     if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
       applyTheme(e.newValue, false);
