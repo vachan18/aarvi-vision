@@ -259,6 +259,7 @@ pytest -v
 - **Cascade Deletion:** Deleting a person profile deletes all associated database rows, binary embeddings, and disk photo files.
 - **Probabilistic Assistance Guardrail:** The system explicitly frames expression predictions as probabilistic visual cues, not definitive psychological or emotional truth.
 - **Non-Surveillance Designation:** The system does not attempt to catalog, identify, or track un-registered individuals.
+- **Optional Admin Passcode:** Set `ADMIN_PASSCODE` to require it for every action that changes data or bulk-exports it: editing or deleting people, backup export and import, clearing or exporting history, presence CSV exports, benchmarks and maintenance actions. The browser asks for the passcode when it is needed. Login, logout and live recognition stay open. Leave it unset for open local use. A route-inventory test stops new endpoints from skipping the check. Full list and rules: [docs/admin-access-policy.md](docs/admin-access-policy.md).
 
 ---
 
@@ -321,6 +322,7 @@ Implemented under Parent Epic [#41](https://github.com/vachan18/ai-person-recogn
 - [docs/mixpanel-modern.md](docs/mixpanel-modern.md): Current Mixpanel Modern visual tokens, typography, spacing, shapes, and component specifications.
 - [docs/design.md](docs/design.md): Project-specific accessibility, assistive interaction, and AI feedback design standards.
 - [docs/architecture.md](docs/architecture.md): Complete system architecture, component breakdown, data flow, API endpoints, and Mermaid diagrams.
+- [docs/admin-access-policy.md](docs/admin-access-policy.md): Which endpoints the admin passcode protects, rate limits, and how to add new endpoints safely.
 - [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md): Quantitative benchmark data, test environment, threshold analysis, and accessibility audit.
 - [docs/project-report-outline.md](docs/project-report-outline.md): Comprehensive academic project report outline structured according to `MINI PROJECT HCB.pdf`.
 
