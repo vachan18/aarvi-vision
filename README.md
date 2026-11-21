@@ -259,6 +259,7 @@ pytest -v
 - **Cascade Deletion:** Deleting a person profile deletes all associated database rows, binary embeddings, and disk photo files.
 - **Probabilistic Assistance Guardrail:** The system explicitly frames expression predictions as probabilistic visual cues, not definitive psychological or emotional truth.
 - **Non-Surveillance Designation:** The system does not attempt to catalog, identify, or track un-registered individuals.
+- **Same-Origin API by Default:** Cross-origin access to `/api/*` is disabled unless `ALLOWED_ORIGINS` lists exact trusted origins; a wildcard never allows credentials (#77).
 
 ---
 
@@ -310,7 +311,7 @@ Implemented under Parent Epic [#41](https://github.com/vachan18/ai-person-recogn
 - **[D5] Automated Database Migration System (#46):** Self-healing versioned migration runner tracking applied migrations in `schema_version`, auto-executing on startup with an inspection API (`/api/database/migrations`).
 - **[D6] Model Embedding Versioning & Automatic Re-indexing (#47):** Cryptographic SHA-256 model signature tracking in `face_embeddings`, startup mismatch detection, UI re-indexing alerts, and one-click vector regeneration (`/api/diagnostics/reindex-embeddings`).
 - **[D7] Optional API Key Authentication for Remote Deployments (#48):** Configurable `API_KEY` supporting `X-API-Key` and `Authorization: Bearer` headers, verification endpoint (`/api/auth/verify`), and zero-config open mode for local use.
-- **[D8] Configurable Cross-Origin Resource Sharing (CORS) (#49):** Flask-CORS integration supporting `ALLOWED_ORIGINS` environment configuration and preflight `OPTIONS` caching headers (`Access-Control-Max-Age`).
+- **[D8] Configurable Cross-Origin Resource Sharing (CORS) (#49, hardened in #77):** CORS is off by default, so only the app's own pages can read API responses. Set `ALLOWED_ORIGINS` to a comma-separated list of exact origins (for example `https://app.example.com,http://localhost:3000`) to allow those origins with cookies/credentials, or to `*` for public read access without credentials. `*` combined with other origins, or a malformed origin (path, trailing slash, wildcard subdomain, `null`), stops the app at startup. Preflight responses carry `Access-Control-Max-Age` (`CORS_MAX_AGE`).
 - **[D9] Structured JSON Logging & Observability (#50):** Structured single-line JSON log formatting (`JSONLogFormatter`) with `X-Correlation-ID` request tracing, duration telemetry, and automatic redaction of biometric embeddings and image data URLs.
 - **[D10] Automated Performance Benchmarking Endpoint (#51):** Real-time inference profiler (`/api/benchmark`) profiling detection, alignment, embedding, and expression classification across iterations, calculating FPS, and recommending hardware acceleration (CUDA, OpenVINO, OpenCL).
 
