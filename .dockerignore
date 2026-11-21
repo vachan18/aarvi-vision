@@ -10,3 +10,6 @@ data/app.db
 data/faces/*
 !data/faces/.gitkeep
 tests/
+# Never bake a local photo encryption key into the image ([H1] #75)
+data/.encryption_key*
+**/.encryption_key*
