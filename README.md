@@ -274,7 +274,8 @@ pytest -v
 4. Render will automatically detect `render.yaml` or you can configure:
    - **Environment:** Python
    - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `gunicorn --bind 0.0.0.0:$PORT run:app`
+   - **Start Command:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
+   - Keep `SSE_MAX_SUBSCRIBERS` below `--threads` so live-event streams always leave threads for normal requests. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
 5. Once deployed, note your service URL (e.g., `ai-person-recognition.onrender.com`).
 
 ### Option B: Docker Container Deployment
@@ -304,7 +305,7 @@ To connect your `vachaisoftware.indevs.in` domain:
 Implemented under Parent Epic [#41](https://github.com/vachan18/ai-person-recognition/issues/41):
 
 - **[D1] WebSocket Real-Time Video Streaming Pipeline (#42):** Dedicated bidirectional WebSocket server (`ws://<host>:5001`) accepting raw binary or JSON frames with immediate inference push, plus automatic client fallback to HTTP POST polling.
-- **[D2] Server-Sent Events (SSE) for System Status Updates (#43):** Real-time server push over `/api/events` with automatic reconnect backoff, heartbeats, and live event broadcasting (`person_created`, `database_updated`, `system_status`, `alert`).
+- **[D2] Server-Sent Events (SSE) for System Status Updates (#43):** Real-time server push over `/api/events` with heartbeats and live event broadcasting (`person_created`, `database_updated`, `system_status`, `alert`). Hardened in #84 so open tabs cannot starve the server: only pages that use events connect (currently Manage), each browser shares one connection across tabs, at most `SSE_MAX_SUBSCRIBERS` streams are open at once (default 2; extra connections get `503` with `Retry-After`), and each stream ends after `SSE_STREAM_MAX_SECONDS` (default 300) so its worker thread is freed. See [ADR 0001](docs/adr/0001-sse-concurrency-model.md).
 - **[D3] API Rate Limiting & DoS Protection (#44):** In-memory sliding-window rate limiter on `/api/recognize` and `/api/persons` returning standard `429 Too Many Requests` with `Retry-After` headers and client exponential backoff.
 - **[D4] Backend Request Queuing & Backpressure Throttling (#45):** Bounded worker queue with latest-frame priority (conflation) that drops stale unstarted frames under load and exports telemetry metrics to `/api/diagnostics`.
 - **[D5] Automated Database Migration System (#46):** Self-healing versioned migration runner tracking applied migrations in `schema_version`, auto-executing on startup with an inspection API (`/api/database/migrations`).
