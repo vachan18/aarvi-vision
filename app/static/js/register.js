@@ -712,7 +712,7 @@
       if (submitBtnText) submitBtnText.textContent = 'Enrolling...';
 
       try {
-        const resp = await fetch('/api/persons', {
+        const resp = await AdminAuth.fetch('/api/persons', {
           method: 'POST',
           body: formData
         });

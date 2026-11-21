@@ -127,7 +127,7 @@
       recomputeBtn.textContent = 'Recomputing...';
 
       try {
-        const resp = await fetch('/api/diagnostics/recompute', { method: 'POST' });
+        const resp = await AdminAuth.fetch('/api/diagnostics/recompute', { method: 'POST' });
         const data = await resp.json();
 
         if (resp.status === 200 && data.status === 'ok') {
@@ -149,7 +149,7 @@
     clearCacheBtn.addEventListener('click', async function () {
       clearCacheBtn.disabled = true;
       try {
-        const resp = await fetch('/api/diagnostics/clear-cache', { method: 'POST' });
+        const resp = await AdminAuth.fetch('/api/diagnostics/clear-cache', { method: 'POST' });
         const data = await resp.json();
 
         if (resp.status === 200 && data.status === 'ok') {
@@ -171,7 +171,7 @@
       reindexBtn.disabled = true;
       reindexBtn.textContent = 'Re-indexing...';
       try {
-        const resp = await fetch('/api/diagnostics/reindex-embeddings', { method: 'POST' });
+        const resp = await AdminAuth.fetch('/api/diagnostics/reindex-embeddings', { method: 'POST' });
         const data = await resp.json();
         if (resp.status === 200 && data.status === 'ok') {
           showSuccess(data.message || 'All facial embeddings re-indexed with active model signature.');
@@ -195,7 +195,7 @@
       runBenchmarkBtn.textContent = 'Benchmarking...';
       clearFeedback();
       try {
-        const resp = await fetch('/api/benchmark?iterations=5', { method: 'POST' });
+        const resp = await AdminAuth.fetch('/api/benchmark?iterations=5', { method: 'POST' });
         const data = await resp.json();
         if (resp.status === 200 && data.status === 'ok') {
           if (benchmarkResults) benchmarkResults.hidden = false;
