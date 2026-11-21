@@ -1,6 +1,93 @@
 """Response headers that protect privacy, enforce CSP nonces, and limit browser capabilities."""
+import logging
+import re
 import secrets
+from collections.abc import Iterable
+
 from flask import Flask, Response, g, request
+
+logger = logging.getLogger(__name__)
+
+# One exact origin: http(s)://host[:port], no path, no trailing slash, no
+# wildcards. Anything looser is rejected because flask-cors treats strings that
+# contain regex characters (such as "*") as patterns. IPv6 literals are not
+# supported for the same reason ("[" is a regex character).
+_ORIGIN_RE = re.compile(r"https?://[a-z0-9](?:[a-z0-9.\-]*[a-z0-9])?(?::\d{1,5})?")
+
+_CORS_ALLOW_HEADERS = ["Content-Type", "Authorization", "X-API-Key", "X-Correlation-ID"]
+_CORS_METHODS = ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+
+
+def parse_allowed_origins(
+    raw: str | Iterable[str] | None,
+) -> str | list[str] | None:
+    """Parse ALLOWED_ORIGINS into None (no CORS), "*" (public, no credentials)
+    or a list of exact origins (credentials allowed).
+
+    Raises ValueError for "*" mixed with other entries or a malformed origin.
+    """
+    if raw is None:
+        return None
+    items = raw.split(",") if isinstance(raw, str) else list(raw)
+    entries = [str(item).strip() for item in items if str(item).strip()]
+    if not entries:
+        return None
+    if "*" in entries:
+        if len(entries) > 1:
+            raise ValueError(
+                "ALLOWED_ORIGINS: '*' cannot be combined with other origins. "
+                "Use '*' alone (public, no credentials) or list exact origins."
+            )
+        return "*"
+
+    origins: list[str] = []
+    for entry in entries:
+        origin = entry.lower()
+        if not _ORIGIN_RE.fullmatch(origin):
+            raise ValueError(
+                f"ALLOWED_ORIGINS: invalid origin {entry!r}. Expected an exact "
+                "origin like 'https://app.example.com' or 'http://localhost:3000' "
+                "(no path, trailing slash or wildcard)."
+            )
+        if origin not in origins:
+            origins.append(origin)
+    return origins
+
+
+def configure_cors(app: Flask) -> None:
+    """Register CORS for /api/* according to ALLOWED_ORIGINS ([H3] Issue #77).
+
+    - empty (default): CORS is not registered, so only same-origin pages can
+      read API responses.
+    - "*": any origin may read responses, but credentials are never allowed.
+    - exact origins: only those origins, with credentials allowed.
+    """
+    origins = parse_allowed_origins(app.config.get("ALLOWED_ORIGINS"))
+    if origins is None:
+        logger.debug("CORS disabled: ALLOWED_ORIGINS is empty (same-origin only)")
+        return
+
+    # Credentials only for an explicit allow-list, never for "*".
+    supports_credentials = origins != "*"
+
+    try:
+        from flask_cors import CORS
+    except ImportError:
+        logger.warning(
+            "ALLOWED_ORIGINS is set but flask-cors is not installed; "
+            "cross-origin requests will be blocked by browsers."
+        )
+        return
+
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": origins}},
+        max_age=app.config.get("CORS_MAX_AGE", 86400),
+        supports_credentials=supports_credentials,
+        send_wildcard=origins == "*",
+        allow_headers=_CORS_ALLOW_HEADERS,
+        methods=_CORS_METHODS,
+    )
 
 
 def generate_csp_nonce() -> str:
