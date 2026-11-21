@@ -19,7 +19,6 @@ from werkzeug.security import generate_password_hash
 from app import create_app
 from app.auth import _active_admin_sessions, create_admin_session, revoke_admin_session
 from app.config import TestingConfig
-from app.db import get_db
 from app.services.consent_service import ConsentService
 from app.services.image_encryption_service import MAGIC_HEADER, ImageEncryptionService
 from app.services.person_service import PersonService
@@ -349,24 +348,7 @@ def test_e4_profile_page_displays_privacy_governance(client, dummy_face_jpeg, ap
 # E5: Session-Based Access Control & Admin Passcode (#57)
 # ==============================================================================
 
-class ProtectedTestingConfig(TestingConfig):
-    ADMIN_PASSCODE = "supersecretadmin123"
-
-
-@pytest.fixture
-def protected_client(tmp_path):
-    """Create Flask test client with ADMIN_PASSCODE enabled."""
-    class ProtectedTestingConfig(TestingConfig):
-        ADMIN_PASSCODE = "supersecretadmin123"
-        DATA_DIR = str(tmp_path / "data_prot")
-        DATABASE_PATH = str(tmp_path / "data_prot" / "test_prot.db")
-        UPLOAD_DIR = str(tmp_path / "data_prot" / "faces")
-
-    app = create_app(ProtectedTestingConfig)
-    with app.test_client() as c:
-        with app.app_context():
-            get_db()
-        yield c
+# `protected_client` fixture lives in tests/conftest.py (shared with #76 tests).
 
 
 def test_e5_open_mode_allows_actions_without_auth(client, dummy_face_jpeg):
