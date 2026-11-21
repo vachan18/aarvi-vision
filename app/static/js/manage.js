@@ -891,6 +891,18 @@
     });
   }
 
+  // Live updates from other tabs or devices (events.js, #84). Debounced so a
+  // burst of events (e.g. a batch enrolment) causes one reload.
+  let liveRefreshTimer = null;
+  function scheduleLiveRefresh() {
+    clearTimeout(liveRefreshTimer);
+    liveRefreshTimer = setTimeout(function () {
+      loadPeople(searchInput ? searchInput.value.trim() : '');
+    }, 500);
+  }
+  window.addEventListener('sse:person_created', scheduleLiveRefresh);
+  window.addEventListener('sse:database_updated', scheduleLiveRefresh);
+
   // Initial load
   loadPeople();
 })();

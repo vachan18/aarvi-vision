@@ -92,6 +92,14 @@ class Config:
     ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*")
     CORS_MAX_AGE = _env_int("CORS_MAX_AGE", 86400)
 
+    # Server-Sent Events limits ([I1] Issue #84). Every open /api/events stream
+    # holds one Gunicorn thread, so keep SSE_MAX_SUBSCRIBERS below the thread
+    # count (production runs 4 threads). 0 disables the cap.
+    SSE_MAX_SUBSCRIBERS = _env_int("SSE_MAX_SUBSCRIBERS", 2)
+    SSE_STREAM_MAX_SECONDS = _env_float("SSE_STREAM_MAX_SECONDS", 300.0)
+    SSE_HEARTBEAT_SECONDS = _env_float("SSE_HEARTBEAT_SECONDS", 15.0)
+    SSE_RETRY_MS = _env_int("SSE_RETRY_MS", 5000)
+
     # Remote API Key Authentication ([D7] Issue #48)
     API_KEY = os.environ.get("API_KEY", "").strip() or None
 
