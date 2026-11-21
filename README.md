@@ -255,6 +255,7 @@ pytest -v
 
 - **100% Local Execution:** No video frames, face embeddings, or speech synthesis are sent outside the local machine.
 - **Biometric Data Protection:** Reference photos are stored outside the public web root (`data/faces/`) and served only via protected endpoints with `Cache-Control: private, no-store`.
+- **Encrypted Photos at Rest:** Reference photos are encrypted with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`, independent of `SECRET_KEY`. **Back it up**: see [docs/photo-encryption.md](docs/photo-encryption.md).
 - **Informed Consent Enforcement:** The database enforces consent logging; profiles cannot be created without explicit consent affirmation.
 - **Cascade Deletion:** Deleting a person profile deletes all associated database rows, binary embeddings, and disk photo files.
 - **Probabilistic Assistance Guardrail:** The system explicitly frames expression predictions as probabilistic visual cues, not definitive psychological or emotional truth.
@@ -281,8 +282,9 @@ pytest -v
 Run the pre-configured production Docker container:
 ```bash
 docker build -t ai-person-recognition .
-docker run -d -p 5000:5000 --name ai-recognition ai-person-recognition
+docker run -d -p 5000:5000 -v iris-data:/app/data --name ai-recognition ai-person-recognition
 ```
+The `iris-data` volume keeps photos and the photo encryption key across restarts. For public deployments set `APP_ENV=production` and `ENCRYPTION_KEY` ([docs/photo-encryption.md](docs/photo-encryption.md)).
 
 ### Linking the Custom Domain (`vachaisoftware.indevs.in`)
 To connect your `vachaisoftware.indevs.in` domain:
@@ -321,6 +323,7 @@ Implemented under Parent Epic [#41](https://github.com/vachan18/ai-person-recogn
 - [docs/mixpanel-modern.md](docs/mixpanel-modern.md): Current Mixpanel Modern visual tokens, typography, spacing, shapes, and component specifications.
 - [docs/design.md](docs/design.md): Project-specific accessibility, assistive interaction, and AI feedback design standards.
 - [docs/architecture.md](docs/architecture.md): Complete system architecture, component breakdown, data flow, API endpoints, and Mermaid diagrams.
+- [docs/photo-encryption.md](docs/photo-encryption.md): Face photo encryption key: sources, backup, rotation, and v1 migration.
 - [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md): Quantitative benchmark data, test environment, threshold analysis, and accessibility audit.
 - [docs/project-report-outline.md](docs/project-report-outline.md): Comprehensive academic project report outline structured according to `MINI PROJECT HCB.pdf`.
 
