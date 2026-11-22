@@ -17,24 +17,19 @@ def test_theme_static_assets_served(client):
 
 def test_theme_toggle_markup_in_all_templates(client):
     """All main views (/, /register, /manage, /history) must include the theme-toggle button and theme.js script."""
-    for path in ("/", "/register", "/manage", "/history"):
+    for path in ("/", "/live", "/register", "/manage", "/history"):
         html = client.get(path).get_data(as_text=True)
-
-        # theme.js in <head>
         assert re.search(r'<script[^>]*src="/static/js/theme\.js"', html)
-
-        # theme-toggle button with accessibility attributes
         assert 'id="theme-toggle"' in html
-        assert 'class="theme-toggle"' in html
-        assert 'aria-label="Switch to dark theme"' in html
-        assert 'aria-pressed="true"' in html
-
-        # SVG icons for both sun and moon states
-        assert 'theme-toggle__icon--sun' in html
-        assert 'theme-toggle__icon--moon' in html
-
-        # header controls container
-        assert 'header-controls' in html
+        assert 'class="icon-btn theme-toggle"' in html
+        # Dark-first: the toggle names the action. It has no pressed state,
+        # because a changing label plus aria-pressed contradicts itself.
+        toggle = re.search(r'<button[^>]*id="theme-toggle"[^>]*>', html).group(0)
+        assert 'aria-label="Switch to light theme"' in toggle
+        assert "aria-pressed" not in toggle
+        assert 'class="icon icon--sun"' in html
+        assert 'class="icon icon--moon"' in html
+        assert 'class="topbar__actions"' in html
 
 
 def test_theme_js_features_and_security():

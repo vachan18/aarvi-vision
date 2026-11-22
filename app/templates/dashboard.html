@@ -1,400 +1,140 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import icon, page_header, brand_mark %}
 {% block title %}AARVI Dashboard{% endblock %}
 {% block robots %}<meta name="robots" content="index, follow">{% endblock %}
+{% block crumb %}Dashboard{% endblock %}
 
 {% block content %}
-<div class="page vision-command-center">
-  <!-- A. Product identity and privacy reassurance -->
-  <header class="command-header ds-card ds-card--flat">
-    <div class="command-header__intro">
-      <div class="ds-cluster">
-        <h1 id="page-title" class="ds-page-title">
-          <span class="brand-product-title">AARVI</span>
-          <span class="brand-product-sub">— A smarter way to see the world</span>
-          <span class="visually-hidden">Dashboard</span>
-        </h1>
-        <span class="ds-badge ds-badge--neutral" title="Faces are processed by AARVI itself and never sent to a third-party service">
-          Private processing
-          <span class="visually-hidden">: faces are processed by AARVI itself and never sent to a third-party service.</span>
-        </span>
-      </div>
-      <p class="lead ds-body">
-        <strong>AI-Powered Assistive Vision Technology</strong> — recognises the people you have registered and announces who is nearby by voice. People it does not know are announced as not recognized.
-      </p>
-    </div>
-
-    <!-- Recognition actions -->
-    <div class="command-header__meta">
-      <div class="ds-cluster">
-        <!-- Test Photo Upload Trigger -->
-        <div class="recognition-bar__upload">
-          <label for="upload-image-input" class="ds-btn ds-btn--sm ds-btn--secondary">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            Recognize from photo
-          </label>
-          <input type="file" id="upload-image-input" class="visually-hidden" accept="image/jpeg,image/png,image/webp" />
-        </div>
-
-        <!-- Continuous Recognition Mode Toggle -->
-        <label class="toggle-control" for="live-recognition-toggle" title="Recognize faces continuously while the camera is on">
-          <input type="checkbox" id="live-recognition-toggle" class="toggle-checkbox" disabled />
-          <span class="ds-supporting">Recognize continuously</span>
-        </label>
-
-        <!-- Save Snapshot Button & Auto-Save -->
-        <button type="button" class="ds-btn ds-btn--sm ds-btn--ghost" id="snapshot-btn" title="Save annotated snapshot image" disabled>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-          <span>Save Snapshot</span>
-        </button>
-        <label class="toggle-control" for="auto-snapshot-toggle" title="Automatically save snapshot image on high-confidence match">
-          <input type="checkbox" id="auto-snapshot-toggle" class="toggle-checkbox" />
-          <span class="ds-meta">Auto-save match</span>
-        </label>
-      </div>
-    </div>
-  </header>
-
-  <!-- Command Center Grid -->
-  <div class="layout command-layout">
-    <!-- B. Primary Monitoring Area (Dominant Viewport & Camera Stage) -->
-    <section class="card ds-card vision-workspace" aria-labelledby="camera-heading">
-      <div class="workspace-header ds-card__header">
-        <div class="workspace-header__title-group">
-          <h2 id="camera-heading" class="ds-card-title workspace-title">Camera view</h2>
-          <span class="ds-supporting workspace-subtitle">Faces are outlined when detected</span>
-        </div>
-        <div class="workspace-header__badges ds-cluster">
-          <span id="recognition-mode-badge" class="badge ds-badge ds-badge--neutral" role="status" aria-live="off">Ready to recognize</span>
-          <span id="processing-indicator" class="processing-indicator ds-badge ds-badge--accent" hidden role="status" aria-live="polite">Checking this view…</span>
-        </div>
-      </div>
-
-      <!-- Video Stage -->
-      <div class="stage" id="camera-stage">
-        <video id="camera-video" playsinline muted autoplay hidden aria-label="Live camera preview"></video>
-        <canvas id="camera-overlay" class="stage__overlay" aria-hidden="true" hidden></canvas>
-        
-        <!-- Camera Boot Calibration Animation HUD ([B9] Issue #22) -->
-        <div id="camera-boot-overlay" class="camera-boot-overlay" hidden aria-hidden="true">
-          <div class="camera-boot-scanline"></div>
-          <div class="camera-boot-grid"></div>
-          <div class="camera-boot-reticle">
-            <span class="reticle-corner reticle-corner--tl"></span>
-            <span class="reticle-corner reticle-corner--tr"></span>
-            <span class="reticle-corner reticle-corner--bl"></span>
-            <span class="reticle-corner reticle-corner--br"></span>
-            <span class="reticle-crosshair"></span>
-          </div>
-          <div class="camera-boot-hud">
-            <span class="boot-hud-line">Starting camera</span>
-            <span class="boot-hud-status">Getting your view ready…</span>
-          </div>
-        </div>
-
-        <!-- Camera Inactive / Standby Placeholder -->
-        <div class="stage__placeholder" id="camera-placeholder">
-          <div class="stage__placeholder-icon-wrap" aria-hidden="true">
-            <svg class="stage__icon" viewBox="0 0 48 48" focusable="false">
-              <rect x="4" y="12" width="30" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/>
-              <path d="M34 21l10-6v18l-10-6z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <p class="stage__title ds-h3" id="camera-placeholder-title">Camera is off <span class="visually-hidden">Camera is offline</span></p>
-          <p class="stage__text ds-supporting" id="camera-placeholder-desc">
-            Select <strong>Start camera</strong> when you’re ready. Your camera view stays on this device.
-          </p>
-        </div>
-      </div>
-
-      <!-- Camera Primary Controls Bar -->
-      <div class="workspace-toolbar ds-card__footer">
-        <div class="controls workspace-toolbar__stream ds-cluster">
-          <div class="status" id="camera-status" data-state="off" role="status" aria-live="polite" aria-atomic="true">
-            <svg class="status__icon status__icon--off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
-            <svg class="status__icon status__icon--starting" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
-            <svg class="status__icon status__icon--on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="currentColor"/></svg>
-            <svg class="status__icon status__icon--error" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 10v5M12 17.5v.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
-            <span id="camera-status-text" class="ds-supporting">Camera is off</span>
-          </div>
-
-          <div class="buttons ds-cluster">
-            <button type="button" class="btn btn--primary ds-btn ds-btn--primary" id="start-camera">Start camera</button>
-            <button type="button" class="btn ds-btn ds-btn--secondary" id="stop-camera" disabled>Stop camera</button>
-            
-            <div class="camera-device-select-wrapper">
-              <label for="camera-device-select" class="visually-hidden">Camera Device</label>
-              <select id="camera-device-select" class="form-select form-select--small camera-device-select ds-select" title="Select camera device">
-                <option value="">Default Camera</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Primary Recognition Action Trigger -->
-        <div class="recognition-bar workspace-toolbar__recognition">
-          <button type="button" class="btn btn--primary ds-btn ds-btn--primary" id="recognize-btn" disabled>
-            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/>
-              <line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" stroke-width="2"/>
-            </svg>
-            <span>Recognize Face</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Actionable Camera Error Banner -->
-      <p class="camera-error ds-alert-banner" id="camera-error" role="alert" hidden></p>
-
-      <!-- Unknown Face Grouping & Enrollment Suggestions ([C14] Issue #39) -->
-      <aside id="unknown-suggestion-banner" class="unknown-suggestion-card ds-card ds-card--flat" hidden aria-label="Enrollment suggestion">
-        <div class="unknown-suggestion-info">
-          <div id="unknown-suggestion-thumb-wrap">
-            <span class="unknown-suggestion-thumb-placeholder">&#128100;</span>
-          </div>
-          <div class="unknown-suggestion-text">
-            <p class="unknown-suggestion-title ds-h4">Frequent Unrecognized Visitor</p>
-            <p class="unknown-suggestion-sub ds-supporting" id="unknown-suggestion-detail">Seen 3 times recently. Would you like to register this person?</p>
-          </div>
-        </div>
-        <div class="unknown-suggestion-actions ds-cluster">
-          <label for="unknown-quick-name" class="visually-hidden">Person Name</label>
-          <input type="text" id="unknown-quick-name" class="form-input form-input--small unknown-quick-input ds-input" placeholder="Enter name..." />
-          <button type="button" class="btn btn--small btn--primary ds-btn ds-btn--sm ds-btn--primary" id="unknown-quick-enroll-btn">Register</button>
-          <button type="button" class="btn btn--small btn--ghost ds-btn ds-btn--sm ds-btn--ghost" id="unknown-dismiss-btn" aria-label="Dismiss recommendation">&times;</button>
-        </div>
-      </aside>
-    </section>
-
-    <!-- Side Command Panels -->
-    <div class="side command-sidebar ds-stack">
-      <!-- C. Recognition Information Panel (Strong Supporting Priority) -->
-      <section class="card ds-card observation-panel reveal-on-scroll" aria-labelledby="results-heading">
-        <div class="panel-header ds-card__header">
-          <div class="panel-header__title-group">
-            <h2 id="results-heading" class="ds-card-title panel-title">Recognition results</h2>
-          <span class="ds-supporting panel-subtitle">Latest scan</span>
-          </div>
-        </div>
-
-        <div id="recognition-announcement" class="visually-hidden" role="status" aria-live="polite">Ready for face recognition.</div>
-
-        <div class="ds-card__body ds-stack">
-          <!-- Primary Detected Observation -->
-          <div class="observation-summary ds-stack">
-            <!-- Identified Person Hero -->
-            <div class="observation-summary__item">
-              <span class="observation-summary__label ds-label">Identified Person</span>
-              <div id="result-person" class="observation-summary__value">
-                <span class="badge badge--neutral ds-badge ds-badge--neutral">Start the camera to begin</span>
-              </div>
-            </div>
-
-            <!-- Observed Facial Expression Estimate -->
-            <div class="observation-summary__item">
-              <span class="observation-summary__label ds-label">Visible expression estimate</span>
-              <div id="result-expression" class="observation-summary__value">
-                <span class="badge badge--neutral ds-badge ds-badge--neutral">Awaiting scan</span>
-              </div>
-            </div>
-
-            <div class="observation-summary__item">
-              <span class="observation-summary__label ds-label">Eye blink detection</span>
-              <div class="observation-summary__value ds-stack">
-                <label class="toggle-control" for="eye-blink-toggle">
-                  <input type="checkbox" id="eye-blink-toggle" class="toggle-checkbox" />
-                  <span class="ds-supporting">Detect blinks on this device</span>
-                </label>
-                <span class="ds-meta"><span id="eye-blink-count">0</span> blinks this camera session</span>
-                <span id="eye-blink-status" class="ds-supporting" role="status" aria-live="polite">
-                  Off. Enable blink detection to analyze the live camera locally.
-                </span>
-                <span class="ds-meta">Optional; blink counts remain in memory and are not saved.</span>
-              </div>
-            </div>
-
-            <!-- People in View Telemetry -->
-            <div class="observation-summary__item observation-summary__item--count" id="telemetry-people-widget" role="region" aria-label="People currently in view">
-              <span class="observation-summary__label ds-label">People in View</span>
-              <div class="telemetry-hud-count-wrap ds-cluster">
-                <span id="result-faces-count" class="observation-summary__count ds-metric-value">0</span>
-                <div class="telemetry-hud-breakdown ds-cluster" id="telemetry-hud-breakdown">
-                  <span class="telemetry-badge telemetry-badge--known ds-badge ds-badge--success" id="telemetry-known-badge" title="Recognized known persons">
-                    <span class="telemetry-badge__dot ds-status-indicator__dot" aria-hidden="true"></span>
-                    <span id="telemetry-known-count">0</span> recognized
-                  </span>
-                  <span class="telemetry-badge telemetry-badge--unknown ds-badge ds-badge--warning" id="telemetry-unknown-badge" title="Unrecognized visitors">
-                    <span class="telemetry-badge__dot ds-status-indicator__dot" aria-hidden="true"></span>
-                    <span id="telemetry-unknown-count">0</span> not recognized
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Visual Recognition Confidence Radial Meter ([C7] Issue #32) -->
-          <div class="confidence-dial-container" id="confidence-dial-container" role="region" aria-label="Match score from this scan">
-            <div class="confidence-dial-card ds-card ds-card--flat">
-              <div class="confidence-dial-header ds-card__header">
-                <span class="confidence-dial-title ds-h4">Match score</span>
-                <span id="confidence-zone-badge" class="badge badge--neutral ds-badge ds-badge--neutral">Waiting for a scan</span>
-              </div>
-              <div class="confidence-dial-body ds-card__body">
-                <div class="confidence-dial-svg-wrap">
-                  <svg class="confidence-dial-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-                    <circle class="confidence-dial-track" cx="60" cy="60" r="48" fill="none" stroke-width="10" />
-                    <circle class="confidence-dial-threshold" cx="60" cy="60" r="48" fill="none" stroke-width="10" stroke-dasharray="3 298" stroke-dashoffset="192" title="36.3% Match Cutoff" />
-                    <circle id="confidence-dial-ring" class="confidence-dial-ring" cx="60" cy="60" r="48" fill="none" stroke-width="10" stroke-dasharray="301.59" stroke-dashoffset="301.59" stroke-linecap="round" />
-                    <text id="confidence-dial-text" class="confidence-dial-text" x="60" y="65" text-anchor="middle">—</text>
-                    <text class="confidence-dial-subtext" x="60" y="77" text-anchor="middle">Similarity</text>
-                  </svg>
-                </div>
-                <p class="confidence-dial-legend ds-meta">Similarity compares this face with registered people; it isn’t a probability.</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Multi-Face Detailed Breakdown -->
-          <div id="faces-detail-container" class="faces-detail-container" hidden>
-            <h3 class="faces-detail-heading ds-h4">People in view</h3>
-            <div id="faces-detail-list" class="faces-detail-list"></div>
-          </div>
-
-          <!-- Live Emotion Probability Distribution -->
-          <div id="emotion-bars-container" class="emotion-bars-container" hidden>
-            <h3 class="emotion-bars-heading ds-h4">Expression estimate details</h3>
-            <div id="emotion-bars-list" class="emotion-bars-list"></div>
-          </div>
-
-          <!-- E. Secondary Diagnostics (Collapsible by Default) -->
-          <details class="diagnostics-panel" id="diagnostics-details">
-            <summary class="diagnostics-panel__summary ds-card__header">
-              <div class="ds-cluster">
-                <svg class="diagnostics-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
-                  <circle cx="12" cy="12" r="9"/>
-                  <path d="M12 8v4M12 16v.5" stroke-linecap="round"/>
-                </svg>
-                <span class="ds-h4">Technical Diagnostics</span>
-              </div>
-            </summary>
-            <div class="ds-card__body">
-              <dl class="results diagnostics-results">
-                <div class="results__row">
-                  <dt class="ds-supporting">Match Score</dt>
-                  <dd id="result-similarity" class="ds-meta">—</dd>
-                </div>
-                <div class="results__row">
-                  <dt class="ds-supporting">Inference Latency</dt>
-                  <dd id="result-latency" class="ds-meta">—</dd>
-                </div>
-              </dl>
-              <p class="hint hint--diagnostics ds-text-sm">
-                SFace cosine threshold: &ge; 0.363 for identity match. Observed expressions are probabilistic surface visual cues, not proof of internal affective state.
-              </p>
-            </div>
-          </details>
-        </div>
-      </section>
-
-      <!-- D. Voice Companion (Speech Feedback Controls & Lifecycle) -->
-      <section class="card ds-card voice-companion reveal-on-scroll" aria-labelledby="speech-heading">
-        <div class="panel-header ds-card__header">
-          <div class="panel-header__title-group">
-            <h2 id="speech-heading" class="ds-card-title panel-title">Speech feedback</h2>
-            <span class="ds-supporting panel-subtitle">Spoken updates for scan results</span>
-          </div>
-          <span id="speech-status-badge" class="badge ds-badge ds-badge--neutral" role="status" aria-live="polite">Voice feedback ready</span>
-        </div>
-
-        <div class="ds-card__body ds-stack">
-          <!-- Audio Waveform Visualizer -->
-          <div class="speech-waveform-wrapper" aria-hidden="true">
-            <div id="audio-waveform" class="audio-waveform">
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-              <span class="waveform-bar"></span>
-            </div>
-          </div>
-
-          <!-- Latest Spoken Message Box -->
-          <div class="speech-announcement-box ds-card ds-card--flat" aria-live="off">
-            <span class="speech-announcement-box__label ds-label">Latest update</span>
-            <p id="latest-announcement-text" class="speech-announcement-box__text ds-body">Start the camera to begin. Recognition updates will appear here.</p>
-          </div>
-
-          <!-- Companion Action Buttons -->
-          <div class="speech-actions ds-cluster">
-            <button type="button" class="btn btn--small ds-btn ds-btn--sm ds-btn--secondary" id="mute-speech-btn" aria-pressed="false">
-              <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" fill="currentColor"/></svg>
-              <span id="mute-btn-text">Mute voice</span>
-            </button>
-            <button type="button" class="btn btn--small btn--ghost ds-btn ds-btn--sm ds-btn--ghost" id="repeat-speech-btn" disabled>
-              <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" fill="currentColor"/></svg>
-              <span>Repeat announcement</span>
-            </button>
-          </div>
-
-          <!-- Speech Settings Dropdowns -->
-          <div class="speech-settings ds-stack">
-            <div class="speech-setting-group">
-              <label for="audio-mode-select" class="ds-label">Feedback mode:</label>
-              <select id="audio-mode-select" class="form-select form-select--small ds-select">
-                <option value="webspeech" selected>Spoken voice (default)</option>
-                <option value="aria">Screen reader announcements (Screen Reader Native (ARIA))</option>
-              </select>
-            </div>
-            <div class="speech-setting-group">
-              <label for="speech-rate-select" class="ds-label">Speech speed:</label>
-              <select id="speech-rate-select" class="form-select form-select--small ds-select">
-                <option value="0.8">Slower (0.8x)</option>
-                <option value="1.0" selected>Normal (1.0x)</option>
-                <option value="1.2">Faster (1.2x)</option>
-                <option value="1.5">Very fast (1.5x)</option>
-              </select>
-            </div>
-            <div class="speech-setting-group">
-              <label for="speech-cooldown-select" class="ds-label">Repeat cooldown:</label>
-              <select id="speech-cooldown-select" class="form-select form-select--small ds-select">
-                <option value="4000">4 seconds</option>
-                <option value="6000" selected>6 seconds</option>
-                <option value="10000">10 seconds</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Auditory Chimes & Sound Feedback Settings ([C15] Issue #40) -->
-          <div class="audio-controls-group ds-cluster">
-            <label class="toggle-control" for="toggle-chimes-enabled" title="Play synthesized audio chimes when people are recognized">
-              <input type="checkbox" id="toggle-chimes-enabled" class="toggle-checkbox" checked />
-              <span class="ds-supporting">Audio Chimes</span>
-            </label>
-            <label for="chime-volume-slider" class="visually-hidden">Chime Volume</label>
-            <input type="range" id="chime-volume-slider" class="audio-volume-slider" min="0" max="1" step="0.05" value="0.7" title="Chime volume" />
-          </div>
-
-          <p class="hint ds-text-sm">
-            Spoken announcements describe visible facial cues as probabilistic estimates, not definitive emotional states.
-          </p>
-        </div>
-      </section>
-    </div>
+<header class="welcome">
+  <div class="welcome__text">
+    <p class="page-header__eyebrow">{{ icon('sparkles', 'icon--sm') }}<span id="dashboard-date">Overview</span></p>
+    <h1 id="page-title" class="welcome__title">
+      <span class="brand-product-title">AARVI</span>
+      <span class="welcome__tagline">A smarter way to see the world.</span>
+      <span class="visually-hidden">Dashboard</span>
+    </h1>
+    <p class="page-header__lead"><strong>AI-powered assistive vision.</strong> AARVI recognises the people you have registered and announces who is nearby by voice. People it does not know are announced as not recognized.</p>
   </div>
+  <div class="page-header__actions">
+    <a class="btn btn--primary btn--lg" href="{{ url_for('pages.live_vision') }}">{{ icon('scan-face') }}Open Live Vision</a>
+    <a class="btn btn--secondary btn--lg" href="{{ url_for('pages.register_person') }}">{{ icon('user-plus') }}Register a person</a>
+  </div>
+</header>
+
+<p id="dashboard-error" class="alert alert--danger" role="alert" hidden>{{ icon('alert-triangle') }}<span id="dashboard-error-text">Some dashboard data could not be loaded.</span></p>
+
+<!-- Recognition metrics -->
+<section class="panel metric-grid dashboard-metrics" aria-label="Recognition metrics" aria-busy="true" id="dashboard-metrics">
+  <div class="metric">
+    <span class="metric__label">{{ icon('scan-line') }}Recognitions today</span>
+    <span class="metric__value" id="dash-today">—</span>
+    <span class="metric__meta" id="dash-today-meta">Loading…</span>
+  </div>
+  <div class="metric">
+    <span class="metric__label">{{ icon('users') }}Registered people</span>
+    <span class="metric__value" id="dash-people">—</span>
+    <span class="metric__meta"><a href="{{ url_for('pages.manage_people') }}">Manage people</a></span>
+  </div>
+  <div class="metric">
+    <span class="metric__label">{{ icon('user-check') }}Known vs unknown</span>
+    <span class="metric__value"><span id="dash-known">—</span><span class="metric__value-sep" aria-hidden="true"> / </span><span id="dash-unknown" class="metric__value-muted">—</span></span>
+    <span class="metric__meta" id="dash-known-meta">All recorded sightings</span>
+  </div>
+  <div class="metric">
+    <span class="metric__label">{{ icon('gauge') }}Average match score</span>
+    <span class="metric__value" id="dash-confidence">—</span>
+    <span class="metric__meta" id="dash-confidence-meta">Today’s recognitions</span>
+  </div>
+</section>
+
+<div class="dashboard-grid">
+  <!-- Live Vision preview -->
+  <section class="panel panel--flush vision-preview" aria-labelledby="vision-preview-title">
+    <div class="vision-preview__stage" aria-hidden="true">
+      <div class="vision-preview__frame">
+        <span class="reticle-corner reticle-corner--tl"></span>
+        <span class="reticle-corner reticle-corner--tr"></span>
+        <span class="reticle-corner reticle-corner--bl"></span>
+        <span class="reticle-corner reticle-corner--br"></span>
+        {{ brand_mark('vision-preview__mark') }}
+      </div>
+    </div>
+    <div class="vision-preview__body">
+      <div>
+        <p class="eyebrow">Live Vision</p>
+        <h2 id="vision-preview-title" class="vision-preview__title">Camera workspace</h2>
+        <p class="text-2">Start the camera to recognise people in view and hear who is nearby. The camera only runs while Live Vision is open.</p>
+      </div>
+      <div class="vision-preview__last">
+        <span class="eyebrow">Last sighting</span>
+        <div id="dash-last-sighting" class="last-sighting"><span class="muted">Loading…</span></div>
+      </div>
+      <ul class="capability-list" id="dash-capabilities" aria-label="Capabilities reported by the server">
+        <li class="muted">Checking capabilities…</li>
+      </ul>
+      <a class="btn btn--primary" href="{{ url_for('pages.live_vision') }}">{{ icon('video') }}Start Live Vision</a>
+    </div>
+  </section>
+
+  <!-- Recognition activity -->
+  <section class="panel activity-panel" aria-labelledby="activity-title">
+    <div class="panel__head">
+      <div>
+        <h2 id="activity-title" class="panel__title">Recognition activity</h2>
+        <p class="panel__subtitle">Most recent sightings</p>
+      </div>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('pages.history') }}">View history{{ icon('arrow-right', 'icon--sm') }}</a>
+    </div>
+    <ol class="activity-list" id="dash-activity" aria-busy="true">
+      <li class="activity-item activity-item--skeleton" aria-hidden="true"><span class="skeleton activity-skeleton"></span></li>
+      <li class="activity-item activity-item--skeleton" aria-hidden="true"><span class="skeleton activity-skeleton"></span></li>
+      <li class="activity-item activity-item--skeleton" aria-hidden="true"><span class="skeleton activity-skeleton"></span></li>
+    </ol>
+    <div class="empty" id="dash-activity-empty" hidden>
+      <div class="empty__icon">{{ icon('history', 'icon--lg') }}</div>
+      <p class="empty__title">No sightings yet</p>
+      <p class="empty__text">Recognitions from Live Vision will appear here.</p>
+    </div>
+  </section>
+</div>
+
+<div class="dashboard-grid dashboard-grid--even">
+  <!-- System health -->
+  <section class="panel" aria-labelledby="health-title">
+    <div class="panel__head">
+      <div>
+        <h2 id="health-title" class="panel__title">System health</h2>
+        <p class="panel__subtitle">Reported by this AARVI server</p>
+      </div>
+      <span class="badge badge--neutral" id="dash-health-badge">Checking…</span>
+    </div>
+    <ul class="health-list" id="dash-health" aria-busy="true">
+      <li class="health-item"><span class="muted">Checking models and services…</span></li>
+    </ul>
+    <div class="panel__foot">
+      <span class="muted text-sm" id="dash-version">Version {{ config.APP_VERSION }}</span>
+      <a class="btn btn--ghost btn--sm" href="{{ url_for('pages.diagnostics') }}">Open system health{{ icon('arrow-right', 'icon--sm') }}</a>
+    </div>
+  </section>
+
+  <!-- Local processing -->
+  <section class="panel privacy-panel" aria-labelledby="privacy-title">
+    <div class="panel__head">
+      <div>
+        <h2 id="privacy-title" class="panel__title">Local processing</h2>
+        <p class="panel__subtitle">How AARVI handles faces</p>
+      </div>
+      <span class="badge badge--success">On-device</span>
+    </div>
+    <ul class="privacy-list">
+      <li>{{ icon('shield-check') }}<div><strong>Faces never leave AARVI.</strong><span>Camera frames are analysed by AARVI on the computer or server where it runs, never by a third-party service.</span></div></li>
+      <li>{{ icon('lock') }}<div><strong>Photos are encrypted at rest.</strong><span>Reference photos are stored encrypted in the local database.</span></div></li>
+      <li>{{ icon('user-check') }}<div><strong>Consent before enrolment.</strong><span>People are registered only with their consent, and guest profiles can expire automatically.</span></div></li>
+    </ul>
+  </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/camera.js') }}" defer></script>
-<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/recognition.js') }}" defer></script>
-<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/eye_blink.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 {% endblock %}

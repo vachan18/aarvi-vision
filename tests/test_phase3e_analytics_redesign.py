@@ -48,70 +48,50 @@ def test_phase3e_analytics_page_composition_elements(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # 1. Header & Lead
-    assert "Analytics &amp; Insights Dashboard" in html or "Analytics & Insights Dashboard" in html
-    assert 'id="page-title"' in html
+    # Header: plain wording, no internal milestone names
+    assert re.search(r'<h1 id="page-title"[^>]*>Analytics</h1>', html)
     assert "Operational Intelligence" not in html
     assert "Phase 7" not in html
-    assert "facial-expression estimates" in html
+    assert "expression estimates" in html
     assert 'id="refresh-analytics-btn"' in html
     assert 'id="export-all-presence-btn"' in html
 
-    # 2. Overview Metrics Cards
-    assert 'id="card-total-recognitions"' in html
-    assert 'id="metric-total-recognitions"' in html
-    assert 'id="metric-total-change"' in html
-    assert "Total facial scans processed today" in html
-
-    assert 'id="card-unique-people"' in html
-    assert 'id="metric-unique-people"' in html
-    assert 'id="metric-unique-change"' in html
-    assert "Distinct individuals recognized in front of camera" in html
-
-    assert 'id="card-avg-confidence"' in html
-    assert 'id="metric-avg-confidence"' in html
-    assert 'id="metric-confidence-change"' in html
-    assert "Mean SFace cosine certainty across identified faces" in html
-
+    # Metric cards with a comparison to yesterday
+    for card, value, change in (("card-total-recognitions", "metric-total-recognitions", "metric-total-change"),
+                                ("card-unique-people", "metric-unique-people", "metric-unique-change"),
+                                ("card-avg-confidence", "metric-avg-confidence", "metric-confidence-change")):
+        assert f'id="{card}"' in html and f'id="{value}"' in html and f'id="{change}"' in html
+    assert "Recognition events today" in html
+    assert "People recognized today" in html
+    assert "Average recorded score" in html
     assert 'id="card-peak-hour"' in html
     assert 'id="metric-peak-hour"' in html
     assert 'id="metric-peak-count"' in html
-    assert "Time interval with highest concentration of sightings" in html
+    assert "Busiest hour today (UTC)" in html
 
-    # 3. Data Visualisations & Neutral Terminology
-    assert "Observed Expression Distribution" in html
-    assert "Observed Facial Expression Breakdown" in html
+    # Expression distribution with range filters and a disclaimer
+    assert "Expression estimates" in html
     assert 'id="expression-donut-svg"' in html
     assert 'id="donut-segments"' in html
     assert 'id="expression-donut-total"' in html
     assert 'id="expression-breakdown-list"' in html
-    assert 'data-range="today"' in html
-    assert 'data-range="7d"' in html
-    assert 'data-range="30d"' in html
-    assert 'data-range="all"' in html
-    assert "Observed expressions are probabilistic visual estimates based on surface facial features" in html
+    for value in ("today", "7d", "30d", "all"):
+        assert f'data-range="{value}"' in html
     assert 'id="analytics-expression-disclaimer"' in html
+    assert "They don’t establish how a person feels" in html
 
-    # 4. Latency Trends Graph
-    assert "System Latency Trends" in html
-    assert 'id="realtime-fps-badge"' in html
-    assert 'id="latency-avg-badge"' in html
-    assert 'id="latency-trend-svg"' in html
-    assert 'id="latency-detect-path"' in html
-    assert 'id="latency-total-path"' in html
-    assert 'id="latency-data-points"' in html
-    assert 'id="stat-avg-detection"' in html
-    assert 'id="stat-avg-recognition"' in html
-    assert 'id="stat-latency-spikes"' in html
+    # Processing speed
+    assert "Processing speed" in html
+    for element_id in ("realtime-fps-badge", "latency-avg-badge", "latency-trend-svg", "latency-detect-path",
+                       "latency-total-path", "latency-data-points", "stat-avg-detection", "stat-avg-recognition",
+                       "stat-latency-spikes"):
+        assert f'id="{element_id}"' in html, element_id
 
-    # 5. Presence & Interaction Timeline
-    assert "Person Interaction Timeline &amp; Presence" in html or "Person Interaction Timeline & Presence" in html
-    assert 'id="presence-person-select"' in html
-    assert 'id="presence-search-input"' in html
-    assert 'id="presence-person-detail-banner"' in html
-    assert 'id="presence-table"' in html
-    assert 'id="presence-table-body"' in html
-    assert 'id="presence-empty-state"' in html
+    # Per-person presence
+    assert "Registered-person activity" in html
+    for element_id in ("presence-person-select", "presence-search-input", "presence-person-detail-banner",
+                       "presence-table", "presence-table-body", "presence-empty-state"):
+        assert f'id="{element_id}"' in html, element_id
 
 
 def test_phase3e_analytics_strict_csp_compliance(client):

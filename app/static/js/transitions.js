@@ -19,7 +19,7 @@
    * @returns {boolean}
    */
   function prefersReducedMotion() {
-    return !!(
+    return document.documentElement.getAttribute('data-motion') === 'reduce' || !!(
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );

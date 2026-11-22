@@ -273,24 +273,16 @@ def test_register_page_has_wizard_ui_elements(client):
     resp = client.get("/register")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    # Multi-slot grid and cards
-    assert 'class="enrollment-slots-grid"' in html
+    assert 'class="slot-grid' in html
     assert 'id="slot-card-0"' in html
     assert 'id="slot-card-1"' in html
     assert 'id="slot-card-2"' in html
     assert 'id="slot-card-3"' in html
-    assert "Frontal (0°)" in html
-    assert "Slight Left (~15°)" in html
-    assert "Slight Right (~15°)" in html
-    assert "Smile / Expression" in html
-
-    # Progress and batch elements
+    for pose in ("Frontal", "Slight left", "Slight right", "Smile"):
+        assert pose in html
     assert 'id="enrollment-progress"' in html
     assert 'id="coverage-badge"' in html
     assert 'id="batch-upload-input"' in html
-
-    # Live studio modal
     assert 'id="camera-studio-modal"' in html
     assert 'id="studio-camera-video"' in html
     assert 'id="snap-photo-btn"' in html

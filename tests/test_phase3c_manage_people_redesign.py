@@ -29,62 +29,40 @@ def test_phase3c_manage_page_composition_elements(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # 1. Heading and description
-    assert 'id="page-title"' in html
-    assert "Manage People" in html
-    assert "Biometric Identity Library" in html
+    # Header and actions
+    assert re.search(r'<h1 id="page-title"[^>]*>Manage people</h1>', html)
     assert 'id="export-backup-btn"' in html
     assert 'id="open-restore-modal-btn"' in html
     assert 'id="open-batch-modal-btn"' in html
 
-    # 2. Compact summary metrics
+    # Summary metrics, including the encryption status
     assert 'id="metric-total-enrolled"' in html
     assert 'id="metric-standard-profiles"' in html
     assert 'id="metric-guest-profiles"' in html
+    assert "Photo protection" in html
 
-    # 3. Search and filtering toolbar
+    # Search, filter and sort
+    assert 'role="search"' in html
     assert 'id="search-input"' in html
     assert 'id="clear-search-btn"' in html
     assert 'id="filter-type-select"' in html
     assert 'id="sort-by-select"' in html
     assert 'id="people-count"' in html
 
-    # 4. People directory containers
+    # Loading, empty, no-results and grid states
     assert 'id="loading-state"' in html
     assert 'id="empty-state"' in html
     assert 'id="no-results-state"' in html
     assert 'id="people-grid"' in html
 
-    # 5. Profile details & editing modal
-    assert 'id="edit-modal"' in html
-    assert 'id="edit-modal-title"' in html
-    assert 'id="edit-name-form"' in html
-    assert 'id="edit-person-id"' in html
-    assert 'id="edit-person-name"' in html
-    assert 'id="save-name-btn"' in html
-
-    # 6. Image replacement modal
-    assert 'id="replace-photo-modal"' in html
-    assert 'id="replace-photo-title"' in html
-    assert 'id="replace-photo-form"' in html
-    assert 'id="replace-image-file"' in html
-    assert 'id="save-photo-btn"' in html
-
-    # 7. Clearly distinguished destructive deletion confirmation modal
-    assert 'id="delete-modal"' in html
-    assert 'id="delete-modal-title"' in html
-    assert 'id="delete-person-name"' in html
-    assert 'id="cancel-delete-btn"' in html
-    assert 'id="confirm-delete-btn"' in html
+    # Edit, replace-photo, delete, restore and batch dialogs
+    for element_id in ("edit-modal", "edit-modal-title", "edit-name-form", "edit-person-id", "edit-person-name",
+                       "save-name-btn", "replace-photo-modal", "replace-photo-title", "replace-photo-form",
+                       "replace-image-file", "save-photo-btn", "delete-modal", "delete-modal-title",
+                       "delete-person-name", "cancel-delete-btn", "confirm-delete-btn", "restore-modal",
+                       "restore-backup-form", "backup-file-input", "batch-modal", "batch-form", "batch-file-input"):
+        assert f'id="{element_id}"' in html, element_id
     assert 'modal-card--danger' in html
-
-    # 8. Backup & Restoration and Batch modals
-    assert 'id="restore-modal"' in html
-    assert 'id="restore-backup-form"' in html
-    assert 'id="backup-file-input"' in html
-    assert 'id="batch-modal"' in html
-    assert 'id="batch-form"' in html
-    assert 'id="batch-file-input"' in html
 
 
 def test_phase3c_manage_page_strict_csp_compliance(client):

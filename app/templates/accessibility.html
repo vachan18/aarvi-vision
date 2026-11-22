@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, page_header %}
+{% block title %}Voice &amp; Accessibility{% endblock %}
+{% block crumb %}Voice &amp; accessibility{% endblock %}
+
+{% macro choice(name, value, label, checked=false) -%}
+<label><input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}><span>{{ label }}</span></label>
+{%- endmacro %}
+
+{% block content %}
+{{ page_header('Settings', 'Voice & accessibility', 'Choose how AARVI speaks and how it looks. Settings are saved in this browser and apply on every page straight away.', 'accessibility') }}
+
+<p id="settings-status" class="visually-hidden" role="status" aria-live="polite"></p>
+
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="Settings sections">
+    <a href="#voice">{{ icon('volume-2', 'icon--sm') }}Voice feedback</a>
+    <a href="#repeat">{{ icon('rotate-ccw', 'icon--sm') }}Announcements</a>
+    <a href="#sound">{{ icon('zap', 'icon--sm') }}Sounds</a>
+    <a href="#display">{{ icon('type', 'icon--sm') }}Display</a>
+  </nav>
+
+  <div class="settings-sections">
+    <section class="panel settings-section" id="voice" aria-labelledby="voice-title">
+      <div class="panel__head">
+        <div>
+          <h2 id="voice-title" class="panel__title">Voice feedback</h2>
+          <p class="panel__subtitle">How recognition results are announced</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="mode-label">Feedback mode</p>
+          <p class="settings-row__hint">Use screen reader announcements if you already use NVDA, JAWS, VoiceOver or TalkBack, so AARVI doesn’t talk over it.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-labelledby="mode-label" data-setting="ai_person_audio_mode">
+          {{ choice('audio-mode', 'webspeech', 'Spoken voice', true) }}
+          {{ choice('audio-mode', 'aria', 'Screen reader') }}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="rate-label">Speech speed</p>
+          <p class="settings-row__hint">Applies to spoken announcements in Live Vision.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-labelledby="rate-label" data-setting="ai_person_speech_rate">
+          {{ choice('speech-rate', '0.8', 'Slower') }}
+          {{ choice('speech-rate', '1.0', 'Normal', true) }}
+          {{ choice('speech-rate', '1.2', 'Faster') }}
+          {{ choice('speech-rate', '1.5', 'Very fast') }}
+        </div>
+      </div>
+      <div class="settings-row settings-row--action">
+        <div class="settings-row__text">
+          <p class="settings-row__label">Preview</p>
+          <p class="settings-row__hint" id="voice-preview-hint">Hear a sample announcement at the chosen speed.</p>
+        </div>
+        <button type="button" class="btn btn--secondary" id="voice-preview-btn" aria-describedby="voice-preview-hint">{{ icon('play', 'icon--sm') }}Play sample</button>
+      </div>
+    </section>
+
+    <section class="panel settings-section" id="repeat" aria-labelledby="repeat-title">
+      <div class="panel__head">
+        <div>
+          <h2 id="repeat-title" class="panel__title">Repeat announcements</h2>
+          <p class="panel__subtitle">Avoid hearing the same name over and over</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="cooldown-label">Repeat cooldown</p>
+          <p class="settings-row__hint">The same person is announced again only after this much time.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-labelledby="cooldown-label" data-setting="ai_person_speech_cooldown">
+          {{ choice('speech-cooldown', '4000', '4 s') }}
+          {{ choice('speech-cooldown', '6000', '6 s', true) }}
+          {{ choice('speech-cooldown', '10000', '10 s') }}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label">Hear the last announcement again</p>
+          <p class="settings-row__hint">In Live Vision, press <kbd>R</kbd> or use the Repeat button. Press <kbd>M</kbd> to mute or unmute.</p>
+        </div>
+        <a class="btn btn--ghost" href="{{ url_for('pages.live_vision') }}">Open Live Vision{{ icon('arrow-right', 'icon--sm') }}</a>
+      </div>
+    </section>
+
+    <section class="panel settings-section" id="sound" aria-labelledby="sound-title">
+      <div class="panel__head">
+        <div>
+          <h2 id="sound-title" class="panel__title">Sounds</h2>
+          <p class="panel__subtitle">Short tones that play alongside announcements</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label">Recognition chimes</p>
+          <p class="settings-row__hint">A rising tone for known people and a softer tone for people AARVI doesn’t know. Also controls the intro’s sound.</p>
+        </div>
+        <label class="switch" for="toggle-chimes-enabled">
+          <input type="checkbox" id="toggle-chimes-enabled" class="toggle-checkbox" role="switch" checked />
+          <span class="visually-hidden">Recognition chimes</span>
+        </label>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <label class="settings-row__label" for="chime-volume-slider">Chime volume</label>
+          <p class="settings-row__hint">Output: <output id="chime-volume-output" for="chime-volume-slider">70%</output></p>
+        </div>
+        <div class="settings-row__control">
+          <input type="range" id="chime-volume-slider" min="0" max="1" step="0.05" value="0.7" />
+          <button type="button" class="btn btn--ghost btn--sm" id="chime-preview-btn">{{ icon('volume-2', 'icon--sm') }}Test</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel settings-section" id="display" aria-labelledby="display-title">
+      <div class="panel__head">
+        <div>
+          <h2 id="display-title" class="panel__title">Display</h2>
+          <p class="panel__subtitle">Text size, theme, contrast and motion</p>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="text-size-label">Text size</p>
+          <p class="settings-row__hint">Scales all text and controls in AARVI.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-labelledby="text-size-label" data-pref="ai_person_text_size">
+          {{ choice('text-size', 'default', 'Default', true) }}
+          {{ choice('text-size', 'large', 'Large') }}
+          {{ choice('text-size', 'larger', 'Larger') }}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="theme-label">Theme</p>
+          <p class="settings-row__hint">AARVI is designed dark-first. Light theme meets the same contrast targets.</p>
+        </div>
+        <div class="segmented" role="radiogroup" aria-labelledby="theme-label" data-theme-setting>
+          {{ choice('theme', 'dark', 'Dark', true) }}
+          {{ choice('theme', 'light', 'Light') }}
+          {{ choice('theme', 'system', 'Match system') }}
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="contrast-label">High contrast</p>
+          <p class="settings-row__hint">Stronger text, borders and focus outlines.</p>
+        </div>
+        <label class="switch" for="contrast-toggle">
+          <input type="checkbox" id="contrast-toggle" role="switch" aria-labelledby="contrast-label" data-pref-switch="ai_person_contrast" data-on="high" data-off="standard" />
+        </label>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row__text">
+          <p class="settings-row__label" id="motion-label">Reduce motion</p>
+          <p class="settings-row__hint">Turns off animations, the particle intro and page transitions. Your system setting is always respected too.</p>
+        </div>
+        <label class="switch" for="motion-toggle">
+          <input type="checkbox" id="motion-toggle" role="switch" aria-labelledby="motion-label" data-pref-switch="ai_person_motion" data-on="reduce" data-off="system" />
+        </label>
+      </div>
+      <div class="settings-preview" aria-hidden="true">
+        <span class="eyebrow">Preview</span>
+        <p class="settings-preview__title">Mira is nearby</p>
+        <p class="text-2">Recognized with a high match score. Announced by voice.</p>
+        <div class="cluster"><span class="badge badge--success">Known</span><span class="badge badge--warning">Unknown</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+{% endblock %}

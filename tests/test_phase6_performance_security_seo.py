@@ -19,29 +19,19 @@ def test_seo_meta_tags_present_on_dashboard(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # Robots meta tag must allow indexing on public landing
     assert '<meta name="robots" content="index, follow">' in html
-
-    # Canonical URL tag
     assert '<link rel="canonical" href=' in html
-
-    # Open Graph meta tags
     assert '<meta property="og:site_name"' in html
     assert '<meta property="og:type" content="website">' in html
     assert '<meta property="og:title"' in html
     assert '<meta property="og:description"' in html
     assert '<meta property="og:url"' in html
     assert '<meta property="og:image"' in html
-
-    # Twitter Card tags
     assert '<meta name="twitter:card" content="summary_large_image">' in html
     assert '<meta name="twitter:title"' in html
     assert '<meta name="twitter:description"' in html
     assert '<meta name="twitter:image"' in html
-
-    # Font loading performance: prefetch and preconnect
-    assert '<link rel="dns-prefetch" href="https://fonts.googleapis.com">' in html
-    assert '<link rel="dns-prefetch" href="https://fonts.gstatic.com">' in html
+    # preconnect also resolves DNS, so the redesign dropped the separate dns-prefetch hints.
     assert '<link rel="preconnect" href="https://fonts.googleapis.com">' in html
     assert '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' in html
 

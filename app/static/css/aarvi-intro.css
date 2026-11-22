@@ -1,0 +1,278 @@
+/* ==========================================================================
+   AARVI cinematic intro overlay (see app/static/js/aarvi_intro.js).
+   Every rule is scoped to .aarvi-intro so no global styles are touched.
+   ========================================================================== */
+
+html.aarvi-intro-open {
+  overflow: hidden;
+}
+
+.aarvi-intro {
+  --ai-bg: #050914;
+  --ai-bg-2: #091525;
+  --ai-cyan: #38DDF2;
+  --ai-teal: #28C7C1;
+  --ai-text: #F4F8FC;
+  --ai-text-2: #8FA6B9;
+  --ai-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  background: var(--ai-bg);
+  color: var(--ai-text);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  opacity: 1;
+  transform-origin: 50% 45%;
+  transition: opacity 0.45s var(--ai-ease), transform 0.45s var(--ai-ease);
+  contain: strict;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.aarvi-intro.is-leaving {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+
+.aarvi-intro.is-skipping {
+  transition-duration: 0.22s;
+}
+
+.aarvi-intro__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Understated HUD labels ------------------------------------------- */
+.aarvi-intro__hud {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.aarvi-intro__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  color: var(--ai-text-2);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.aarvi-intro__label::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ai-cyan);
+  box-shadow: 0 0 8px rgba(56, 221, 242, 0.55);
+}
+
+.aarvi-intro.is-hud-1 .aarvi-intro__label--1,
+.aarvi-intro.is-hud-2 .aarvi-intro__label--2 {
+  opacity: 0.85;
+  transform: none;
+}
+
+.aarvi-intro.is-hud-off .aarvi-intro__label {
+  opacity: 0;
+}
+
+/* --- Brand reveal ----------------------------------------------------- */
+.aarvi-intro__brand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.4vh, 24px);
+  padding: 0 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.aarvi-intro__mark {
+  width: clamp(76px, 14vmin, 132px);
+  height: clamp(76px, 14vmin, 132px);
+  opacity: 0;
+  filter: drop-shadow(0 0 14px rgba(56, 221, 242, 0.25));
+  transition: opacity 0.7s ease 0.1s;
+}
+
+.aarvi-intro__wordmark {
+  margin: 0 -0.34em 0 0; /* balance trailing letter-spacing */
+  font-size: clamp(2.5rem, 8vw, 4.75rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.34em;
+  color: var(--ai-text);
+}
+
+.aarvi-intro__letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.18em);
+  filter: blur(6px);
+  transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.55s ease;
+}
+
+.aarvi-intro__letter:nth-child(2) { transition-delay: 0.05s; }
+.aarvi-intro__letter:nth-child(3) { transition-delay: 0.1s; }
+.aarvi-intro__letter:nth-child(4) { transition-delay: 0.15s; }
+.aarvi-intro__letter:nth-child(5) { transition-delay: 0.2s; }
+
+.aarvi-intro__accent {
+  display: block;
+  width: 40px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ai-teal), var(--ai-cyan));
+  transform: scaleX(0);
+  transition: transform 0.6s var(--ai-ease) 0.3s;
+}
+
+.aarvi-intro__tagline {
+  margin: 0;
+  font-size: clamp(0.875rem, 2.2vw, 1.0625rem);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--ai-text-2);
+  opacity: 0;
+  transition: opacity 0.6s ease 0.35s;
+}
+
+.aarvi-intro.is-brand .aarvi-intro__mark,
+.aarvi-intro.is-brand .aarvi-intro__tagline {
+  opacity: 1;
+}
+
+.aarvi-intro.is-brand .aarvi-intro__letter {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+.aarvi-intro.is-brand .aarvi-intro__accent {
+  transform: scaleX(1);
+}
+
+/* --- Skip control ----------------------------------------------------- */
+.aarvi-intro__skip {
+  position: absolute;
+  right: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(143, 166, 185, 0.4);
+  border-radius: 999px;
+  background: rgba(9, 21, 37, 0.65);
+  color: var(--ai-text);
+  font: inherit;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.aarvi-intro__skip:hover {
+  border-color: var(--ai-cyan);
+  background: rgba(9, 21, 37, 0.9);
+}
+
+.aarvi-intro__skip:focus-visible {
+  outline: 2px solid var(--ai-cyan);
+  outline-offset: 3px;
+}
+
+/* --- Sound toggle ----------------------------------------------------- */
+.aarvi-intro__sound {
+  position: absolute;
+  left: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px solid rgba(143, 166, 185, 0.4);
+  border-radius: 999px;
+  background: rgba(9, 21, 37, 0.65);
+  color: var(--ai-text);
+  font: inherit;
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.aarvi-intro__sound[hidden] {
+  display: none;
+}
+
+.aarvi-intro__sound:hover {
+  border-color: var(--ai-cyan);
+  background: rgba(9, 21, 37, 0.9);
+}
+
+.aarvi-intro__sound:focus-visible {
+  outline: 2px solid var(--ai-cyan);
+  outline-offset: 3px;
+}
+
+.aarvi-intro__sound-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.aarvi-intro__sound-waves { display: none; }
+.aarvi-intro__sound.is-on { color: var(--ai-cyan); border-color: rgba(56, 221, 242, 0.55); }
+.aarvi-intro__sound.is-on .aarvi-intro__sound-waves { display: inline; }
+.aarvi-intro__sound.is-on .aarvi-intro__sound-mute { display: none; }
+
+/* --- Static (reduced motion / Save-Data / no canvas) ------------------- */
+.aarvi-intro.is-static .aarvi-intro__mark,
+.aarvi-intro.is-static .aarvi-intro__letter,
+.aarvi-intro.is-static .aarvi-intro__accent,
+.aarvi-intro.is-static .aarvi-intro__tagline {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aarvi-intro,
+  .aarvi-intro.is-leaving {
+    transform: none;
+  }
+
+  .aarvi-intro__letter,
+  .aarvi-intro__label {
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .aarvi-intro__hud { left: 16px; }
+  .aarvi-intro__skip { right: 16px; }
+  .aarvi-intro__sound { left: 16px; }
+  .aarvi-intro__label { font-size: 0.625rem; letter-spacing: 0.18em; }
+}
+
+@media (forced-colors: active) {
+  .aarvi-intro__skip,
+  .aarvi-intro__sound { border-color: ButtonText; }
+}

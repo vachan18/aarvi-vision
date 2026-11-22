@@ -73,13 +73,16 @@
       const data = await resp.json();
 
       if (resp.status === 200 && data.status === 'ok') {
+        // Show only what the server reports; never substitute guessed values.
         const env = data.environment || {};
-        if (pythonVal) pythonVal.textContent = env.python || '3.12';
-        if (opencvVal) opencvVal.textContent = env.opencv || '4.13.0';
-        if (osVal) osVal.textContent = env.os || 'Windows';
+        if (pythonVal) pythonVal.textContent = env.python || 'Not reported';
+        if (opencvVal) opencvVal.textContent = env.opencv || 'Not reported';
+        if (osVal) osVal.textContent = env.os || 'Not reported';
         if (memoryVal) {
-          memoryVal.textContent = env.process_memory_mb > 0 ? `${env.process_memory_mb} MB` : 'Dynamic';
+          memoryVal.textContent = env.process_memory_mb > 0 ? `${env.process_memory_mb} MB` : 'Not available on this system';
         }
+
+        renderModelStatus(data.models || {});
 
         const db = data.database || {};
         if (personsVal) personsVal.textContent = db.persons_count || 0;
@@ -111,10 +114,47 @@
         }
       } else {
         showError('Failed to load system diagnostics telemetry.');
+        markModelsUnknown();
       }
     } catch {
       showError('Network error or server unavailable.');
+      markModelsUnknown();
     }
+  }
+
+  // Model readiness comes from the server's own report (models.<key>.loaded).
+  const MODEL_KEYS = ['face_detector', 'face_recognizer', 'expression_classifier'];
+
+  function setStatusBadge(el, state, text) {
+    if (!el) return;
+    el.className = 'badge ' + (state === 'ok' ? 'badge--success' : state === 'down' ? 'badge--danger' : 'badge--neutral');
+    el.textContent = text;
+  }
+
+  function renderModelStatus(models) {
+    let loaded = 0;
+    MODEL_KEYS.forEach(function (key) {
+      const m = models[key];
+      const badge = document.getElementById('model-status-' + key);
+      if (!m) {
+        setStatusBadge(badge, 'unknown', 'Not reported');
+        return;
+      }
+      if (m.loaded) loaded += 1;
+      setStatusBadge(badge, m.loaded ? 'ok' : 'down', m.loaded ? 'Loaded' : 'Not loaded');
+    });
+    setStatusBadge(document.getElementById('models-loaded-badge'), loaded === MODEL_KEYS.length ? 'ok' : 'down',
+      loaded + ' of ' + MODEL_KEYS.length + ' loaded');
+    setStatusBadge(document.getElementById('overall-health-badge'), loaded === MODEL_KEYS.length ? 'ok' : 'down',
+      loaded === MODEL_KEYS.length ? 'Operational' : 'Needs attention');
+  }
+
+  function markModelsUnknown() {
+    MODEL_KEYS.forEach(function (key) {
+      setStatusBadge(document.getElementById('model-status-' + key), 'unknown', 'Unavailable');
+    });
+    setStatusBadge(document.getElementById('models-loaded-badge'), 'unknown', 'Unavailable');
+    setStatusBadge(document.getElementById('overall-health-badge'), 'down', 'Unavailable');
   }
 
   if (recomputeBtn) {

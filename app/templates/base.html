@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en">
+{% from "components/ui.html" import icon, brand_mark, nav_item %}
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,163 +23,157 @@
   <meta name="twitter:description" content="{% block twitter_description %}AI-powered assistive vision technology that recognises familiar people and announces them by voice.{% endblock %}">
   <meta name="twitter:image" content="{{ url_for('static', filename='img/aarvi-social.png') }}">
 
-  <meta name="theme-color" content="#F6F8FA">
+  <meta name="theme-color" content="#080F1C">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
   <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
-  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mixpanel-modern.css') }}">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aarvi.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aarvi-pages.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aarvi-intro.css') }}">
+  {# theme.js runs synchronously: applies theme, sidebar state and accessibility preferences before first paint #}
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/transitions.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/admin_auth.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/shortcuts.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/aarvi_intro_audio.js') }}" defer></script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/aarvi_intro.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/onboarding.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/audio_feedback.js') }}" defer></script>
 </head>
-<body>
-  <!-- PWA Install Banner ([C11] Issue #36) -->
-  <aside id="pwa-install-banner" class="pwa-banner" hidden aria-label="Install App Prompt">
-    <div class="pwa-banner__content">
-      <span class="pwa-banner__icon" aria-hidden="true">&#128241;</span>
-      <span class="pwa-banner__text">Install {{ config.PRODUCT_NAME }} on your device for offline, fullscreen access.</span>
-    </div>
-    <div class="pwa-banner__actions">
-      <button type="button" id="pwa-install-btn" class="btn btn--small btn--primary">Install App</button>
-      <button type="button" id="close-pwa-banner-btn" class="btn btn--small btn--ghost" aria-label="Dismiss install banner">&times;</button>
-    </div>
-  </aside>
+<body class="page-{{ active or 'none' }}">
+  <a class="skip-link" href="#main">Skip to main content</a>
   <div id="page-progress" class="page-progress" role="progressbar" aria-hidden="true">
     <div class="page-progress__bar"></div>
   </div>
   <!-- Toast Notification Container ([B7] Issue #20) -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
-  <a class="skip-link" href="#main">Skip to main content</a>
 
-  <header class="site-header">
-    <div class="site-header__inner">
-      <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">
-          <svg class="brand-logo__img brand-logo__svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-            <rect width="512" height="512" rx="112" fill="#0B1F33"/>
-            <path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#5FD4C7" stroke-width="28" stroke-linejoin="round"/>
-            <circle cx="256" cy="256" r="58" fill="#5FD4C7"/>
-            <circle cx="278" cy="234" r="16" fill="#0B1F33"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <span class="brand-badge" aria-hidden="true">ASSISTIVE VISION</span>
-          <p class="brand"><strong class="brand__name">AARVI</strong> <span class="brand__sub">A smarter way to see the world</span></p>
-        </div>
+  <div class="app-shell">
+    <!-- Primary navigation: collapsible rail on desktop, off-canvas drawer below 1024px -->
+    <aside id="app-sidebar" class="sidebar" aria-label="Primary">
+      <div class="sidebar__head">
+        <a href="{{ url_for('pages.dashboard') }}" class="brand-lockup" aria-label="AARVI home">
+          {{ brand_mark() }}
+          <span class="brand-lockup__text">
+            <span class="brand-lockup__name brand__name">AARVI</span>
+            <span class="brand-lockup__tag">Assistive vision</span>
+          </span>
+        </a>
+        <button type="button" id="sidebar-collapse-btn" class="icon-btn icon-btn--sm sidebar__collapse" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+          {{ icon('panel-left') }}
+        </button>
+        <button type="button" id="close-nav-drawer-btn" class="icon-btn icon-btn--sm sidebar__close" aria-label="Close navigation menu">
+          {{ icon('x') }}
+        </button>
       </div>
-      <nav aria-label="Main">
-        <ul class="nav">
-          <li><a href="{{ url_for('pages.dashboard') }}" class="nav__link{% if active == 'dashboard' %} is-active{% endif %}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a></li>
-          <li><a href="{{ url_for('pages.register_person') }}" class="nav__link{% if active == 'register' %} is-active{% endif %}"{% if active == 'register' %} aria-current="page"{% endif %}>Register Person</a></li>
-          <li><a href="{{ url_for('pages.manage_people') }}" class="nav__link{% if active == 'manage' %} is-active{% endif %}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
-          <li><a href="{{ url_for('pages.history') }}" class="nav__link{% if active == 'history' %} is-active{% endif %}"{% if active == 'history' %} aria-current="page"{% endif %}>History</a></li>
-          <li><a href="{{ url_for('pages.analytics') }}" class="nav__link{% if active == 'analytics' %} is-active{% endif %}"{% if active == 'analytics' %} aria-current="page"{% endif %}>Analytics</a></li>
+
+      <nav class="sidebar__nav" aria-label="Main">
+        <p class="sidebar__section">Workspace</p>
+        <ul class="sidebar__list">
+          {{ nav_item('pages.dashboard', 'dashboard', 'Dashboard', 'layout-dashboard', active) }}
+          {{ nav_item('pages.live_vision', 'live', 'Live Vision', 'scan-face', active) }}
+          {{ nav_item('pages.register_person', 'register', 'Register person', 'user-plus', active) }}
+          {{ nav_item('pages.manage_people', 'manage', 'Manage people', 'users', active) }}
+        </ul>
+        <p class="sidebar__section">Insights</p>
+        <ul class="sidebar__list">
+          {{ nav_item('pages.history', 'history', 'Recognition history', 'history', active) }}
+          {{ nav_item('pages.analytics', 'analytics', 'Analytics', 'chart-column', active) }}
+        </ul>
+        <p class="sidebar__section">Settings</p>
+        <ul class="sidebar__list">
+          {{ nav_item('pages.accessibility', 'accessibility', 'Voice & accessibility', 'accessibility', active) }}
+          {{ nav_item('pages.diagnostics', 'diagnostics', 'System health', 'cpu', active) }}
         </ul>
       </nav>
-      <div class="header-controls">
-        <button type="button" id="start-tutorial-btn" class="btn btn--ghost btn--small nav-tutorial-btn" aria-label="Interactive Tutorial" title="Interactive Tutorial">
-          Tour
-        </button>
-        <button type="button" id="open-shortcuts-btn" class="btn btn--ghost btn--small nav-shortcuts-btn" aria-label="Keyboard Shortcuts (press ?)" title="Keyboard Shortcuts (press ?)">
-          <kbd>?</kbd> Shortcuts
-        </button>
-        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark theme" aria-pressed="true" title="Switch to dark theme">
-          <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/>
-            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-          <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-        <div class="system-status-indicator" role="status" aria-label="Processing status: faces are processed by AARVI, not a third-party service">
-          <span class="status-dot status-dot--ready" aria-hidden="true"></span>
-          <span class="status-label">Private Processing</span>
-        </div>
-        <button type="button" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer">
-          <span class="nav-toggle__bar" aria-hidden="true"></span>
-          <span class="nav-toggle__bar" aria-hidden="true"></span>
-          <span class="nav-toggle__bar" aria-hidden="true"></span>
-        </button>
-      </div>
-    </div>
-  </header>
 
-  <!-- Mobile Navigation Drawer & Backdrop ([A8] Issue #10) -->
-  <div id="nav-backdrop" class="nav-backdrop" aria-hidden="true"></div>
-  <aside id="mobile-nav-drawer" class="nav-drawer" aria-label="Mobile Navigation" hidden>
-    <div class="nav-drawer__header">
-      <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">
-          <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" class="brand-logo__img" width="32" height="32">
-        </div>
-        <div class="brand-text">
-          <span class="brand-badge" aria-hidden="true">ASSISTIVE VISION</span>
-          <p class="brand"><strong class="brand__name">AARVI</strong> <span class="brand__sub">A smarter way to see the world</span></p>
+      <div class="sidebar__foot">
+        <div class="privacy-card" title="Faces are processed by AARVI itself and never sent to a third-party service">
+          {{ icon('shield-check') }}
+          <div class="privacy-card__body">
+            <p class="privacy-card__title">Private processing</p>
+            <p class="privacy-card__text">Faces stay on the device or server running AARVI.</p>
+          </div>
         </div>
       </div>
-      <button type="button" id="close-nav-drawer-btn" class="nav-drawer__close" aria-label="Close navigation menu">&times;</button>
+    </aside>
+    <div id="nav-backdrop" class="nav-backdrop" aria-hidden="true"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <button type="button" id="nav-toggle" class="icon-btn topbar__menu" aria-label="Open navigation menu" aria-expanded="false" aria-controls="app-sidebar">
+          {{ icon('menu') }}
+        </button>
+        <nav class="topbar__crumbs" aria-label="Breadcrumb">
+          <span class="hide-sm">AARVI</span>
+          <span class="hide-sm" aria-hidden="true">{{ icon('chevron-right') }}</span>
+          <span class="topbar__crumb-current" aria-current="page">{% block crumb %}Dashboard{% endblock %}</span>
+        </nav>
+        <div class="topbar__actions">
+          <div class="status-pill system-status-indicator" role="status" aria-label="Processing status: faces are processed by AARVI, not a third-party service">
+            <span class="status-dot status-dot--ready" aria-hidden="true"></span>
+            <span class="status-label">Private processing</span>
+          </div>
+          <button type="button" id="start-tutorial-btn" class="icon-btn" aria-label="Interactive tour" title="Interactive tour">
+            {{ icon('compass') }}
+          </button>
+          <button type="button" id="open-shortcuts-btn" class="icon-btn" aria-label="Keyboard shortcuts (press ?)" title="Keyboard shortcuts (press ?)">
+            {{ icon('keyboard') }}
+          </button>
+          <button type="button" id="theme-toggle" class="icon-btn theme-toggle" aria-label="Switch to light theme" title="Switch to light theme">
+            {{ icon('sun', 'icon--sun') }}{{ icon('moon', 'icon--moon') }}
+          </button>
+        </div>
+      </header>
+
+      <main id="main" class="workspace" tabindex="-1">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer site-footer">
+        <p>AARVI · AI-powered assistive vision · Version {{ config.APP_VERSION }}. Faces are processed by AARVI itself and never sent to a third-party service.</p>
+        <button type="button" id="replay-intro-btn" class="btn btn--ghost btn--sm" data-aarvi-intro-replay>{{ icon('play', 'icon--sm') }}Replay intro</button>
+      </footer>
     </div>
-    <nav class="nav-drawer__nav" aria-label="Mobile Main">
-      <ul class="nav-drawer__list">
-        <li><a href="{{ url_for('pages.dashboard') }}" class="nav-drawer__link{% if active == 'dashboard' %} is-active{% endif %}"{% if active == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a></li>
-        <li><a href="{{ url_for('pages.register_person') }}" class="nav-drawer__link{% if active == 'register' %} is-active{% endif %}"{% if active == 'register' %} aria-current="page"{% endif %}>Register Person</a></li>
-        <li><a href="{{ url_for('pages.manage_people') }}" class="nav-drawer__link{% if active == 'manage' %} is-active{% endif %}"{% if active == 'manage' %} aria-current="page"{% endif %}>Manage People</a></li>
-        <li><a href="{{ url_for('pages.history') }}" class="nav-drawer__link{% if active == 'history' %} is-active{% endif %}"{% if active == 'history' %} aria-current="page"{% endif %}>History</a></li>
-        <li><a href="{{ url_for('pages.analytics') }}" class="nav-drawer__link{% if active == 'analytics' %} is-active{% endif %}"{% if active == 'analytics' %} aria-current="page"{% endif %}>Analytics</a></li>
-      </ul>
-    </nav>
-    <div class="nav-drawer__footer">
-      <button type="button" id="drawer-tour-btn" class="btn btn--ghost btn--small ds-btn ds-btn--sm ds-btn--secondary nav-drawer__footer-btn">
-        Interactive Tour
-      </button>
-      <button type="button" id="drawer-shortcuts-btn" class="btn btn--ghost btn--small ds-btn ds-btn--sm ds-btn--secondary nav-drawer__footer-btn">
-        <kbd>?</kbd> Keyboard Shortcuts
-      </button>
+  </div>
+
+  <!-- PWA Install Banner ([C11] Issue #36) -->
+  <aside id="pwa-install-banner" class="pwa-banner" hidden aria-label="Install app prompt">
+    <div class="pwa-banner__content">
+      {{ icon('download') }}
+      <span class="pwa-banner__text">Install {{ config.PRODUCT_NAME }} for offline, full-screen access.</span>
+    </div>
+    <div class="pwa-banner__actions">
+      <button type="button" id="pwa-install-btn" class="btn btn--primary btn--sm">Install app</button>
+      <button type="button" id="close-pwa-banner-btn" class="icon-btn icon-btn--sm" aria-label="Dismiss install banner">{{ icon('x') }}</button>
     </div>
   </aside>
 
-  <main id="main" tabindex="-1">
-    {% block content %}{% endblock %}
-  </main>
-
-  <footer class="site-footer">
-    <p>AARVI · AI-Powered Assistive Vision Technology · Version {{ config.APP_VERSION }}. Faces are processed by AARVI itself and never sent to a third-party service.</p>
-  </footer>
-
   <!-- Admin Passcode Prompt ([H2] Issue #76) -->
-  <div id="admin-passcode-modal" class="modal-overlay ds-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-passcode-title" aria-describedby="admin-passcode-desc" hidden>
-    <div class="modal-card ds-modal">
-      <div class="modal-header ds-modal__header">
-        <h3 id="admin-passcode-title" class="ds-card-title">Admin passcode required</h3>
-        <button type="button" class="modal-close-btn ds-btn-icon" data-admin-cancel aria-label="Cancel and close dialog">&times;</button>
+  <div id="admin-passcode-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-passcode-title" aria-describedby="admin-passcode-desc" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="admin-passcode-title">Admin passcode required</h2>
+        <button type="button" class="modal-close-btn" data-admin-cancel aria-label="Cancel and close dialog">&times;</button>
       </div>
       <form id="admin-passcode-form" novalidate>
-        <div class="ds-modal__body ds-stack">
-          <p id="admin-passcode-desc" class="ds-body">This action is protected. Enter the admin passcode to continue.</p>
-          <div class="form-group ds-input-group">
-            <label for="admin-passcode-input" class="form-label ds-label">Admin passcode</label>
-            <input type="password" id="admin-passcode-input" class="form-input ds-input" autocomplete="current-password" required aria-describedby="admin-passcode-error" />
-            <p id="admin-passcode-error" class="ds-alert ds-alert--danger ds-text-sm" role="alert" hidden></p>
+        <div class="modal-body stack">
+          <p id="admin-passcode-desc" class="modal-text">This action is protected. Enter the admin passcode to continue.</p>
+          <div class="field">
+            <label for="admin-passcode-input" class="field__label">Admin passcode</label>
+            <input type="password" id="admin-passcode-input" class="input" autocomplete="current-password" required aria-describedby="admin-passcode-error" />
+            <p id="admin-passcode-error" class="field__error" role="alert" hidden></p>
           </div>
         </div>
-        <div class="modal-actions ds-modal__footer ds-cluster">
-          <button type="button" class="btn btn--ghost ds-btn ds-btn--secondary" data-admin-cancel>Cancel</button>
-          <button type="submit" id="admin-passcode-submit" class="btn btn--primary ds-btn ds-btn--primary">Unlock</button>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--ghost" data-admin-cancel>Cancel</button>
+          <button type="submit" id="admin-passcode-submit" class="btn btn--primary">Unlock</button>
         </div>
       </form>
     </div>
@@ -186,60 +181,32 @@
 
   <!-- Keyboard Shortcuts Cheat Sheet Modal ([C5] Issue #30) -->
   <div id="shortcuts-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>
-    <div class="modal-card shortcuts-modal-card">
+    <div class="modal-card">
       <div class="modal-header">
-        <h3 id="shortcuts-title">Keyboard Shortcuts</h3>
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
         <button type="button" class="modal-close-btn" id="close-shortcuts-btn" aria-label="Close shortcuts dialog">&times;</button>
       </div>
-      <div class="modal-body">
-        <p class="modal-text">Quick keys designed for fast, accessible control across all views.</p>
-        <table class="shortcuts-table" aria-label="Keyboard Shortcuts List">
-          <thead>
-            <tr>
-              <th scope="col">Key</th>
-              <th scope="col">Action</th>
-              <th scope="col">Context</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><kbd>Space</kbd></td>
-              <td>Trigger Face Recognition</td>
-              <td>Dashboard</td>
-            </tr>
-            <tr>
-              <td><kbd>C</kbd></td>
-              <td>Toggle Camera On / Off</td>
-              <td>Dashboard</td>
-            </tr>
-            <tr>
-              <td><kbd>M</kbd></td>
-              <td>Toggle Mute Voice Feedback</td>
-              <td>Global</td>
-            </tr>
-            <tr>
-              <td><kbd>R</kbd></td>
-              <td>Repeat Last Spoken Announcement</td>
-              <td>Global</td>
-            </tr>
-            <tr>
-              <td><kbd>?</kbd></td>
-              <td>Open This Shortcuts Cheat Sheet</td>
-              <td>Global</td>
-            </tr>
-            <tr>
-              <td><kbd>Esc</kbd></td>
-              <td>Close Any Open Dialog / Modal</td>
-              <td>Global</td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="shortcuts-toggle-group">
-          <label class="toggle-control" for="toggle-shortcuts-enabled">
-            <input type="checkbox" id="toggle-shortcuts-enabled" class="toggle-checkbox" checked />
-            <span>Enable keyboard shortcuts</span>
-          </label>
+      <div class="modal-body stack">
+        <p class="modal-text">Quick keys for fast, accessible control.</p>
+        <div class="table-wrap">
+          <table class="table shortcuts-table" aria-label="Keyboard shortcuts">
+            <thead>
+              <tr><th scope="col">Key</th><th scope="col">Action</th><th scope="col">Where</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd>Space</kbd></td><td>Recognize faces in view</td><td>Live Vision</td></tr>
+              <tr><td><kbd>C</kbd></td><td>Turn camera on or off</td><td>Live Vision</td></tr>
+              <tr><td><kbd>M</kbd></td><td>Mute or unmute voice</td><td>Live Vision</td></tr>
+              <tr><td><kbd>R</kbd></td><td>Repeat last announcement</td><td>Live Vision</td></tr>
+              <tr><td><kbd>?</kbd></td><td>Open this list</td><td>Everywhere</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Close a dialog or menu</td><td>Everywhere</td></tr>
+            </tbody>
+          </table>
         </div>
+        <label class="switch" for="toggle-shortcuts-enabled">
+          <input type="checkbox" id="toggle-shortcuts-enabled" class="toggle-checkbox" role="switch" checked />
+          <span>Enable keyboard shortcuts</span>
+        </label>
       </div>
     </div>
   </div>
@@ -250,15 +217,13 @@
   <div id="onboarding-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-step-title" hidden>
     <div class="modal-card onboarding-modal-card">
       <div class="modal-header">
-        <div class="onboarding-header-left">
-          <span id="onboarding-step-badge" class="badge badge--pill">Step 1 of 3: Camera &amp; Privacy</span>
-        </div>
+        <span id="onboarding-step-badge" class="badge badge--accent">Step 1 of 3: Camera &amp; Privacy</span>
         <button type="button" class="modal-close-btn" id="onboarding-close-btn" aria-label="Close tutorial">&times;</button>
       </div>
       <div class="modal-body onboarding-modal-body">
         <div id="onboarding-step-icon" class="onboarding-icon" aria-hidden="true">&#128247;</div>
-        <h3 id="onboarding-step-title" class="onboarding-title">Private Recognition</h3>
-        <p id="onboarding-step-desc" class="onboarding-desc">Select "Start camera" on the dashboard to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.</p>
+        <h2 id="onboarding-step-title" class="onboarding-title">Private Recognition</h2>
+        <p id="onboarding-step-desc" class="onboarding-desc">Open Live Vision and select "Start camera" to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.</p>
         <div class="onboarding-dots-container" role="tablist" aria-label="Tour progress">
           <span class="onboarding-dot onboarding-dot--active" aria-current="step"></span>
           <span class="onboarding-dot"></span>
@@ -266,10 +231,10 @@
         </div>
       </div>
       <div class="modal-footer onboarding-footer">
-        <button type="button" id="onboarding-skip-btn" class="btn btn--ghost btn--small">Skip Tour</button>
-        <div class="onboarding-nav-actions">
-          <button type="button" id="onboarding-prev-btn" class="btn btn--secondary btn--small" disabled>Back</button>
-          <button type="button" id="onboarding-next-btn" class="btn btn--primary btn--small">Next Step</button>
+        <button type="button" id="onboarding-skip-btn" class="btn btn--ghost btn--sm">Skip tour</button>
+        <div class="cluster">
+          <button type="button" id="onboarding-prev-btn" class="btn btn--secondary btn--sm" disabled>Back</button>
+          <button type="button" id="onboarding-next-btn" class="btn btn--primary btn--sm">Next step</button>
         </div>
       </div>
     </div>

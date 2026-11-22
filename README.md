@@ -238,37 +238,39 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 
 ### Register a familiar person
 
-1. Open **Register Person** (`/register`).
+1. Open **Register person** (`/register`).
 2. Enter a name and add 1–5 clear photos: upload them, or take them with the webcam using the guided poses.
 3. Tick the **informed biometric consent** box. A profile cannot be saved without it.
 4. Save. Each photo's embedding is stored in the local SQLite database; the photo is encrypted on disk.
 
-To register many people at once, use batch enrollment on **Manage People**.
+To register many people at once, use batch enrollment on **Manage people**.
 
 ### Recognise people nearby
 
-1. On the **Dashboard**, select **Start camera** and allow camera access.
-2. Select **Recognize face** (or press `Space`), or turn on **Continuous mode**.
+1. Open **Live Vision** (`/live`), select **Start camera** and allow camera access.
+2. Select **Recognize faces** (or press `Space`), or turn on **Recognize continuously**.
 3. AARVI speaks the result, for example:
    - Familiar person: *"Recognized Alice."*
    - Unknown person: *"Person not recognized."*
    - Low confidence: *"I couldn’t confirm who this is. Try again with a clearer view."*
    - Several people: *"Detected 2 people: Recognized Alice, 1 person not recognized."*
-4. Use the voice controls to mute, change speed, set the cooldown or replay the last announcement.
+4. Use the voice controls to mute, change speed, set the cooldown or replay the last announcement. More voice, sound and display options are on **Voice & accessibility** (`/accessibility`).
 
-No webcam? Use **Test photo upload** on the dashboard to run the same pipeline on an image.
+No webcam? Use **Recognize from photo** on Live Vision to run the same pipeline on an image.
 
 ### Pages
 
 | Page | URL |
 |---|---|
-| Dashboard (live recognition) | `/` |
+| Dashboard (overview) | `/` |
+| Live Vision (camera, recognition, voice) | `/live` |
 | Register a person | `/register` |
 | Manage people | `/manage` |
 | Person profile | `/person/<id>` |
 | Recognition history | `/history` |
 | Analytics | `/analytics` |
-| Diagnostics | `/diagnostics` |
+| Voice & accessibility settings | `/accessibility` |
+| System health (diagnostics) | `/diagnostics` |
 | Design system reference | `/design-system` |
 
 ### API

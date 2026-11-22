@@ -158,16 +158,17 @@ def test_b8_modal_animated_transitions():
 
 def test_b9_camera_start_powering_up_boot_animation(client):
     """[B9] #22: Verify camera start boot sequence markup, CSS, and JS trigger."""
-    dashboard_html = (TEMPLATES / "dashboard.html").read_text(encoding="utf-8")
-    assert 'id="camera-boot-overlay"' in dashboard_html
-    assert 'class="camera-boot-scanline"' in dashboard_html
-    assert 'class="camera-boot-reticle"' in dashboard_html
-    assert 'class="camera-boot-hud"' in dashboard_html
+    # The camera moved from the dashboard to Live Vision.
+    live_html = (TEMPLATES / "live.html").read_text(encoding="utf-8")
+    assert 'id="camera-boot-overlay"' in live_html
+    assert 'class="camera-boot-scanline"' in live_html
+    assert 'class="camera-boot-reticle"' in live_html
+    assert 'class="camera-boot-hud"' in live_html
 
-    css = (STATIC / "css" / "styles.css").read_text(encoding="utf-8")
+    css = (STATIC / "css" / "aarvi-pages.css").read_text(encoding="utf-8")
     assert ".camera-boot-overlay" in css
     assert ".camera-boot-scanline" in css
-    assert "@keyframes cameraScanlineSweep" in css
+    assert "@keyframes boot-scan" in css
 
     camera_js = (STATIC / "js" / "camera.js").read_text(encoding="utf-8")
     assert "playBootAnimation" in camera_js
@@ -190,20 +191,13 @@ def test_b10_emotion_bars_animated_fill_and_dominant_pulse():
 
 def test_b11_scroll_triggered_section_entrance_effects(client):
     """[B11] #24: Verify IntersectionObserver scroll triggers and counter ticker."""
-    dashboard_html = (TEMPLATES / "dashboard.html").read_text(encoding="utf-8")
-    analytics_html = (TEMPLATES / "analytics.html").read_text(encoding="utf-8")
-
-    assert "reveal-on-scroll" in dashboard_html
-    assert "reveal-on-scroll" in analytics_html
-
-    css = (STATIC / "css" / "styles.css").read_text(encoding="utf-8")
-    assert ".reveal-on-scroll" in css
-    assert ".reveal-on-scroll.is-revealed" in css
-
+    # The AARVI redesign (#139) no longer applies decorative scroll reveals to any page
+    # (calmer UI for low-vision users). The helpers stay available and respect reduced motion.
     js = (STATIC / "js" / "transitions.js").read_text(encoding="utf-8")
     assert "initScrollReveals" in js
     assert "IntersectionObserver" in js
     assert "animateCounter" in js
+    assert "prefers-reduced-motion" in js
 
 
 def test_prefers_reduced_motion_accessibility_compliance():

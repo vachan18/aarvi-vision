@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, page_header %}
+{% block title %}Live Vision{% endblock %}
+{% block crumb %}Live Vision{% endblock %}
+
+{% block content %}
+{% call page_header('Live Vision', 'Live Vision', 'Point the camera at the people around you. AARVI recognises registered people and announces who is nearby. Everything is processed locally.', 'scan-face') %}
+  <label for="upload-image-input" class="btn btn--secondary">
+    {{ icon('image') }}Recognize from photo
+  </label>
+  <input type="file" id="upload-image-input" class="visually-hidden" accept="image/jpeg,image/png,image/webp" />
+  <button type="button" class="btn btn--secondary" id="snapshot-btn" title="Save annotated snapshot image" disabled>
+    {{ icon('camera') }}<span>Save snapshot</span>
+  </button>
+{% endcall %}
+
+<div class="live-layout">
+  <!-- Camera workspace -->
+  <section class="panel panel--flush live-stage-panel" aria-labelledby="camera-heading">
+    <h2 id="camera-heading" class="visually-hidden">Camera view</h2>
+    <div class="stage" id="camera-stage">
+      <video id="camera-video" playsinline muted autoplay hidden aria-label="Live camera preview"></video>
+      <canvas id="camera-overlay" class="stage__overlay" aria-hidden="true" hidden></canvas>
+
+      <div class="stage__hud stage__hud--top">
+        <span id="recognition-mode-badge" class="badge badge--neutral" role="status" aria-live="off">Ready to recognize</span>
+        <span id="processing-indicator" class="badge badge--accent" hidden role="status" aria-live="polite">Checking this view…</span>
+      </div>
+
+      <!-- Camera start-up sequence ([B9] Issue #22) -->
+      <div id="camera-boot-overlay" class="camera-boot-overlay" hidden aria-hidden="true">
+        <div class="camera-boot-scanline"></div>
+        <div class="camera-boot-reticle">
+          <span class="reticle-corner reticle-corner--tl"></span>
+          <span class="reticle-corner reticle-corner--tr"></span>
+          <span class="reticle-corner reticle-corner--bl"></span>
+          <span class="reticle-corner reticle-corner--br"></span>
+        </div>
+        <div class="camera-boot-hud">
+          <span class="boot-hud-line">Starting camera</span>
+          <span class="boot-hud-status">Getting your view ready…</span>
+        </div>
+      </div>
+
+      <div class="stage__placeholder" id="camera-placeholder">
+        <div class="stage__placeholder-icon" aria-hidden="true">{{ icon('video', 'icon--xl') }}</div>
+        <p class="stage__title" id="camera-placeholder-title">Camera is off</p>
+        <p class="stage__text" id="camera-placeholder-desc">Select <strong>Start camera</strong> when you’re ready. Your camera view stays on this device.</p>
+      </div>
+    </div>
+
+    <!-- Camera controls -->
+    <div class="stage-controls">
+      <div class="stage-controls__group">
+        <div class="status camera-status" id="camera-status" data-state="off" role="status" aria-live="polite" aria-atomic="true">
+          <span class="camera-status__dot" aria-hidden="true"></span>
+          <span id="camera-status-text">Camera is off</span>
+        </div>
+        <button type="button" class="btn btn--secondary" id="start-camera">{{ icon('video') }}Start camera</button>
+        <button type="button" class="btn btn--ghost" id="stop-camera" disabled>{{ icon('camera-off') }}Stop camera</button>
+        <div class="stage-controls__device">
+          <label for="camera-device-select" class="visually-hidden">Camera device</label>
+          <select id="camera-device-select" class="select select--sm camera-device-select" title="Select camera device">
+            <option value="">Default camera</option>
+          </select>
+        </div>
+      </div>
+      <div class="stage-controls__group stage-controls__group--end">
+        <label class="switch" for="live-recognition-toggle" title="Recognize faces continuously while the camera is on">
+          <input type="checkbox" id="live-recognition-toggle" class="toggle-checkbox" role="switch" disabled />
+          <span>Recognize continuously</span>
+        </label>
+        <button type="button" class="btn btn--primary btn--lg" id="recognize-btn" disabled>
+          {{ icon('scan-line') }}<span>Recognize faces</span>
+        </button>
+      </div>
+    </div>
+
+    <p class="alert alert--danger camera-error" id="camera-error" role="alert" hidden></p>
+
+    <!-- Unknown face grouping & enrolment suggestion ([C14] Issue #39) -->
+    <aside id="unknown-suggestion-banner" class="unknown-suggestion" hidden aria-label="Enrollment suggestion">
+      <div id="unknown-suggestion-thumb-wrap" class="unknown-suggestion__thumb">
+        <span class="unknown-suggestion-thumb-placeholder" aria-hidden="true">{{ icon('user') }}</span>
+      </div>
+      <div class="unknown-suggestion__text">
+        <p class="unknown-suggestion__title">Frequent unrecognized visitor</p>
+        <p class="unknown-suggestion__detail" id="unknown-suggestion-detail">Seen several times recently. Would you like to register this person?</p>
+      </div>
+      <div class="unknown-suggestion__actions">
+        <label for="unknown-quick-name" class="visually-hidden">Person name</label>
+        <input type="text" id="unknown-quick-name" class="input input--sm" placeholder="Enter name…" />
+        <button type="button" class="btn btn--primary btn--sm" id="unknown-quick-enroll-btn">Register</button>
+        <button type="button" class="icon-btn icon-btn--sm" id="unknown-dismiss-btn" aria-label="Dismiss recommendation">{{ icon('x') }}</button>
+      </div>
+    </aside>
+
+    <div class="stage-footer">
+      <label class="switch" for="auto-snapshot-toggle" title="Automatically save a snapshot on a high-confidence match">
+        <input type="checkbox" id="auto-snapshot-toggle" class="toggle-checkbox" role="switch" />
+        <span>Auto-save snapshot on a confident match</span>
+      </label>
+      <span class="muted text-sm">{{ icon('lock', 'icon--sm') }} Frames never leave this device or server.</span>
+    </div>
+  </section>
+
+  <!-- Results and voice -->
+  <div class="live-side">
+    <section class="panel observation-panel" aria-labelledby="results-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="results-heading" class="panel__title">Recognition</h2>
+          <p class="panel__subtitle">Latest scan</p>
+        </div>
+        <span class="badge badge--neutral badge--plain">{{ icon('users', 'icon--sm') }}<span id="result-faces-count" class="num">0</span> in view</span>
+      </div>
+      <div id="recognition-announcement" class="visually-hidden" role="status" aria-live="polite">Ready for face recognition.</div>
+
+      <div class="panel__body stack">
+        <div class="result-hero">
+          <span class="eyebrow">Identified person</span>
+          <div id="result-person" class="result-hero__value">
+            <span class="badge badge--neutral">Start the camera to begin</span>
+          </div>
+        </div>
+
+        <div class="result-split">
+          <div class="result-count result-count--known" id="telemetry-known-badge" title="Recognized known people">
+            {{ icon('user-check') }}
+            <span><strong id="telemetry-known-count" class="num">0</strong> recognized</span>
+          </div>
+          <div class="result-count result-count--unknown" id="telemetry-unknown-badge" title="Unrecognized visitors">
+            {{ icon('user-x') }}
+            <span><strong id="telemetry-unknown-count" class="num">0</strong> not recognized</span>
+          </div>
+        </div>
+
+        <div class="match-meter" id="confidence-dial-container" role="region" aria-label="Match score from this scan">
+          <svg class="confidence-dial-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+            <circle class="confidence-dial-track" cx="60" cy="60" r="48" fill="none" stroke-width="9" />
+            <circle class="confidence-dial-threshold" cx="60" cy="60" r="48" fill="none" stroke-width="9" stroke-dasharray="3 298" stroke-dashoffset="192" />
+            <circle id="confidence-dial-ring" class="confidence-dial-ring" cx="60" cy="60" r="48" fill="none" stroke-width="9" stroke-dasharray="301.59" stroke-dashoffset="301.59" stroke-linecap="round" />
+            <text id="confidence-dial-text" class="confidence-dial-text" x="60" y="64" text-anchor="middle">—</text>
+            <text class="confidence-dial-subtext" x="60" y="80" text-anchor="middle">similarity</text>
+          </svg>
+          <div class="match-meter__info">
+            <span class="eyebrow">Match score</span>
+            <span id="confidence-zone-badge" class="badge badge--neutral">Waiting for a scan</span>
+            <p class="muted text-sm">Similarity compares this face with registered people. It isn’t a probability. Cutoff 36.3%.</p>
+          </div>
+        </div>
+
+        <div class="result-row">
+          <span class="eyebrow">Visible expression estimate</span>
+          <div id="result-expression"><span class="badge badge--neutral">Awaiting scan</span></div>
+        </div>
+
+        <div id="faces-detail-container" class="faces-detail-container" hidden>
+          <h3 class="eyebrow">People in view</h3>
+          <div id="faces-detail-list" class="faces-detail-list"></div>
+        </div>
+
+        <div id="emotion-bars-container" class="emotion-bars-container" hidden>
+          <h3 class="eyebrow">Expression estimate details</h3>
+          <div id="emotion-bars-list" class="emotion-bars-list"></div>
+        </div>
+
+        <details class="disclosure" id="diagnostics-details">
+          <summary>{{ icon('activity', 'icon--sm') }}Technical details</summary>
+          <dl class="kv">
+            <div><dt>Match score</dt><dd id="result-similarity" class="mono">—</dd></div>
+            <div><dt>Inference latency</dt><dd id="result-latency" class="mono">—</dd></div>
+          </dl>
+          <p class="muted text-sm">SFace cosine threshold ≥ 0.363 for an identity match. Expressions are probabilistic visual cues, not proof of how someone feels.</p>
+        </details>
+
+        <details class="disclosure">
+          <summary>{{ icon('eye', 'icon--sm') }}Eye blink detection</summary>
+          <div class="stack stack--sm">
+            <label class="switch" for="eye-blink-toggle">
+              <input type="checkbox" id="eye-blink-toggle" class="toggle-checkbox" role="switch" />
+              <span>Detect blinks on this device</span>
+            </label>
+            <p class="text-sm"><strong id="eye-blink-count" class="num">0</strong> blinks this camera session</p>
+            <p id="eye-blink-status" class="muted text-sm" role="status" aria-live="polite">Off. Enable blink detection to analyze the live camera locally.</p>
+            <p class="muted text-sm">Optional. Blink counts stay in memory and are not saved.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel voice-panel" aria-labelledby="speech-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="speech-heading" class="panel__title">Voice feedback</h2>
+          <p class="panel__subtitle">Spoken updates for each scan</p>
+        </div>
+        <span id="speech-status-badge" class="badge badge--neutral" role="status" aria-live="polite">Voice feedback ready</span>
+      </div>
+      <div class="panel__body stack">
+        <div class="voice-now">
+          <div id="audio-waveform" class="audio-waveform" aria-hidden="true">
+            <span class="waveform-bar"></span><span class="waveform-bar"></span><span class="waveform-bar"></span>
+            <span class="waveform-bar"></span><span class="waveform-bar"></span><span class="waveform-bar"></span>
+            <span class="waveform-bar"></span><span class="waveform-bar"></span><span class="waveform-bar"></span>
+            <span class="waveform-bar"></span><span class="waveform-bar"></span><span class="waveform-bar"></span>
+          </div>
+          <div class="voice-now__text" aria-live="off">
+            <span class="eyebrow">Latest update</span>
+            <p id="latest-announcement-text">Start the camera to begin. Recognition updates will appear here.</p>
+          </div>
+        </div>
+
+        <div class="cluster">
+          <button type="button" class="btn btn--secondary btn--sm" id="mute-speech-btn" aria-pressed="false">
+            {{ icon('volume-2', 'icon--sm') }}<span id="mute-btn-text">Mute voice</span>
+          </button>
+          <button type="button" class="btn btn--ghost btn--sm" id="repeat-speech-btn" disabled>
+            {{ icon('rotate-ccw', 'icon--sm') }}<span>Repeat</span>
+          </button>
+        </div>
+        <p class="muted text-sm" id="speech-disclaimer">Spoken announcements describe visible facial cues as probabilistic estimates, not definitive emotional states.</p>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="audio-mode-select" class="field__label">Feedback mode</label>
+            <select id="audio-mode-select" class="select select--sm">
+              <option value="webspeech" selected>Spoken voice</option>
+              <option value="aria">Screen reader announcements</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="speech-rate-select" class="field__label">Speech speed</label>
+            <select id="speech-rate-select" class="select select--sm">
+              <option value="0.8">Slower (0.8×)</option>
+              <option value="1.0" selected>Normal (1.0×)</option>
+              <option value="1.2">Faster (1.2×)</option>
+              <option value="1.5">Very fast (1.5×)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="speech-cooldown-select" class="field__label">Repeat cooldown</label>
+            <select id="speech-cooldown-select" class="select select--sm">
+              <option value="4000">4 seconds</option>
+              <option value="6000" selected>6 seconds</option>
+              <option value="10000">10 seconds</option>
+            </select>
+          </div>
+        </div>
+        <a class="link-row" href="{{ url_for('pages.accessibility') }}">{{ icon('accessibility', 'icon--sm') }}More voice &amp; accessibility settings{{ icon('arrow-right', 'icon--sm') }}</a>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/camera.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/recognition.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/eye_blink.js') }}" defer></script>
+{% endblock %}

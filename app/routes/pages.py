@@ -10,6 +10,18 @@ def dashboard():
     return render_template("dashboard.html", active="dashboard")
 
 
+@pages_bp.get("/live")
+def live_vision():
+    """Live Vision workspace: camera, recognition and voice feedback."""
+    return render_template("live.html", active="live")
+
+
+@pages_bp.get("/accessibility")
+def accessibility():
+    """Voice & Accessibility preferences (stored in the browser only)."""
+    return render_template("accessibility.html", active="accessibility")
+
+
 @pages_bp.get("/register")
 def register_person():
     return render_template("register.html", active="register")
@@ -70,6 +82,8 @@ def robots_txt():
     content = (
         "User-agent: *\n"
         "Allow: /$\n"
+        "Disallow: /live\n"
+        "Disallow: /accessibility\n"
         "Disallow: /register\n"
         "Disallow: /manage\n"
         "Disallow: /history\n"

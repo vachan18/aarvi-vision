@@ -81,7 +81,7 @@ def test_aarvi_branding_in_base_template_and_dashboard(client):
     html = client.get("/").get_data(as_text=True)
 
     assert "<title>AARVI Dashboard | A smarter way to see the world</title>" in html
-    assert '<strong class="brand__name">AARVI</strong>' in html
+    assert 'class="brand-lockup__name brand__name">AARVI</span>' in html
     assert '<meta property="og:site_name" content="AARVI">' in html
     assert "img/aarvi-social.png" in html
     assert '<span class="brand-product-title">AARVI</span>' in html
@@ -90,18 +90,20 @@ def test_aarvi_branding_in_base_template_and_dashboard(client):
 
 
 def test_aarvi_header_mark_is_static_and_decorative(client):
-    """The header mark is hidden from assistive tech and has no looping animation hooks."""
+    """The sidebar brand mark is hidden from assistive tech and has no looping animation hooks."""
     html = client.get("/").get_data(as_text=True)
-    header = html[html.index('<header class="site-header">'):html.index("</header>")]
-    assert 'class="brand-logo" aria-hidden="true"' in header
-    assert 'class="brand-logo__img brand-logo__svg"' in header
-    assert "iris-" not in header
+    start = html.index('class="brand-lockup"')
+    lockup = html[start:html.index("</a>", start)]
+    assert 'aria-label="AARVI home"' in lockup
+    assert re.search(r'<svg class="brand-lockup__mark"[^>]*aria-hidden="true"[^>]*focusable="false"', lockup)
+    assert "<animate" not in lockup
+    assert "iris-" not in lockup
     assert "iris-animation" not in html
 
 
 def test_aarvi_pwa_strings_use_product_name(client):
     """Install banner and offline page use the product name, not the legacy app name."""
-    assert "Install AARVI on your device" in client.get("/").get_data(as_text=True)
+    assert "Install AARVI for offline, full-screen access." in client.get("/").get_data(as_text=True)
     offline = client.get("/offline").get_data(as_text=True)
     assert "Offline &bull; AARVI" in offline
 
@@ -151,8 +153,9 @@ def test_aarvi_design_system_showcase(client):
     assert "AARVI Design System" in html
     assert "AARVI Brand Identity" in html
     assert "img/aarvi-logo.svg" in html
-    assert "Deep Navy:</strong> #0B1F33" in html
-    assert "Teal:</strong> #0F766E" in html
+    assert "Deep Navy:</strong> #080F1C" in html
+    assert "Electric Cyan:</strong> #48DDEB" in html
+    assert "Teal:</strong> #45D6BC" in html
     assert "Soft Violet" not in html
 
 

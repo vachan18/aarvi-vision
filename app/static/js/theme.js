@@ -10,26 +10,29 @@
   var THEME_KEY = 'theme-preference';
 
   /**
-   * Determine preferred theme.
-   * Checks localStorage first, then the system preference, defaulting to light.
-   * @returns {'light' | 'dark'}
+   * Read the saved theme preference ('light', 'dark' or 'system').
+   * getPreferredTheme() is dark-first: with no saved choice it is defaulting to dark.
+   * @returns {'light' | 'dark' | 'system' | null}
    */
-  function getPreferredTheme() {
+  function getSavedPreference() {
     try {
       var saved = localStorage.getItem(THEME_KEY);
-      if (saved === 'light' || saved === 'dark') {
-        return saved;
-      }
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
     } catch (e) {
       // localStorage may be restricted or unavailable
     }
+    return null;
+  }
 
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'light';
-    }
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-      return 'light';
-    }
+  function systemTheme() {
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  }
+
+  // AARVI is dark-first: dark unless the user chose light or "match system".
+  function getPreferredTheme() {
+    var saved = getSavedPreference();
+    if (saved === 'light' || saved === 'dark') return saved;
+    if (saved === 'system') return systemTheme();
     return 'dark';
   }
 
@@ -44,7 +47,7 @@
 
     var themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) {
-      themeColor.setAttribute('content', validTheme === 'light' ? '#FAFAFA' : '#17151C');
+      themeColor.setAttribute('content', validTheme === 'light' ? '#F4F7FA' : '#080F1C');
     }
 
     if (persist) {
@@ -74,15 +77,59 @@
       var btn = toggles[i];
       var nextTheme = (theme === 'dark') ? 'light' : 'dark';
       var label = 'Switch to ' + nextTheme + ' theme';
+      // The label names the action, so the button must not also expose a pressed
+      // state ("Switch to light theme, not pressed" contradicts itself).
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
-      btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      btn.removeAttribute('aria-pressed');
     }
   }
 
   // 1. Apply theme immediately upon execution
   var initialTheme = getPreferredTheme();
   applyTheme(initialTheme, false);
+
+  // 1b. Accessibility and shell preferences, applied before first paint.
+  //     Set on /accessibility (settings.js); stored in this browser only.
+  var PREFS = {
+    ai_person_text_size: { attr: 'data-text-size', values: ['default', 'large', 'larger'], skip: 'default' },
+    ai_person_contrast: { attr: 'data-contrast', values: ['standard', 'high'], skip: 'standard' },
+    ai_person_motion: { attr: 'data-motion', values: ['system', 'reduce'], skip: 'system' }
+  };
+
+  function applyPref(key, value) {
+    var spec = PREFS[key];
+    if (!spec) return;
+    if (spec.values.indexOf(value) === -1 || value === spec.skip) {
+      document.documentElement.removeAttribute(spec.attr);
+    } else {
+      document.documentElement.setAttribute(spec.attr, value);
+    }
+  }
+
+  function readPref(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  Object.keys(PREFS).forEach(function (key) { applyPref(key, readPref(key)); });
+
+  if (readPref('ai_person_sidebar_collapsed') === 'true') {
+    document.documentElement.setAttribute('data-sidebar', 'collapsed');
+  }
+
+  window.__a11yPrefs = {
+    get: function (key) { return readPref(key) || (PREFS[key] && PREFS[key].skip) || null; },
+    set: function (key, value) {
+      if (!PREFS[key]) return;
+      try { localStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
+      applyPref(key, value);
+    },
+    // True when the user asked for reduced motion here or in the OS.
+    reducedMotion: function () {
+      return document.documentElement.getAttribute('data-motion') === 'reduce' ||
+        !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+  };
 
   /**
    * Initialize interactive toggle button listeners once DOM is ready.
@@ -111,12 +158,9 @@
   // 2. React to OS preference changes when the user has not selected a theme
   if (window.matchMedia) {
     var mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    // Only follows the OS when the user picked "Match system".
     var handleSchemeChange = function (event) {
-      try {
-        if (!localStorage.getItem(THEME_KEY)) {
-          applyTheme(event.matches ? 'light' : 'dark', false);
-        }
-      } catch (e) {
+      if (getSavedPreference() === 'system') {
         applyTheme(event.matches ? 'light' : 'dark', false);
       }
     };
@@ -130,8 +174,10 @@
 
   // 3. React to cross-tab storage changes
   window.addEventListener('storage', function (e) {
-    if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
-      applyTheme(e.newValue, false);
+    if (e.key === THEME_KEY) {
+      applyTheme(getPreferredTheme(), false);
+    } else if (e.key && PREFS[e.key]) {
+      applyPref(e.key, e.newValue);
     }
   });
 
@@ -143,6 +189,16 @@
     set: function (theme, persist) {
       applyTheme(theme, persist !== false);
     },
+    // 'light' | 'dark' | 'system' — used by the Voice & Accessibility page.
+    setPreference: function (pref) {
+      if (pref === 'system') {
+        try { localStorage.setItem(THEME_KEY, 'system'); } catch (e) { /* ignore */ }
+        applyTheme(systemTheme(), false);
+      } else {
+        applyTheme(pref, true);
+      }
+    },
+    getPreference: function () { return getSavedPreference() || 'dark'; },
     toggle: function () {
       var current = document.documentElement.getAttribute('data-theme') || 'light';
       applyTheme(current === 'dark' ? 'light' : 'dark', true);

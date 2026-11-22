@@ -1,243 +1,137 @@
 {% extends "base.html" %}
-{% block title %}System Diagnostics &bull; Telemetry Center{% endblock %}
+{% from "components/ui.html" import icon, page_header %}
+{% block title %}System Health{% endblock %}
+{% block crumb %}System health{% endblock %}
 
 {% block content %}
-<div class="page diagnostics-page">
-  <!-- Diagnostics Header -->
-  <header class="command-header">
-    <div class="command-header__intro">
-      <div class="command-tag">
-        <span class="command-tag__dot" aria-hidden="true"></span>
-        <span>Diagnostics &bull; Telemetry Hub</span>
-      </div>
-      <h1 id="page-title">System Diagnostics</h1>
-      <p class="lead">
-        Inspect deep learning model runtimes, on-device compute metrics, offline database telemetry, and maintenance utilities.
-      </p>
-    </div>
-    <div class="command-header__meta">
-      <div class="system-readiness-card">
-        <div class="system-readiness-card__header">
-          <span class="system-readiness-card__title">Status</span>
-          <span class="badge badge--success" id="overall-health-badge">Operational</span>
-        </div>
-        <p class="system-readiness-card__desc">All computer vision and facial inference pipelines are running locally on CPU.</p>
-      </div>
-    </div>
-  </header>
+{% call page_header('Settings', 'System health', 'Model status, the server environment, stored data and maintenance tools. Processing happens in AARVI itself.', 'cpu') %}
+  <span class="badge badge--neutral" id="overall-health-badge" role="status">Checking…</span>
+{% endcall %}
 
-  <!-- Live Feedback Region -->
-  <div id="diagnostics-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
-    <div id="diag-error" class="banner banner--error" role="alert" hidden>
-      <span class="banner__icon" aria-hidden="true">&#9888;</span>
-      <span id="diag-error-text"></span>
-    </div>
-    <div id="diag-success" class="banner banner--success" role="status" hidden>
-      <span class="banner__icon" aria-hidden="true">&#10003;</span>
-      <span id="diag-success-text"></span>
-    </div>
-  </div>
+<div id="diagnostics-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
+  <div id="diag-error" class="alert alert--danger" role="alert" hidden>{{ icon('alert-triangle') }}<span id="diag-error-text"></span></div>
+  <div id="diag-success" class="alert alert--success" role="status" hidden>{{ icon('circle-check') }}<span id="diag-success-text"></span></div>
+</div>
 
-  <!-- Telemetry Grid -->
-  <div class="diagnostics-grid">
-    <!-- 1. Deep Learning Model Runtimes -->
-    <section class="card diag-card" aria-labelledby="models-heading">
-      <div class="panel-header">
-        <div class="panel-header__title-group">
-          <h2 id="models-heading" class="panel-title">Computer Vision Models</h2>
-          <span class="panel-subtitle">ONNX Inference Pipeline</span>
-        </div>
-        <span class="badge badge--primary">3 of 3 Loaded</span>
-      </div>
-      <div class="diag-models-list">
-        <div class="diag-model-item">
-          <div class="diag-model-header">
-            <span class="diag-model-name">YuNet Face Detector</span>
-            <span class="badge badge--success">Ready</span>
-          </div>
-          <p class="diag-model-desc">Lightweight N-stage face detection and 5-point landmark locator via OpenCV DNN.</p>
-          <div class="diag-model-meta">
-            <span>Runtime: CPU</span>
-            <span>Target: 640x640</span>
-          </div>
-        </div>
+<div id="reindex-alert-banner" class="alert alert--warning reindex-alert" role="alert" hidden>
+  {{ icon('alert-triangle') }}
+  <div class="reindex-alert__text"><strong>Older face data found.</strong> Some stored face data was created by an older model version. Re-index to keep recognition accurate.</div>
+  <button type="button" class="btn btn--primary btn--sm" id="reindex-embeddings-btn">Re-index now</button>
+</div>
 
-        <div class="diag-model-item">
-          <div class="diag-model-header">
-            <span class="diag-model-name">SFace Recognizer</span>
-            <span class="badge badge--success">Ready</span>
-          </div>
-          <p class="diag-model-desc">128-dimensional L2-normalized hyperspherical feature extractor for cosine matching.</p>
-          <div class="diag-model-meta">
-            <span>Cutoff: &ge; 0.363</span>
-            <span>Dimensions: 128-d</span>
-          </div>
-        </div>
-
-        <div class="diag-model-item">
-          <div class="diag-model-header">
-            <span class="diag-model-name">MobileFaceNet Expression Classifier</span>
-            <span class="badge badge--success">Ready</span>
-          </div>
-          <p class="diag-model-desc">Softmax probability classifier mapping aligned 112x112 crops to 7 universal emotion states.</p>
-          <div class="diag-model-meta">
-            <span>Classes: 7</span>
-            <span>Threshold: &ge; 0.45</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. System Environment & Memory -->
-    <section class="card diag-card" aria-labelledby="env-heading">
-      <div class="panel-header">
-        <div class="panel-header__title-group">
-          <h2 id="env-heading" class="panel-title">Environment &amp; Hardware</h2>
-          <span class="panel-subtitle">Local Compute Profile</span>
-        </div>
-        <span class="badge badge--neutral">Offline</span>
-      </div>
-      <dl class="results diag-stats-list">
-        <div class="results__row">
-          <dt>Python Runtime</dt>
-          <dd id="diag-python-val">Detecting...</dd>
-        </div>
-        <div class="results__row">
-          <dt>OpenCV Build</dt>
-          <dd id="diag-opencv-val">Detecting...</dd>
-        </div>
-        <div class="results__row">
-          <dt>Host OS</dt>
-          <dd id="diag-os-val">Detecting...</dd>
-        </div>
-        <div class="results__row">
-          <dt>Process RSS Memory</dt>
-          <dd id="diag-memory-val">Detecting...</dd>
-        </div>
-        <div class="results__row">
-          <dt>Audio Synthesis</dt>
-          <dd id="diag-speech-val">Web Speech API</dd>
-        </div>
-      </dl>
-
-      <!-- Database Metrics -->
-      <div class="diag-subheading">Database &amp; Biometric Assets</div>
-      <dl class="results diag-stats-list">
-        <div class="results__row">
-          <dt>Registered Identities</dt>
-          <dd id="diag-persons-val">0</dd>
-        </div>
-        <div class="results__row">
-          <dt>Facial Reference Photos</dt>
-          <dd id="diag-images-val">0</dd>
-        </div>
-        <div class="results__row">
-          <dt>Stored Feature Embeddings</dt>
-          <dd id="diag-embeddings-val">0</dd>
-        </div>
-        <div class="results__row">
-          <dt>Recognition Audit Records</dt>
-          <dd id="diag-logs-val">0</dd>
-        </div>
-        <div class="results__row">
-          <dt>Database File Size</dt>
-          <dd id="diag-dbsize-val">0 KB</dd>
-        </div>
-        <div class="results__row">
-          <dt>Schema Migration Version</dt>
-          <dd id="diag-schema-ver-val">v3</dd>
-        </div>
-        <div class="results__row">
-          <dt>Frame Queue Drop Rate</dt>
-          <dd id="diag-queue-droprate-val">0%</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
-
-  <!-- Legacy Embedding Re-indexing Alert ([D6] Issue #47) -->
-  <div id="reindex-alert-banner" class="banner banner--warning reindex-alert-banner" role="alert" hidden>
-    <div class="reindex-banner-content">
+<div class="diagnostics-grid">
+  <section class="panel" aria-labelledby="models-heading">
+    <div class="panel__head">
       <div>
-        <strong>Legacy Embeddings Detected:</strong> One or more facial embeddings were extracted with an older model signature. Re-indexing is recommended to ensure optimal recognition accuracy.
+        <h2 id="models-heading" class="panel__title">Vision models</h2>
+        <p class="panel__subtitle">ONNX inference inside AARVI</p>
       </div>
-      <button type="button" class="btn btn--small btn--primary reindex-btn" id="reindex-embeddings-btn">
-        Re-index Now
-      </button>
+      <span class="badge badge--neutral" id="models-loaded-badge">Checking…</span>
     </div>
-  </div>
-
-  <!-- Performance Benchmark Card ([D10] Issue #51) -->
-  <section class="card diag-card benchmark-section" aria-labelledby="benchmark-heading">
-    <div class="panel-header">
-      <div class="panel-header__title-group">
-        <h2 id="benchmark-heading" class="panel-title">Inference Performance Benchmark</h2>
-        <span class="panel-subtitle">Latency Profiling &amp; Hardware Acceleration</span>
-      </div>
-      <button type="button" class="btn btn--primary btn--small" id="run-benchmark-btn">
-        Run Hardware Benchmark
-      </button>
-    </div>
-    <p class="diag-model-desc">
-      Profiles detection, landmark alignment, 128D feature embedding, and facial expression analysis over multiple passes to calculate effective FPS and identify acceleration options.
-    </p>
-    <div id="benchmark-results" class="benchmark-results" hidden>
-      <div class="results benchmark-grid">
-        <div class="results__card benchmark-card">
-          <div class="benchmark-label">Throughput</div>
-          <div id="bench-fps-val" class="benchmark-val benchmark-val--primary">-- FPS</div>
+    <ul class="model-list">
+      <li class="model-item">
+        <span class="model-item__icon">{{ icon('scan-face') }}</span>
+        <div class="model-item__text">
+          <p class="model-item__name">YuNet face detector</p>
+          <p class="muted text-sm">Finds faces and five landmark points. Input up to 640 × 640.</p>
         </div>
-        <div class="results__card benchmark-card">
-          <div class="benchmark-label">Total Latency</div>
-          <div id="bench-latency-val" class="benchmark-val">-- ms</div>
+        <span class="badge badge--neutral" id="model-status-face_detector">Checking…</span>
+      </li>
+      <li class="model-item">
+        <span class="model-item__icon">{{ icon('user-check') }}</span>
+        <div class="model-item__text">
+          <p class="model-item__name">SFace recogniser</p>
+          <p class="muted text-sm">128-dimensional face features, compared by cosine similarity (match at ≥ 0.363).</p>
         </div>
-        <div class="results__card benchmark-card">
-          <div class="benchmark-label">YuNet Detection</div>
-          <div id="bench-detect-val" class="benchmark-val benchmark-val--sub">-- ms</div>
+        <span class="badge badge--neutral" id="model-status-face_recognizer">Checking…</span>
+      </li>
+      <li class="model-item">
+        <span class="model-item__icon">{{ icon('smile') }}</span>
+        <div class="model-item__text">
+          <p class="model-item__name">MobileFaceNet expression classifier</p>
+          <p class="muted text-sm">Estimates one of 7 visible expressions from an aligned 112 × 112 face.</p>
         </div>
-        <div class="results__card benchmark-card">
-          <div class="benchmark-label">SFace Embedding</div>
-          <div id="bench-embed-val" class="benchmark-val benchmark-val--sub">-- ms</div>
-        </div>
-        <div class="results__card benchmark-card">
-          <div class="benchmark-label">Expression Analysis</div>
-          <div id="bench-expr-val" class="benchmark-val benchmark-val--sub">-- ms</div>
-        </div>
-      </div>
-      <div id="bench-recommendations-box" class="benchmark-recommendations">
-        <strong>Hardware Acceleration Recommendations:</strong>
-        <ul id="bench-recommendations-list" class="benchmark-recommendations-list"></ul>
-      </div>
-    </div>
+        <span class="badge badge--neutral" id="model-status-expression_classifier">Checking…</span>
+      </li>
+    </ul>
   </section>
 
-  <!-- Maintenance Operations -->
-  <section class="card diag-maintenance-card" aria-labelledby="maint-heading">
-    <div class="panel-header">
-      <div class="panel-header__title-group">
-        <h2 id="maint-heading" class="panel-title">Maintenance &amp; Model Utilities</h2>
-        <span class="panel-subtitle">Database Maintenance Tasks</span>
+  <section class="panel" aria-labelledby="env-heading">
+    <div class="panel__head">
+      <div>
+        <h2 id="env-heading" class="panel__title">Environment</h2>
+        <p class="panel__subtitle">Where AARVI is running</p>
       </div>
     </div>
-    <p class="diag-maint-desc">
-      Perform routine administrative tasks to refresh biometric feature models or release memory buffers.
-    </p>
-    <div class="diag-actions">
-      <button type="button" class="btn btn--primary" id="recompute-embeddings-btn">
-        Recompute All Embeddings
-      </button>
-      <button type="button" class="btn btn--ghost" id="clear-cache-btn">
-        Clear Memory Cache
-      </button>
-      <a href="/api/database/export" class="btn btn--ghost" download data-admin-download>
-        Download Database Backup (.zip)
-      </a>
+    <dl class="kv kv--panel">
+      <div><dt>Python</dt><dd id="diag-python-val">Checking…</dd></div>
+      <div><dt>OpenCV</dt><dd id="diag-opencv-val">Checking…</dd></div>
+      <div><dt>Operating system</dt><dd id="diag-os-val">Checking…</dd></div>
+      <div><dt>Process memory</dt><dd id="diag-memory-val">Checking…</dd></div>
+      <div><dt>Speech output</dt><dd id="diag-speech-val">Browser Web Speech API</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="db-heading">
+    <div class="panel__head">
+      <div>
+        <h2 id="db-heading" class="panel__title">Stored data</h2>
+        <p class="panel__subtitle">Local database</p>
+      </div>
+    </div>
+    <dl class="kv kv--panel">
+      <div><dt>Registered people</dt><dd id="diag-persons-val">0</dd></div>
+      <div><dt>Reference photos</dt><dd id="diag-images-val">0</dd></div>
+      <div><dt>Face feature vectors</dt><dd id="diag-embeddings-val">0</dd></div>
+      <div><dt>Recognition records</dt><dd id="diag-logs-val">0</dd></div>
+      <div><dt>Database size</dt><dd id="diag-dbsize-val">0 KB</dd></div>
+      <div><dt>Schema version</dt><dd id="diag-schema-ver-val">—</dd></div>
+      <div><dt>Frame queue drop rate</dt><dd id="diag-queue-droprate-val">0%</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="benchmark-heading">
+    <div class="panel__head">
+      <div>
+        <h2 id="benchmark-heading" class="panel__title">Performance benchmark</h2>
+        <p class="panel__subtitle">Times each processing stage over several passes</p>
+      </div>
+      <button type="button" class="btn btn--secondary btn--sm" id="run-benchmark-btn">{{ icon('gauge', 'icon--sm') }}Run benchmark</button>
+    </div>
+    <div class="panel__body">
+      <p class="muted text-sm" id="benchmark-intro">Measures detection, alignment, feature extraction and expression analysis to estimate frames per second and suggest acceleration options.</p>
+      <div id="benchmark-results" class="benchmark-results" hidden>
+        <dl class="stat-row stat-row--bench">
+          <div><dt>Throughput</dt><dd id="bench-fps-val">-- FPS</dd></div>
+          <div><dt>Total latency</dt><dd id="bench-latency-val">-- ms</dd></div>
+          <div><dt>Detection</dt><dd id="bench-detect-val">-- ms</dd></div>
+          <div><dt>Embedding</dt><dd id="bench-embed-val">-- ms</dd></div>
+          <div><dt>Expression</dt><dd id="bench-expr-val">-- ms</dd></div>
+        </dl>
+        <div id="bench-recommendations-box" class="bench-recommendations">
+          <p class="field__label">Recommendations</p>
+          <ul id="bench-recommendations-list"></ul>
+        </div>
+      </div>
     </div>
   </section>
 </div>
+
+<section class="panel" aria-labelledby="maint-heading">
+  <div class="panel__head">
+    <div>
+      <h2 id="maint-heading" class="panel__title">Maintenance</h2>
+      <p class="panel__subtitle">Refresh face data, free memory or download a backup</p>
+    </div>
+  </div>
+  <div class="panel__body cluster">
+    <button type="button" class="btn btn--secondary" id="recompute-embeddings-btn">{{ icon('refresh-cw', 'icon--sm') }}Recompute all face data</button>
+    <button type="button" class="btn btn--ghost" id="clear-cache-btn">{{ icon('database', 'icon--sm') }}Clear memory cache</button>
+    <a href="/api/database/export" class="btn btn--ghost" download data-admin-download>{{ icon('download', 'icon--sm') }}Download backup (.zip)</a>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/diagnostics.js') }}" defer></script>
 {% endblock %}
-

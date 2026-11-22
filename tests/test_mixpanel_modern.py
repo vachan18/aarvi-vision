@@ -6,15 +6,12 @@ STATIC = ROOT / "app" / "static"
 
 
 def test_mixpanel_modern_stylesheet_is_served_and_loaded_last(client):
-    response = client.get("/static/css/mixpanel-modern.css")
-    assert response.status_code == 200
-    assert response.mimetype == "text/css"
-
+    # The AARVI redesign (#139) replaced the layered legacy sheets with one token layer.
     html = client.get("/").get_data(as_text=True)
-    assert 'href="/static/css/mixpanel-modern.css"' in html
-    assert html.index('href="/static/css/mixpanel-modern.css"') > html.index(
-        'href="/static/css/styles.css"'
-    )
+    assert 'href="/static/css/aarvi.css"' in html
+    assert html.index('href="/static/css/aarvi-pages.css"') > html.index('href="/static/css/aarvi.css"')
+    for legacy in ("mixpanel-modern.css", "styles.css", "design-system.css"):
+        assert f'href="/static/css/{legacy}"' not in html
 
 
 def test_mixpanel_modern_tokens_and_components():
@@ -39,10 +36,11 @@ def test_mixpanel_modern_tokens_and_components():
 
 
 def test_mixpanel_modern_light_theme_is_the_default(client):
+    # AARVI is dark-first (#139); light remains one click away and follows a saved preference.
     html = client.get("/").get_data(as_text=True)
-    assert 'aria-label="Switch to dark theme"' in html
-    assert 'aria-pressed="true"' in html
+    assert '<html lang="en" data-theme="dark">' in html
+    assert 'aria-label="Switch to light theme"' in html
 
     theme_js = (STATIC / "js" / "theme.js").read_text(encoding="utf-8")
-    assert "defaulting to light" in theme_js
-    assert "return 'light';" in theme_js
+    assert "defaulting to dark" in theme_js
+    assert "return 'dark';" in theme_js

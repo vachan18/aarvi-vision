@@ -25,7 +25,7 @@
     {
       badge: 'Step 1 of 3: Camera & Privacy',
       title: 'Private Recognition',
-      desc: 'Select "Start camera" on the dashboard to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.',
+      desc: 'Open Live Vision and select "Start camera" to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.',
       icon: '&#128247;'
     },
     {
@@ -165,9 +165,17 @@
   const hasCompleted = localStorage.getItem(STORAGE_KEY) === 'true';
 
   if (isDashboard && !hasCompleted) {
-    setTimeout(function () {
-      openTour();
-    }, 600);
+    const launchTour = function () {
+      setTimeout(function () {
+        openTour();
+      }, 600);
+    };
+    // Wait for the first-visit brand intro so the tour never opens beneath it.
+    if (window.AarviIntro && window.AarviIntro.isActive()) {
+      document.addEventListener('aarvi:intro-end', launchTour, { once: true });
+    } else {
+      launchTour();
+    }
   }
 })();
 

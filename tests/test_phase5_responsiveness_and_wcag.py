@@ -212,12 +212,10 @@ def test_phase5_form_input_labels_and_accessibility(client):
 
 def test_phase5_dialog_semantics_and_focus_traps(client):
     """Verify dialogs have valid ARIA roles and JS modules implement focus traps."""
-    routes = ["/", "/register", "/manage", "/history", "/analytics"]
-
+    routes = ["/", "/live", "/register", "/manage", "/history", "/analytics", "/accessibility"]
     for route in routes:
         resp = client.get(route)
         soup = BeautifulSoup(resp.data.decode("utf-8"), "html.parser")
-
         dialogs = soup.find_all(attrs={"role": "dialog"})
         for dialog in dialogs:
             assert dialog.get("aria-modal") == "true", f"Dialog id='{dialog.get('id')}' missing aria-modal='true'"
@@ -225,26 +223,12 @@ def test_phase5_dialog_semantics_and_focus_traps(client):
                 f"Dialog id='{dialog.get('id')}' missing aria-labelledby or aria-label"
             )
 
-    # Verify focus trap implementations in JS controllers
-    shortcuts_js = (STATIC / "js" / "shortcuts.js").read_text(encoding="utf-8")
-    assert "focusables" in shortcuts_js
-    assert "e.shiftKey" in shortcuts_js
-
-    history_js = (STATIC / "js" / "history.js").read_text(encoding="utf-8")
-    assert "focusables" in history_js
-    assert "event.shiftKey" in history_js
-
-    manage_js = (STATIC / "js" / "manage.js").read_text(encoding="utf-8")
-    assert "focusables" in manage_js
-    assert "e.shiftKey" in manage_js
-
-    register_js = (STATIC / "js" / "register.js").read_text(encoding="utf-8")
-    assert "focusables" in register_js
-    assert "e.shiftKey" in register_js
-
-    nav_js = (STATIC / "js" / "navigation.js").read_text(encoding="utf-8")
-    assert "focusables" in nav_js
-    assert "e.shiftKey" in nav_js
+    # Every dialog and the mobile drawer trap Tab / Shift+Tab focus.
+    for script, shift in (("shortcuts.js", "e.shiftKey"), ("history.js", "event.shiftKey"), ("manage.js", "e.shiftKey"),
+                          ("register.js", "e.shiftKey"), ("navigation.js", "e.shiftKey")):
+        js = (STATIC / "js" / script).read_text(encoding="utf-8")
+        assert "focusable" in js, script
+        assert shift in js, script
 
 
 def test_phase5_screen_reader_live_regions(client):

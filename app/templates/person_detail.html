@@ -1,275 +1,173 @@
 {% extends "base.html" %}
-{% block title %}{{ person.name }} &bull; Identity Profile{% endblock %}
+{% from "components/ui.html" import icon %}
+{% block title %}{{ person.name }} &bull; Profile{% endblock %}
+{% block crumb %}Manage people / {{ person.name }}{% endblock %}
 
 {% block content %}
-<div class="page person-detail-page">
-  <div class="page-nav-back">
-    <a href="{{ url_for('pages.manage_people') }}" class="btn btn--ghost btn--small">
-      &larr; Back to People Directory
-    </a>
-  </div>
+<a href="{{ url_for('pages.manage_people') }}" class="btn btn--ghost btn--sm back-link">{{ icon('chevron-left', 'icon--sm') }}All people</a>
 
-  <!-- Profile Header -->
-  <header class="command-header profile-header">
-    <div class="command-header__intro">
-      <div class="command-tag">
-        <span class="command-tag__dot" aria-hidden="true"></span>
-        <span>Identity Dossier &bull; ID #{{ person.id }}</span>
+<header class="profile-hero panel">
+  <div class="profile-hero__avatar" aria-hidden="true">
+    {% if person.images and person.images|length > 0 %}
+    <img src="{{ person.images[0].url }}" alt="" />
+    {% else %}
+    <span>{{ person.name[:1]|upper }}</span>
+    {% endif %}
+  </div>
+  <div class="profile-hero__text">
+    <p class="page-header__eyebrow">{{ icon('user', 'icon--sm') }}Profile · ID #{{ person.id }}</p>
+    <h1 id="person-profile-name" class="profile-hero__name">{{ person.name }}</h1>
+    <div class="cluster">
+      {% if person.is_guest %}<span class="badge badge--warning">Guest profile</span>{% else %}<span class="badge badge--accent">Standard profile</span>{% endif %}
+      <span class="muted text-sm">Registered {{ person.created_at[:10] if person.created_at else 'on an unknown date' }} · stored by AARVI</span>
+    </div>
+  </div>
+  <div class="profile-hero__actions">
+    <button type="button" class="btn btn--secondary test-audio-btn" id="test-pronounce-btn" aria-label="Test audio pronunciation for {{ person.name }}">{{ icon('volume-2') }}Hear name</button>
+    <button type="button" class="btn btn--secondary" id="edit-profile-btn" data-person-id="{{ person.id }}" data-person-name="{{ person.name }}">{{ icon('pencil') }}Edit name</button>
+    <button type="button" class="btn btn--danger" id="delete-profile-btn" data-person-id="{{ person.id }}" data-person-name="{{ person.name }}">{{ icon('trash') }}Delete</button>
+  </div>
+</header>
+
+<div id="profile-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
+  <div id="profile-error" class="alert alert--danger" role="alert" hidden>{{ icon('alert-triangle') }}<span id="profile-error-text"></span></div>
+  <div id="profile-success" class="alert alert--success" role="status" hidden>{{ icon('circle-check') }}<span id="profile-success-text"></span></div>
+</div>
+
+<div class="profile-grid">
+  <div class="profile-main">
+    <section class="panel" aria-labelledby="gallery-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="gallery-heading" class="panel__title">Reference photos</h2>
+          <p class="panel__subtitle">Used to recognise {{ person.name }}</p>
+        </div>
+        <span class="badge badge--neutral">{{ person.images|length }} of 5</span>
       </div>
-      <h1 id="person-profile-name" class="profile-title">{{ person.name }}</h1>
-      <p class="lead">
-        Enrolled on {{ person.created_at[:10] if person.created_at else 'Unknown' }} &bull; Stored locally and offline on this computer.
-      </p>
-    </div>
-    <div class="command-header__meta profile-header-actions">
-      <button type="button" class="btn btn--ghost btn--small test-audio-btn" id="test-pronounce-btn" aria-label="Test audio pronunciation for {{ person.name }}">
-        &#128266; Test Audio
-      </button>
-      <button type="button" class="btn btn--primary btn--small" id="edit-profile-btn" data-person-id="{{ person.id }}" data-person-name="{{ person.name }}">
-        Edit Name
-      </button>
-      <button type="button" class="btn btn--danger btn--small" id="delete-profile-btn" data-person-id="{{ person.id }}" data-person-name="{{ person.name }}">
-        Delete Profile
-      </button>
-    </div>
-  </header>
-
-  <!-- Live Status Region -->
-  <div id="profile-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
-    <div id="profile-error" class="banner banner--error" role="alert" hidden>
-      <span class="banner__icon" aria-hidden="true">&#9888;</span>
-      <span id="profile-error-text"></span>
-    </div>
-    <div id="profile-success" class="banner banner--success" role="status" hidden>
-      <span class="banner__icon" aria-hidden="true">&#10003;</span>
-      <span id="profile-success-text"></span>
-    </div>
-  </div>
-
-  <!-- Profile Grid Overview -->
-  <div class="profile-grid">
-    <!-- Left Column: Biometric Assets & Gallery -->
-    <div class="profile-left">
-      <!-- Biometric Summary Card -->
-      <section class="card profile-card" aria-labelledby="biometric-heading">
-        <div class="panel-header">
-          <h2 id="biometric-heading" class="panel-title">Biometric Model Features</h2>
-          <span class="badge badge--success">SFace 128-D Active</span>
-        </div>
-        <dl class="results profile-meta-list">
-          <div class="results__row">
-            <dt>Enrolled Reference Photos</dt>
-            <dd>{{ person.images_count }} photo{{ 's' if person.images_count != 1 else '' }}</dd>
-          </div>
-          <div class="results__row">
-            <dt>Feature Vectors (128-d)</dt>
-            <dd>{{ person.embeddings_count }} stored</dd>
-          </div>
-          <div class="results__row">
-            <dt>Centroid Representation</dt>
-            <dd>L2-Normalized Mean Vector</dd>
-          </div>
-          <div class="results__row">
-            <dt>Matching Strategy</dt>
-            <dd>Max(Centroid, Nearest Exemplar)</dd>
-          </div>
-        </dl>
-      </section>
-
-      <!-- Biometric Consent & Retention Governance ([E3] Issue #55, [E4] Issue #56) -->
-      <section class="card profile-card" aria-labelledby="consent-retention-heading">
-        <div class="panel-header">
-          <h2 id="consent-retention-heading" class="panel-title">Privacy &amp; Data Governance</h2>
-          {% if person.is_guest %}
-          <span class="badge badge--warning">Guest / Visitor</span>
-          {% else %}
-          <span class="badge badge--primary">Standard Profile</span>
-          {% endif %}
-        </div>
-        <dl class="results profile-meta-list">
-          <div class="results__row">
-            <dt>Biometric Consent</dt>
-            <dd>
-              {% if person.consent_given_at %}
-              <span class="badge badge--success">&#10003; Verified {{ person.consent_version or 'v1.0' }}</span>
-              {% else %}
-              <span class="badge badge--neutral">Recorded at Registration</span>
-              {% endif %}
-            </dd>
-          </div>
-          {% if person.consent_given_at %}
-          <div class="results__row">
-            <dt>Consent Timestamp</dt>
-            <dd>{{ person.consent_given_at.replace('T', ' ')[:19] }}</dd>
-          </div>
-          {% endif %}
-          {% if person.consent_policy_hash %}
-          <div class="results__row">
-            <dt>Policy SHA-256</dt>
-            <dd><code class="consent-code">{{ person.consent_policy_hash[:16] }}&hellip;</code></dd>
-          </div>
-          {% endif %}
-          <div class="results__row">
-            <dt>Data Retention Expiry</dt>
-            <dd>
-              {% if person.expires_at %}
-                <span class="badge badge--warning">{{ person.expires_at[:10] }}</span>
-              {% else %}
-                <span class="badge badge--neutral">Never (Permanent)</span>
-              {% endif %}
-            </dd>
-          </div>
-        </dl>
-        <div class="consent-actions-row">
-          <a href="/api/persons/{{ person.id }}/consent" target="_blank" rel="noopener" class="btn btn--secondary btn--small">
-            Export Consent Certificate
-          </a>
-        </div>
-      </section>
-
-      <!-- Enrolled Reference Photos Gallery -->
-      <section class="card profile-card" aria-labelledby="gallery-heading">
-        <div class="panel-header">
-          <div class="panel-header__title-group">
-            <h2 id="gallery-heading" class="panel-title">Enrolled Reference Photos</h2>
-            <span class="panel-subtitle">Multi-Pose Gallery</span>
-          </div>
-          <span class="badge badge--neutral">{{ person.images|length }} of 5</span>
-        </div>
-
+      <div class="panel__body">
         <div class="profile-photos-grid">
           {% for img in person.images %}
-          <div class="profile-photo-card" id="photo-card-{{ img.id }}">
-            <div class="profile-photo-thumb">
-              <img src="{{ img.url }}" alt="{{ person.name }} reference photo {{ loop.index }}" loading="lazy" />
-            </div>
-            <div class="profile-photo-info">
-              <div class="profile-photo-badges">
-                <span class="badge badge--primary">{{ img.pose|capitalize }}</span>
-                {% if img.is_primary %}
-                <span class="badge badge--success">Primary</span>
-                {% endif %}
-              </div>
-              <span class="profile-photo-date">{{ img.created_at[:10] if img.created_at else '' }}</span>
+          <figure class="profile-photo-card" id="photo-card-{{ img.id }}">
+            <img src="{{ img.url }}" alt="{{ person.name }} reference photo {{ loop.index }}" loading="lazy" />
+            <figcaption class="profile-photo-info">
+              <span class="cluster">
+                <span class="badge badge--sm badge--neutral">{{ img.pose|capitalize }}</span>
+                {% if img.is_primary %}<span class="badge badge--sm badge--success">Primary</span>{% endif %}
+              </span>
+              <span class="muted text-sm">{{ img.created_at[:10] if img.created_at else '' }}</span>
               {% if person.images|length > 1 %}
-              <button type="button" class="btn btn--small btn--danger delete-photo-btn" data-image-id="{{ img.id }}" aria-label="Delete photo {{ loop.index }}">
-                Delete
-              </button>
+              <button type="button" class="icon-btn icon-btn--sm delete-photo-btn" data-image-id="{{ img.id }}" aria-label="Delete photo {{ loop.index }}">{{ icon('trash', 'icon--sm') }}</button>
               {% endif %}
-            </div>
-          </div>
+            </figcaption>
+          </figure>
           {% endfor %}
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <!-- Right Column: Recognition History Timeline & Activity -->
-    <div class="profile-right">
-      <section class="card profile-card" aria-labelledby="activity-heading">
-        <div class="panel-header">
-          <div class="panel-header__title-group">
-            <h2 id="activity-heading" class="panel-title">Activity &amp; Frequency</h2>
-            <span class="panel-subtitle">Recognition Timeline</span>
-          </div>
-          <span class="badge badge--primary">{{ history.total }} events</span>
+    <section class="panel" aria-labelledby="activity-heading">
+      <div class="panel__head">
+        <div>
+          <h2 id="activity-heading" class="panel__title">Recognition activity</h2>
+          <p class="panel__subtitle">Most recent sightings of {{ person.name }}</p>
         </div>
-
-        <div class="activity-stats-row">
-          <div class="activity-stat-card">
-            <span class="activity-stat-label">Total Sightings</span>
-            <span class="activity-stat-value">{{ history.total }}</span>
-          </div>
-          <div class="activity-stat-card">
-            <span class="activity-stat-label">Latest Sighting</span>
-            <span class="activity-stat-value activity-stat-value--small">
-              {% if history.logs and history.logs|length > 0 %}
-                {{ history.logs[0].timestamp[:16].replace('T', ' ') }}
-              {% else %}
-                Never
-              {% endif %}
+        <span class="badge badge--accent">{{ history.total }} events</span>
+      </div>
+      <div class="panel__body">
+        <dl class="stat-row stat-row--two">
+          <div><dt>Total sightings</dt><dd>{{ history.total }}</dd></div>
+          <div><dt>Latest sighting</dt><dd>{% if history.logs and history.logs|length > 0 %}{{ history.logs[0].timestamp[:16].replace('T', ' ') }}{% else %}Never{% endif %}</dd></div>
+        </dl>
+        {% if history.logs and history.logs|length > 0 %}
+        <ol class="profile-timeline">
+          {% for log in history.logs %}
+          <li class="profile-timeline__item">
+            <span class="profile-timeline__thumb">
+              {% if log.thumbnail_url %}<img src="{{ log.thumbnail_url }}" alt="Face snapshot" loading="lazy" />{% else %}{{ icon('user', 'icon--sm') }}{% endif %}
             </span>
-          </div>
+            <span class="profile-timeline__body">
+              <time datetime="{{ log.timestamp }}">{{ log.timestamp[:19].replace('T', ' ') }}</time>
+              <span class="muted text-sm">Expression: {{ log.expression|capitalize if log.expression else 'Neutral' }}{% if log.processing_time_ms %} · {{ log.processing_time_ms }} ms{% endif %}</span>
+            </span>
+            <span class="badge badge--success badge--sm">{{ (log.similarity * 100)|round(0)|int }}% match</span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <div class="empty empty--compact">
+          <p class="empty__text">No recognition events logged yet for {{ person.name }}.</p>
         </div>
-
-        <!-- Recent Events Timeline -->
-        <div class="timeline-container">
-          <h3 class="timeline-heading">Recent Recognition Events</h3>
-          {% if history.logs and history.logs|length > 0 %}
-          <ol class="timeline-list">
-            {% for log in history.logs %}
-            <li class="timeline-item">
-              <div class="timeline-thumb">
-                {% if log.thumbnail_url %}
-                <img src="{{ log.thumbnail_url }}" alt="Face snapshot" class="timeline-thumb-img" loading="lazy" />
-                {% else %}
-                <span class="timeline-thumb-placeholder">&#128100;</span>
-                {% endif %}
-              </div>
-              <div class="timeline-content">
-                <div class="timeline-header-row">
-                  <span class="timeline-time">{{ log.timestamp[:19].replace('T', ' ') }}</span>
-                  <span class="badge badge--success">{{ (log.similarity * 100)|round(0)|int }}% match</span>
-                </div>
-                <p class="timeline-meta">
-                  Expression: <strong>{{ log.expression|capitalize if log.expression else 'Neutral' }}</strong>
-                  {% if log.processing_time_ms %} &bull; {{ log.processing_time_ms }} ms{% endif %}
-                </p>
-              </div>
-            </li>
-            {% endfor %}
-          </ol>
-          {% else %}
-          <div class="empty-state timeline-empty">
-            <p>No recognition events logged yet for {{ person.name }}.</p>
-          </div>
-          {% endif %}
-        </div>
-      </section>
-    </div>
+        {% endif %}
+      </div>
+    </section>
   </div>
 
-  <!-- Edit Name Modal -->
-  <div id="edit-profile-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-profile-modal-title" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="edit-profile-modal-title">Edit Person Name</h3>
-        <button type="button" class="modal-close-btn" id="close-edit-profile-modal" aria-label="Close dialog">&times;</button>
+  <aside class="profile-side">
+    <section class="panel" aria-labelledby="biometric-heading">
+      <div class="panel__head">
+        <h2 id="biometric-heading" class="panel__title">Face data</h2>
+        <span class="badge badge--success">SFace 128-D</span>
       </div>
-      <form id="edit-profile-form" novalidate>
-        <div class="form-group">
-          <label for="edit-profile-name-input" class="form-label">
-            Full Name <span class="required" aria-hidden="true">*</span>
-          </label>
-          <input type="text" id="edit-profile-name-input" class="form-input" value="{{ person.name }}" required maxlength="100" />
-        </div>
-        <div id="edit-profile-error" class="banner banner--error" role="alert" hidden>
-          <span id="edit-profile-error-text"></span>
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn--ghost" id="cancel-edit-profile-btn">Cancel</button>
-          <button type="submit" id="save-profile-btn" class="btn btn--primary">Save Changes</button>
-        </div>
-      </form>
-    </div>
-  </div>
+      <dl class="kv kv--panel">
+        <div><dt>Reference photos</dt><dd>{{ person.images_count }} photo{{ 's' if person.images_count != 1 else '' }}</dd></div>
+        <div><dt>Feature vectors</dt><dd>{{ person.embeddings_count }} stored</dd></div>
+        <div><dt>Centroid</dt><dd>L2-normalised mean vector</dd></div>
+        <div><dt>Matching</dt><dd>Max(centroid, nearest exemplar)</dd></div>
+      </dl>
+    </section>
 
-  <!-- Delete Profile Modal -->
-  <div id="delete-profile-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="delete-profile-modal-title" hidden>
-    <div class="modal-card modal-card--danger">
-      <div class="modal-header">
-        <h3 id="delete-profile-modal-title">Delete Person</h3>
-        <button type="button" class="modal-close-btn" id="close-delete-profile-modal" aria-label="Close dialog">&times;</button>
+    <section class="panel" aria-labelledby="consent-retention-heading">
+      <div class="panel__head">
+        <h2 id="consent-retention-heading" class="panel__title">Privacy &amp; retention</h2>
       </div>
-      <div class="modal-body">
-        <p>Are you sure you want to delete <strong>{{ person.name }}</strong>?</p>
-        <p class="danger-warning">
-          This permanently removes all biometric reference embeddings, facial photos, and recognition associations.
-        </p>
+      <dl class="kv kv--panel">
+        <div><dt>Consent</dt><dd>{% if person.consent_given_at %}<span class="badge badge--sm badge--success">Verified {{ person.consent_version or 'v1.0' }}</span>{% else %}<span class="badge badge--sm badge--neutral">Recorded at registration</span>{% endif %}</dd></div>
+        {% if person.consent_given_at %}<div><dt>Consent time</dt><dd>{{ person.consent_given_at.replace('T', ' ')[:19] }}</dd></div>{% endif %}
+        {% if person.consent_policy_hash %}<div><dt>Policy SHA-256</dt><dd><code>{{ person.consent_policy_hash[:16] }}&hellip;</code></dd></div>{% endif %}
+        <div><dt>Deleted on</dt><dd>{% if person.expires_at %}<span class="badge badge--sm badge--warning">{{ person.expires_at[:10] }}</span>{% else %}Never (permanent){% endif %}</dd></div>
+      </dl>
+      <div class="panel__foot">
+        <a href="/api/persons/{{ person.id }}/consent" target="_blank" rel="noopener" class="btn btn--secondary btn--sm">{{ icon('download', 'icon--sm') }}Consent certificate</a>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<div id="edit-profile-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-profile-modal-title" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="edit-profile-modal-title">Edit name</h2>
+      <button type="button" class="modal-close-btn" id="close-edit-profile-modal" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="edit-profile-form" novalidate>
+      <div class="modal-body stack">
+        <div class="field">
+          <label for="edit-profile-name-input" class="field__label">Full name <span class="field__required" aria-hidden="true">*</span></label>
+          <input type="text" id="edit-profile-name-input" class="input" value="{{ person.name }}" required maxlength="100" />
+        </div>
+        <div id="edit-profile-error" class="alert alert--danger" role="alert" hidden><span id="edit-profile-error-text"></span></div>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn--ghost" id="cancel-delete-profile-btn">Cancel</button>
-        <button type="button" id="confirm-delete-profile-btn" class="btn btn--danger">Delete Permanently</button>
+        <button type="button" class="btn btn--ghost" id="cancel-edit-profile-btn">Cancel</button>
+        <button type="submit" id="save-profile-btn" class="btn btn--primary">Save changes</button>
       </div>
+    </form>
+  </div>
+</div>
+
+<div id="delete-profile-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="delete-profile-modal-title" hidden>
+  <div class="modal-card modal-card--danger">
+    <div class="modal-header">
+      <h2 id="delete-profile-modal-title" class="cluster">{{ icon('alert-triangle') }}Delete person</h2>
+      <button type="button" class="modal-close-btn" id="close-delete-profile-modal" aria-label="Close dialog">&times;</button>
+    </div>
+    <div class="modal-body stack">
+      <p>Delete <strong>{{ person.name }}</strong>?</p>
+      <p class="alert alert--danger">{{ icon('trash') }}<span>This permanently removes their face data, photos and recognition links.</span></p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--ghost" id="cancel-delete-profile-btn">Cancel</button>
+      <button type="button" id="confirm-delete-profile-btn" class="btn btn--danger">Delete permanently</button>
     </div>
   </div>
 </div>
@@ -278,4 +176,3 @@
 {% block scripts %}
 <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/person_detail.js') }}" defer></script>
 {% endblock %}
-

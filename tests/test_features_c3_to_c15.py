@@ -22,6 +22,7 @@ import zipfile
 import numpy as np
 
 from app.services.unknown_face_service import get_unknown_tracker
+import re
 
 
 # ==============================================================================
@@ -30,10 +31,10 @@ from app.services.unknown_face_service import get_unknown_tracker
 
 
 def test_c3_dashboard_telemetry_widget_markup(client):
-    resp = client.get("/")
+    # Live people counts now sit in the Live Vision results panel.
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert 'id="telemetry-people-widget"' in html
     assert 'id="result-faces-count"' in html
     assert 'id="telemetry-known-count"' in html
     assert 'id="telemetry-unknown-count"' in html
@@ -117,11 +118,12 @@ def test_c5_keyboard_shortcuts_modal_markup(client):
 
 
 def test_c6_camera_device_selector_markup(client):
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="camera-device-select"' in html
-    assert "Default Camera" in html
+    assert '<label for="camera-device-select"' in html
+    assert "Default camera" in html
 
 
 # ==============================================================================
@@ -130,7 +132,7 @@ def test_c6_camera_device_selector_markup(client):
 
 
 def test_c7_confidence_radial_meter_markup(client):
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="confidence-dial-container"' in html
@@ -178,7 +180,7 @@ def test_c8_person_detail_page_404_for_unknown(client):
 
 
 def test_c9_snapshot_controls_markup(client):
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="snapshot-btn"' in html
@@ -194,7 +196,7 @@ def test_c10_diagnostics_page_and_api(client):
     page_resp = client.get("/diagnostics")
     assert page_resp.status_code == 200
     html = page_resp.get_data(as_text=True)
-    assert "System Diagnostics &amp; Telemetry" in html or "System Diagnostics" in html
+    assert re.search(r'<h1 id="page-title"[^>]*>System health</h1>', html)
     assert 'id="recompute-embeddings-btn"' in html
     assert 'id="clear-cache-btn"' in html
 
@@ -232,7 +234,7 @@ def test_c11_pwa_manifest_and_offline(client):
     offline_resp = client.get("/offline")
     assert offline_resp.status_code == 200
     html = offline_resp.get_data(as_text=True)
-    assert "You are currently offline" in html
+    assert "You’re offline" in html
     assert 'id="offline-retry-btn"' in html
 
     base_resp = client.get("/")
@@ -339,7 +341,7 @@ def test_c14_unknown_face_grouping_and_suggestions(client):
 
 
 def test_c14_unknown_suggestion_banner_markup(client):
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="unknown-suggestion-banner"' in html
@@ -354,12 +356,12 @@ def test_c14_unknown_suggestion_banner_markup(client):
 
 
 def test_c15_audio_feedback_controls_markup(client):
-    resp = client.get("/")
-    assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
+    # Chime settings live on the Voice & accessibility page; the chime engine loads on every page.
+    html = client.get("/accessibility").get_data(as_text=True)
     assert 'id="toggle-chimes-enabled"' in html
     assert 'id="chime-volume-slider"' in html
     assert "audio_feedback.js" in html
+    assert "audio_feedback.js" in client.get("/live").get_data(as_text=True)
 
 
 def test_c15_audio_feedback_script_integrity(app):
