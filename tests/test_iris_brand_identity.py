@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 from PIL import Image
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = REPO_ROOT / "app"

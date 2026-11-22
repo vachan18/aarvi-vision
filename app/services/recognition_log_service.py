@@ -7,10 +7,9 @@ import base64
 import csv
 import io
 import logging
-import sqlite3
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
@@ -292,18 +291,12 @@ class RecognitionLogService:
 
         where_sql = " AND ".join(where_clauses)
 
-        # Count total matching
-        count_sql = f"""
-            SELECT COUNT(*) 
+        from_sql = """
             FROM recognition_logs l
             LEFT JOIN persons p ON l.person_id = p.id
-            WHERE {where_sql}
         """
-        total = db.execute(count_sql, params).fetchone()[0]
-
-        # Fetch page records
-        query_sql = f"""
-            SELECT 
+        select_cols = """
+            SELECT
                 l.id,
                 l.person_id,
                 COALESCE(p.name, 'Unknown Person') AS person_name,
@@ -311,16 +304,16 @@ class RecognitionLogService:
                 l.confidence,
                 l.expression,
                 l.thumbnail,
-                CASE 
-                    WHEN l.person_id IS NOT NULL THEN 'recognized' 
-                    ELSE 'unknown' 
+                CASE
+                    WHEN l.person_id IS NOT NULL THEN 'recognized'
+                    ELSE 'unknown'
                 END AS status
-            FROM recognition_logs l
-            LEFT JOIN persons p ON l.person_id = p.id
-            WHERE {where_sql}
-            ORDER BY l.id DESC
-            LIMIT ? OFFSET ?
         """
+        # where_sql only joins the fixed clause strings above; all user values are bound via ? params.
+        count_sql = f"SELECT COUNT(*) {from_sql} WHERE {where_sql}"  # nosec B608
+        total = db.execute(count_sql, params).fetchone()[0]
+
+        query_sql = f"{select_cols} {from_sql} WHERE {where_sql} ORDER BY l.id DESC LIMIT ? OFFSET ?"  # nosec B608
         page_params = params + [max(1, limit), max(0, offset)]
         rows = db.execute(query_sql, page_params).fetchall()
 

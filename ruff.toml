@@ -1,0 +1,8 @@
+# Ruff lint config used by CI (.github/workflows/ci.yml).
+# Kept to error-level rules: syntax errors, undefined names, unused imports/variables.
+target-version = "py312"
+line-length = 120
+extend-exclude = ["app/static/vendor"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]

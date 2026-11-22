@@ -6,7 +6,7 @@ pending schema upgrades on startup.
 import logging
 import sqlite3
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 logger = logging.getLogger(__name__)
 

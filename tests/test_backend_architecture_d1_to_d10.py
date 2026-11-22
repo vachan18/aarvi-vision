@@ -16,20 +16,16 @@ import base64
 import io
 import json
 import logging
-import sqlite3
 import time
-import pytest
-from flask import Flask
 
 from app import create_app
-from app.auth import is_authenticated
-from app.config import Config, TestingConfig
+from app.config import TestingConfig
 from app.db import get_db
 from app.logging_config import BiometricRedactionFilter, JSONLogFormatter
 from app.services.benchmark_service import BenchmarkService
-from app.services.event_bus import EventBus, get_event_bus
+from app.services.event_bus import EventBus
 from app.services.face_recognizer import get_face_recognizer
-from app.services.frame_queue import FrameQueueManager, get_frame_queue
+from app.services.frame_queue import FrameQueueManager
 from app.services.migration_service import MigrationService
 from app.services.rate_limiter import SlidingWindowRateLimiter, get_rate_limiter
 from app.services.websocket_service import (
