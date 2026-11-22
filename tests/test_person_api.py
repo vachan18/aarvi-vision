@@ -1,7 +1,6 @@
 """Tests for Person registration, profile management, and protected image endpoints."""
 import io
 import os
-import pytest
 
 
 def test_list_persons_empty_initially(client):

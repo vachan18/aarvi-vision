@@ -1,6 +1,5 @@
 """Tests for IRIS Animated Brand Logo: Natural Eyelid Blinking, Neural Pulse, and Responsiveness."""
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = REPO_ROOT / "app" / "static"

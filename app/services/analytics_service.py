@@ -9,12 +9,10 @@ import csv
 from datetime import datetime, timedelta, timezone
 import io
 import logging
-import sqlite3
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
-from flask import current_app
 from app.db import get_db
 
 logger = logging.getLogger(__name__)
@@ -59,7 +57,6 @@ class AnalyticsService:
         db = get_db()
         today_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         yesterday_date = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
-        week_ago_date = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
 
         # Today metrics
         today_row = db.execute(

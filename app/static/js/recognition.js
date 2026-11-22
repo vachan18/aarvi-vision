@@ -1235,7 +1235,7 @@
       unknownQuickEnrollBtn.textContent = 'Registering...';
 
       try {
-        const resp = await fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/enroll`, {
+        const resp = await AdminAuth.fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/enroll`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: name }),
@@ -1277,7 +1277,7 @@
         return;
       }
       try {
-        await fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/dismiss`, { method: 'POST' });
+        await AdminAuth.fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/dismiss`, { method: 'POST' });
       } catch (e) {}
       if (unknownBanner) unknownBanner.hidden = true;
       activeUnknownClusterId = null;

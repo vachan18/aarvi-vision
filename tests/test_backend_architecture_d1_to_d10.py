@@ -16,20 +16,18 @@ import base64
 import io
 import json
 import logging
-import sqlite3
 import time
+
 import pytest
-from flask import Flask
 
 from app import create_app
-from app.auth import is_authenticated
-from app.config import Config, TestingConfig
+from app.config import TestingConfig
 from app.db import get_db
 from app.logging_config import BiometricRedactionFilter, JSONLogFormatter
 from app.services.benchmark_service import BenchmarkService
-from app.services.event_bus import EventBus, get_event_bus
+from app.services.event_bus import EventBus
 from app.services.face_recognizer import get_face_recognizer
-from app.services.frame_queue import FrameQueueManager, get_frame_queue
+from app.services.frame_queue import FrameQueueManager
 from app.services.migration_service import MigrationService
 from app.services.rate_limiter import SlidingWindowRateLimiter, get_rate_limiter
 from app.services.websocket_service import (
@@ -212,7 +210,20 @@ def test_d9_request_correlation_id_header(client):
 # D8 (#49): Configurable Cross-Origin Resource Sharing (CORS)
 # ==============================================================================
 
-def test_d8_cors_headers_on_api_responses(client):
+@pytest.fixture()
+def cors_client(tmp_path):
+    """Client for an app with an explicit CORS allow-list (CORS is off by default, #77)."""
+    class CorsConfig(TestingConfig):
+        ALLOWED_ORIGINS = "http://localhost:3000"
+        DATA_DIR = str(tmp_path / "data")
+        DATABASE_PATH = str(tmp_path / "data" / "test.db")
+        UPLOAD_DIR = str(tmp_path / "data" / "faces")
+
+    return create_app(CorsConfig).test_client()
+
+
+def test_d8_cors_headers_on_api_responses(cors_client):
+    client = cors_client
     resp = client.get(
         "/api/health",
         headers={"Origin": "http://localhost:3000"},
@@ -221,8 +232,8 @@ def test_d8_cors_headers_on_api_responses(client):
     assert "Access-Control-Allow-Origin" in resp.headers
 
 
-def test_d8_cors_options_preflight(client):
-    resp = client.options(
+def test_d8_cors_options_preflight(cors_client):
+    resp = cors_client.options(
         "/api/recognize",
         headers={
             "Origin": "http://localhost:3000",

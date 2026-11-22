@@ -29,7 +29,6 @@ Validates:
 from pathlib import Path
 import re
 from bs4 import BeautifulSoup
-import pytest
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 TEMPLATES = Path(__file__).resolve().parent.parent / "app" / "templates"

@@ -6,9 +6,9 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from flask import current_app
 
-from app.services.expressions import ExpressionClassifier, get_expression_classifier
-from app.services.face_detector import FaceDetector, get_face_detector
-from app.services.face_recognizer import FaceRecognizer, get_face_recognizer
+from app.services.expressions import get_expression_classifier
+from app.services.face_detector import get_face_detector
+from app.services.face_recognizer import get_face_recognizer
 from app.services.person_service import PersonService
 
 log = logging.getLogger(__name__)

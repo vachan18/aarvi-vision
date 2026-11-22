@@ -117,7 +117,7 @@
       }
 
       try {
-        const resp = await fetch(`/api/persons/${personId}`, {
+        const resp = await AdminAuth.fetch(`/api/persons/${personId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: json.stringify ? JSON.stringify({ name: newName }) : `{"name": "${newName}"}`,
@@ -166,7 +166,7 @@
       confirmDeleteBtn.textContent = 'Deleting...';
 
       try {
-        const resp = await fetch(`/api/persons/${personId}`, { method: 'DELETE' });
+        const resp = await AdminAuth.fetch(`/api/persons/${personId}`, { method: 'DELETE' });
         const data = await resp.json();
 
         if (resp.status === 200 && data.status === 'ok') {
@@ -195,7 +195,7 @@
 
       btn.disabled = true;
       try {
-        const resp = await fetch(`/api/persons/${personId}/images/${imageId}`, { method: 'DELETE' });
+        const resp = await AdminAuth.fetch(`/api/persons/${personId}/images/${imageId}`, { method: 'DELETE' });
         const data = await resp.json();
 
         if (resp.status === 200 && data.status === 'ok') {

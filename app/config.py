@@ -45,8 +45,14 @@ class Config:
     APP_VERSION = "1.0.0"
     PHASE = 7
 
-    # A missing SECRET_KEY must never fall back to a hardcoded value.
+    # Flask session signing only. A missing SECRET_KEY must never fall back to a
+    # hardcoded value; a random one resets sessions on restart. It is NOT used to
+    # encrypt face photos (see ENCRYPTION_KEY below).
     SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+
+    # "development" or "production". Production refuses to start without the
+    # secrets that must survive restarts ([H1] Issue #75; extended by [H4] Issue #78).
+    APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
 
     HOST = os.environ.get("HOST", "127.0.0.1")
     PORT = _env_int("PORT", 5000)
@@ -88,8 +94,11 @@ class Config:
     MAX_IMAGE_SIZE_BYTES = _env_int("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
-    # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49)
-    ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*")
+    # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49, [H3] Issue #77)
+    # Empty (default): no CORS, same-origin only. "*": any origin, never with
+    # credentials. Comma-separated exact origins: only those, with credentials.
+    # "*" mixed with other origins, or a malformed origin, fails at startup.
+    ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").strip()
     CORS_MAX_AGE = _env_int("CORS_MAX_AGE", 86400)
 
     # Server-Sent Events limits ([I1] Issue #84). Every open /api/events stream
@@ -115,8 +124,11 @@ class Config:
     WS_PORT = _env_int("WS_PORT", 5001)
     WS_ENABLED = _env_bool("WS_ENABLED", True)
 
-    # Face Photo Encryption at Rest (AES-256-GCM) ([E2] Issue #54)
+    # Face Photo Encryption at Rest (AES-256-GCM) ([E2] Issue #54, [H1] Issue #75).
+    # Unset: a key is generated once and kept in DATA_DIR/.encryption_key.
     ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY", "").strip() or None
+    # Decrypt-only key used while rotating ENCRYPTION_KEY.
+    ENCRYPTION_KEY_PREVIOUS = os.environ.get("ENCRYPTION_KEY_PREVIOUS", "").strip() or None
 
     # Automated Data Retention & Auto-Purge Policy ([E3] Issue #55)
     DATA_RETENTION_DAYS = _env_int("DATA_RETENTION_DAYS", 0)
@@ -130,4 +142,8 @@ class TestingConfig(Config):
     DEBUG = False
     SECRET_KEY = "test-only-secret-key"
     RATELIMIT_ENABLED = False
+    # Keep tests hermetic regardless of the developer's shell environment.
+    APP_ENV = "development"
+    ENCRYPTION_KEY = None
+    ENCRYPTION_KEY_PREVIOUS = None
 

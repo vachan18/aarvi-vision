@@ -40,6 +40,7 @@
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/transitions.js') }}" defer></script>
+  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/admin_auth.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/shortcuts.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/onboarding.js') }}" defer></script>
@@ -165,6 +166,30 @@
   <footer class="site-footer">
     <p>IRIS · INTELLIGENT VISION · AI-Powered Assistive Recognition · Version {{ config.APP_VERSION }}. Runs locally on this computer.</p>
   </footer>
+
+  <!-- Admin Passcode Prompt ([H2] Issue #76) -->
+  <div id="admin-passcode-modal" class="modal-overlay ds-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-passcode-title" aria-describedby="admin-passcode-desc" hidden>
+    <div class="modal-card ds-modal">
+      <div class="modal-header ds-modal__header">
+        <h3 id="admin-passcode-title" class="ds-card-title">Admin passcode required</h3>
+        <button type="button" class="modal-close-btn ds-btn-icon" data-admin-cancel aria-label="Cancel and close dialog">&times;</button>
+      </div>
+      <form id="admin-passcode-form" novalidate>
+        <div class="ds-modal__body ds-stack">
+          <p id="admin-passcode-desc" class="ds-body">This action is protected. Enter the admin passcode to continue.</p>
+          <div class="form-group ds-input-group">
+            <label for="admin-passcode-input" class="form-label ds-label">Admin passcode</label>
+            <input type="password" id="admin-passcode-input" class="form-input ds-input" autocomplete="current-password" required aria-describedby="admin-passcode-error" />
+            <p id="admin-passcode-error" class="ds-alert ds-alert--danger ds-text-sm" role="alert" hidden></p>
+          </div>
+        </div>
+        <div class="modal-actions ds-modal__footer ds-cluster">
+          <button type="button" class="btn btn--ghost ds-btn ds-btn--secondary" data-admin-cancel>Cancel</button>
+          <button type="submit" id="admin-passcode-submit" class="btn btn--primary ds-btn ds-btn--primary">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Keyboard Shortcuts Cheat Sheet Modal ([C5] Issue #30) -->
   <div id="shortcuts-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" hidden>

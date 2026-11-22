@@ -524,7 +524,7 @@
     saveNameBtn.textContent = 'Saving...';
 
     try {
-      const resp = await fetch(`/api/persons/${id}`, {
+      const resp = await AdminAuth.fetch(`/api/persons/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
@@ -601,7 +601,7 @@
     submitBtn.textContent = 'Uploading...';
 
     try {
-      const resp = await fetch(`/api/persons/${id}/image`, {
+      const resp = await AdminAuth.fetch(`/api/persons/${id}/image`, {
         method: 'POST',
         body: formData,
       });
@@ -631,7 +631,7 @@
     confirmDeleteBtn.textContent = 'Deleting...';
 
     try {
-      const resp = await fetch(`/api/persons/${personIdToDelete}`, {
+      const resp = await AdminAuth.fetch(`/api/persons/${personIdToDelete}`, {
         method: 'DELETE',
       });
       const data = await resp.json();
@@ -709,7 +709,7 @@
       }
 
       try {
-        const resp = await fetch('/api/database/import', {
+        const resp = await AdminAuth.fetch('/api/database/import', {
           method: 'POST',
           body: formData,
         });
@@ -827,7 +827,7 @@
       formData.append('batch', file);
 
       try {
-        const resp = await fetch('/api/people/batch', {
+        const resp = await AdminAuth.fetch('/api/people/batch', {
           method: 'POST',
           body: formData,
         });

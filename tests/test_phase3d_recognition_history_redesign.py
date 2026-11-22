@@ -163,8 +163,8 @@ def test_phase3d_history_data_and_management_workflows(client, app, sample_face_
     assert data["status"] == "ok"
     assert data["total"] == 2
     logs = data["logs"]
-    assert any(l["id"] == log1_id and l["person_name"] == "Ada Lovelace" for l in logs)
-    assert any(l["id"] == log2_id and l["status"] == "unknown" for l in logs)
+    assert any(entry["id"] == log1_id and entry["person_name"] == "Ada Lovelace" for entry in logs)
+    assert any(entry["id"] == log2_id and entry["status"] == "unknown" for entry in logs)
 
     # 3. Test filtering by recognized only (person_id=-2)
     rec_resp = client.get("/api/history?person_id=-2")

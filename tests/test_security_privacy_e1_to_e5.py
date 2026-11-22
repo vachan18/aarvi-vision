@@ -17,9 +17,8 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app
-from app.auth import _active_admin_sessions, create_admin_session, revoke_admin_session
+from app.auth import create_admin_session, revoke_admin_session
 from app.config import TestingConfig
-from app.db import get_db
 from app.services.consent_service import ConsentService
 from app.services.image_encryption_service import MAGIC_HEADER, ImageEncryptionService
 from app.services.person_service import PersonService
@@ -157,27 +156,26 @@ def test_e2_image_serving_endpoint_decrypts_transparently(client, dummy_face_jpe
 
 
 def test_e2_key_rotation(app, dummy_face_jpeg):
-    """Key rotation re-encrypts all disk files under new key seed."""
+    """Key rotation re-encrypts all disk files under a newly generated key."""
     with app.app_context():
         upload_dir = app.config["UPLOAD_DIR"]
+        os.makedirs(upload_dir, exist_ok=True)
         test_file = os.path.join(upload_dir, "rotation_test.jpg")
-        k1 = ImageEncryptionService.get_encryption_key("seed_alpha")
-        enc1 = ImageEncryptionService.encrypt_bytes(dummy_face_jpeg, key=k1)
-        with open(test_file, "wb") as f:
-            f.write(enc1)
+        old_key = ImageEncryptionService.get_keyring().primary
+        ImageEncryptionService.write_encrypted_image(test_file, dummy_face_jpeg)
 
-        result = ImageEncryptionService.rotate_keys("seed_alpha", "seed_beta")
+        result = ImageEncryptionService.rotate_key()
         assert result["reencrypted"] >= 1
+        assert result["failed"] == []
 
-        # File on disk should now decrypt with seed_beta
-        k2 = ImageEncryptionService.get_encryption_key("seed_beta")
+        new_key = ImageEncryptionService.get_keyring().primary
+        assert new_key.key_id != old_key.key_id
         with open(test_file, "rb") as f:
             enc2 = f.read()
-        dec = ImageEncryptionService.decrypt_bytes(enc2, key=k2)
-        assert dec == dummy_face_jpeg
-
-        if os.path.exists(test_file):
-            os.remove(test_file)
+        assert ImageEncryptionService.key_id_of(enc2) == new_key.key_id
+        assert ImageEncryptionService.decrypt_bytes(enc2, key=new_key) == dummy_face_jpeg
+        with pytest.raises(ValueError):
+            ImageEncryptionService.decrypt_bytes(enc2, key=old_key)
 
 
 # ==============================================================================
@@ -349,24 +347,7 @@ def test_e4_profile_page_displays_privacy_governance(client, dummy_face_jpeg, ap
 # E5: Session-Based Access Control & Admin Passcode (#57)
 # ==============================================================================
 
-class ProtectedTestingConfig(TestingConfig):
-    ADMIN_PASSCODE = "supersecretadmin123"
-
-
-@pytest.fixture
-def protected_client(tmp_path):
-    """Create Flask test client with ADMIN_PASSCODE enabled."""
-    class ProtectedTestingConfig(TestingConfig):
-        ADMIN_PASSCODE = "supersecretadmin123"
-        DATA_DIR = str(tmp_path / "data_prot")
-        DATABASE_PATH = str(tmp_path / "data_prot" / "test_prot.db")
-        UPLOAD_DIR = str(tmp_path / "data_prot" / "faces")
-
-    app = create_app(ProtectedTestingConfig)
-    with app.test_client() as c:
-        with app.app_context():
-            get_db()
-        yield c
+# `protected_client` fixture lives in tests/conftest.py (shared with #76 tests).
 
 
 def test_e5_open_mode_allows_actions_without_auth(client, dummy_face_jpeg):
