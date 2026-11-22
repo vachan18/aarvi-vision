@@ -7,4 +7,4 @@ numpy>=1.24.0
 gunicorn>=27.0.1
 cryptography>=50.0.2
 flask-cors>=4.0.0
-websockets>=12.0
+websockets>=17.4
