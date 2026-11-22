@@ -1,6 +1,6 @@
 # ---- Stage 1: build the React app (frontend/) -------------------------------
 # Node is only needed at build time; the runtime image ships the static files.
-FROM node:22-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
