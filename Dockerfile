@@ -22,6 +22,9 @@ RUN mkdir -p data/faces models \
 
 USER appuser
 
+# Production mode refuses to start without SECRET_KEY, ENCRYPTION_KEY and a hashed
+# ADMIN_PASSCODE ([H4] #78). See README "Production mode".
+ENV APP_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=5000
 ENV FLASK_DEBUG=0

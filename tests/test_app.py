@@ -19,8 +19,26 @@ def test_create_app_returns_flask_app(app):
 def test_default_config_is_safe():
     assert Config.DEBUG is False
     assert Config.HOST == "127.0.0.1"
-    assert Config.SECRET_KEY and len(Config.SECRET_KEY) >= 32
     assert Config.MAX_CONTENT_LENGTH <= 10 * 1024 * 1024
+
+
+def test_unset_secret_key_gets_random_key_in_development(tmp_path):
+    """No hardcoded fallback: development generates a fresh random key per start."""
+    keys = []
+    for name in ("a", "b"):
+        cfg = type(
+            "Cfg",
+            (TestingConfig,),
+            {
+                "SECRET_KEY": None,
+                "DATA_DIR": str(tmp_path / name),
+                "DATABASE_PATH": str(tmp_path / name / "test.db"),
+                "UPLOAD_DIR": str(tmp_path / name / "faces"),
+            },
+        )
+        keys.append(create_app(cfg).config["SECRET_KEY"])
+    assert all(k and len(k) >= 32 for k in keys)
+    assert keys[0] != keys[1]
 
 
 def test_expected_routes_registered(app):

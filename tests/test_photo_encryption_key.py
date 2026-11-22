@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from werkzeug.security import generate_password_hash
 
 from app import create_app
 from app.config import TestingConfig
@@ -21,9 +22,11 @@ from app.services.image_encryption_service import (
     PREVIOUS_KEY_FILE_NAME,
     EncryptionKeyError,
     ImageEncryptionService,
+    build_keyring,
     derive_legacy_v1_key,
 )
 from app.services.person_service import PersonService
+from app.startup_checks import InsecureConfigError
 
 
 @pytest.fixture
@@ -115,10 +118,24 @@ def test_switching_from_key_file_to_env_key_keeps_photos_readable(tmp_path, face
 
 
 def test_production_without_encryption_key_fails_fast(tmp_path):
-    with pytest.raises(EncryptionKeyError, match="ENCRYPTION_KEY is required when APP_ENV=production"):
-        make_app(tmp_path / "data", APP_ENV="production")
+    passcode_hash = generate_password_hash("prod-admin-passcode")
+    with pytest.raises(InsecureConfigError, match="ENCRYPTION_KEY is not set"):
+        make_app(tmp_path / "data", APP_ENV="production", ADMIN_PASSCODE=passcode_hash)
     assert not (tmp_path / "data" / KEY_FILE_NAME).exists()
-    make_app(tmp_path / "data", APP_ENV="production", ENCRYPTION_KEY="prod-key")
+    make_app(
+        tmp_path / "data",
+        APP_ENV="production",
+        ADMIN_PASSCODE=passcode_hash,
+        ENCRYPTION_KEY=secrets.token_urlsafe(32),
+    )
+
+
+def test_keyring_refuses_production_without_key_on_its_own(tmp_path):
+    """Defense in depth: the photo keyring keeps its own production guard."""
+    config = {"APP_ENV": "production", "DATA_DIR": str(tmp_path / "data")}
+    with pytest.raises(EncryptionKeyError, match="ENCRYPTION_KEY is required when APP_ENV=production"):
+        build_keyring(config)
+    assert not (tmp_path / "data" / KEY_FILE_NAME).exists()
 
 
 def test_corrupt_key_file_fails_startup_instead_of_regenerating(tmp_path):
