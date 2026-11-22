@@ -191,7 +191,11 @@ def register_security_headers(app: Flask) -> None:
             "default-src 'self'",
             script_src,
             "worker-src 'self'",
-            "style-src 'self' https://fonts.googleapis.com",
+            # The nonce lets libraries inject <style> elements that carry it (the React
+            # app's dialog scroll lock, [O1] #140); inline style="" attributes stay blocked.
+            f"style-src 'self' 'nonce-{nonce}' https://fonts.googleapis.com"
+            if nonce
+            else "style-src 'self' https://fonts.googleapis.com",
             "img-src 'self' data:",
             "media-src 'self' blob:",
             "connect-src 'self' ws: wss:",
@@ -212,8 +216,11 @@ def register_security_headers(app: Flask) -> None:
         response.headers.setdefault(
             "Permissions-Policy", "camera=(self), microphone=(), geolocation=()"
         )
+        # Content-hashed React build files never change: cache them for a year ([O1] #140).
+        if request.path.startswith("/app/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         # Pages and API responses may later contain personal data: never cache.
-        if not request.path.startswith("/static/"):
+        elif not request.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
             response.headers.setdefault("Pragma", "no-cache")
         else:

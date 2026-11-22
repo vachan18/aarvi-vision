@@ -91,10 +91,10 @@
   --c-accent-text: #076D7B;
   --c-accent-soft: rgba(9, 118, 133, 0.09);
   --c-accent-line: rgba(9, 118, 133, 0.35);
-  --c-teal: #087A67;
+  --c-teal: #077160;              /* 4.8:1 as badge text on its own tint over canvas ([O1] #140) */
   --c-teal-soft: rgba(8, 122, 103, 0.1);
 
-  --c-success: #087A67;
+  --c-success: #077160;
   --c-success-soft: rgba(8, 122, 103, 0.1);
   --c-warning: #8A5800;
   --c-warning-soft: rgba(196, 128, 0, 0.12);

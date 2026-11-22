@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- Flask replaces the placeholder with the per-request CSP nonce (app/routes/frontend.py). -->
+    <meta name="csp-nonce" content="__CSP_NONCE__" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#080F1C" />
+    <meta name="description" content="AARVI: AI-powered assistive vision. A smarter way to see the world." />
+    <link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg" />
+    <link rel="manifest" href="/static/manifest.json" />
+    <title>AARVI</title>
+    <!-- Applies theme, text size, contrast and motion before first paint (no inline script under the CSP). -->
+    <script src="/app/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>AARVI needs JavaScript. The classic interface is at <a href="/">/</a>.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

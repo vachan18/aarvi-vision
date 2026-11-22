@@ -92,6 +92,9 @@ class Config:
     DATABASE_PATH = os.environ.get("DATABASE_PATH") or os.path.join(DATA_DIR, "app.db")
     UPLOAD_DIR = os.environ.get("UPLOAD_DIR") or os.path.join(DATA_DIR, "faces")
 
+    # Built React app (frontend/, `npm run build`), served at /app/* ([O1] #140).
+    FRONTEND_DIST_DIR = os.environ.get("FRONTEND_DIST_DIR") or os.path.join(_BASE_DIR, "frontend", "dist")
+
     # Local AI Model Configuration (OpenCV Zoo YuNet, SFace, and FER MobileFaceNet)
     MODELS_DIR = os.environ.get("MODELS_DIR") or os.path.join(_BASE_DIR, "models")
     YUNET_MODEL_PATH = os.environ.get("YUNET_MODEL_PATH") or os.path.join(

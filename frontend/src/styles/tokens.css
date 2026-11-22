@@ -1,0 +1,190 @@
+/* 1. Tokens ---------------------------------------------------------------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces: canvas -> surface -> raised -> overlay (one step toward viewer each) */
+  --c-canvas: #080F1C;
+  --c-sunken: #060C17;
+  --c-surface: #0D1828;
+  --c-raised: #132235;
+  --c-overlay: #1A2C43;
+  --c-hover: rgba(148, 186, 222, 0.08);
+  --c-active: rgba(72, 221, 235, 0.12);
+  --c-scrim: rgba(3, 7, 14, 0.72);
+
+  /* Text tiers (contrast on --c-raised: primary 15.1, secondary 8.6, tertiary 5.3) */
+  --c-text: #F4F8FC;
+  --c-text-2: #B4C3D3;
+  --c-text-3: #8399AE;
+  --c-text-inverse: #04121B;
+
+  /* Strokes */
+  --c-border: rgba(148, 186, 222, 0.14);
+  --c-border-2: rgba(148, 186, 222, 0.24);
+  --c-border-3: rgba(148, 186, 222, 0.4);
+
+  /* Brand */
+  --c-accent: #48DDEB;           /* electric cyan: primary action, focus, live */
+  --c-accent-hover: #6FE6F1;
+  --c-accent-text: #48DDEB;      /* accent used as text */
+  --c-accent-soft: rgba(72, 221, 235, 0.12);
+  --c-accent-line: rgba(72, 221, 235, 0.4);
+  --c-teal: #45D6BC;             /* secondary brand: known people, success */
+  --c-teal-soft: rgba(69, 214, 188, 0.12);
+
+  /* Semantic intents (always paired with an icon or label) */
+  --c-success: #45D6BC;
+  --c-success-soft: rgba(69, 214, 188, 0.13);
+  --c-warning: #F5B94A;
+  --c-warning-soft: rgba(245, 185, 74, 0.13);
+  --c-danger: #FF7A7A;
+  --c-danger-soft: rgba(255, 122, 122, 0.13);
+  --c-info: #7FB6FF;
+  --c-info-soft: rgba(127, 182, 255, 0.13);
+
+  /* Data visualisation series (ordered; known/unknown fixed) */
+  --c-viz-1: #48DDEB;
+  --c-viz-2: #45D6BC;
+  --c-viz-3: #7FB6FF;
+  --c-viz-4: #C49BFF;
+  --c-viz-5: #F5B94A;
+  --c-viz-6: #FF8FA3;
+  --c-viz-7: #9FB0C2;
+  --c-viz-grid: rgba(148, 186, 222, 0.12);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 8px 24px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-3: 0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.35);
+  --ring: 0 0 0 2px var(--c-canvas), 0 0 0 4px var(--c-accent);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --c-canvas: #F4F7FA;
+  --c-sunken: #EAF0F5;
+  --c-surface: #FFFFFF;
+  --c-raised: #FFFFFF;
+  --c-overlay: #FFFFFF;
+  --c-hover: rgba(15, 45, 80, 0.05);
+  --c-active: rgba(9, 118, 133, 0.1);
+  --c-scrim: rgba(10, 22, 38, 0.48);
+
+  --c-text: #0A1626;
+  --c-text-2: #3B4E63;
+  --c-text-3: #56697D;
+  --c-text-inverse: #FFFFFF;
+
+  --c-border: rgba(15, 45, 80, 0.1);
+  --c-border-2: rgba(15, 45, 80, 0.17);
+  --c-border-3: rgba(15, 45, 80, 0.32);
+
+  --c-accent: #097685;
+  --c-accent-hover: #075F6B;
+  --c-accent-text: #076D7B;
+  --c-accent-soft: rgba(9, 118, 133, 0.09);
+  --c-accent-line: rgba(9, 118, 133, 0.35);
+  --c-teal: #077160;              /* 4.8:1 as badge text on its own tint over canvas ([O1] #140) */
+  --c-teal-soft: rgba(8, 122, 103, 0.1);
+
+  --c-success: #077160;
+  --c-success-soft: rgba(8, 122, 103, 0.1);
+  --c-warning: #8A5800;
+  --c-warning-soft: rgba(196, 128, 0, 0.12);
+  --c-danger: #B42828;
+  --c-danger-soft: rgba(180, 40, 40, 0.09);
+  --c-info: #1D5FBF;
+  --c-info-soft: rgba(29, 95, 191, 0.09);
+
+  --c-viz-1: #0B8A9B;
+  --c-viz-2: #0E9B82;
+  --c-viz-3: #2F6FD0;
+  --c-viz-4: #7B4FD6;
+  --c-viz-5: #B37400;
+  --c-viz-6: #C8456A;
+  --c-viz-7: #6B7D90;
+  --c-viz-grid: rgba(15, 45, 80, 0.1);
+
+  --shadow-1: 0 1px 2px rgba(15, 35, 60, 0.08);
+  --shadow-2: 0 8px 24px -10px rgba(15, 35, 60, 0.18), 0 2px 6px rgba(15, 35, 60, 0.06);
+  --shadow-3: 0 24px 64px -20px rgba(15, 35, 60, 0.3), 0 4px 12px rgba(15, 35, 60, 0.08);
+}
+
+/* High contrast (Voice & Accessibility setting): stronger text and strokes */
+[data-contrast="high"] {
+  --c-text-2: var(--c-text);
+  --c-text-3: var(--c-text);
+  --c-border: var(--c-border-3);
+  --c-border-2: var(--c-text-3);
+}
+[data-theme="dark"][data-contrast="high"],
+:root[data-contrast="high"]:not([data-theme="light"]) {
+  --c-canvas: #000000;
+  --c-surface: #050A12;
+  --c-raised: #0A1422;
+  --c-border: rgba(220, 235, 250, 0.55);
+  --c-border-2: rgba(220, 235, 250, 0.75);
+  --c-border-3: #F4F8FC;
+}
+[data-theme="light"][data-contrast="high"] {
+  --c-canvas: #FFFFFF;
+  --c-text: #000000;
+  --c-border: rgba(0, 0, 0, 0.55);
+  --c-border-2: rgba(0, 0, 0, 0.75);
+  --c-border-3: #000000;
+  --c-accent: #005E6B;
+  --c-accent-text: #005561;
+}
+
+:root {
+  /* Type */
+  --font-sans: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --text-xs: 0.75rem;     /* 12 — mono labels only */
+  --text-sm: 0.8125rem;   /* 13 */
+  --text-base: 0.9375rem; /* 15 — UI body */
+  --text-md: 1rem;        /* 16 — reading body */
+  --text-lg: 1.125rem;    /* 18 */
+  --text-xl: 1.375rem;    /* 22 */
+  --text-2xl: 1.75rem;    /* 28 */
+  --text-3xl: 2.25rem;    /* 36 */
+  --text-4xl: 3rem;       /* 48 */
+
+  /* Space (4px base) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* Radius */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-full: 9999px;
+
+  /* Controls */
+  --control-sm: 32px;
+  --control-md: 40px;
+  --control-lg: 48px;
+
+  /* Shell */
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 64px;
+  --content-max: 1440px;
+  --gutter: var(--s-8);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+
+  --z-sidebar: 40;
+  --z-topbar: 30;
+  --z-backdrop: 45;
+  --z-drawer: 50;
+  --z-modal: 100;
+  --z-toast: 120;
+}
+
+/* Text size setting scales the whole interface (rem-based) */
+html { font-size: 100%; }
+html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="larger"] { font-size: 125%; }
