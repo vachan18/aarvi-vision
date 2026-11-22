@@ -181,7 +181,8 @@ Exact runtime minimums are in [requirements.txt](requirements.txt). Dev tools ar
 ├── scripts/download_models.py  # re-downloads any missing model from OpenCV Zoo
 ├── tests/                   # pytest suite and sample face image
 ├── docs/                    # architecture, design, testing, branding docs
-├── .github/                 # CI and security workflows, Dependabot
+├── .github/                 # CI and security workflows, Dependabot, PR template
+├── .claude/skills/          # ticket and PR workflow skill
 ├── Dockerfile, Procfile, render.yaml
 ├── run.py                   # local entry point (python run.py)
 └── CLAUDE.md, AGENTS.md, GEMINI.md   # contributor and AI-agent rules
@@ -385,7 +386,7 @@ for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done   # JS 
 
 | Workflow | Runs on | Jobs |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Push and PR to `main` | Lint (ruff + JS syntax) → Tests (pytest, Python 3.12) → Docker build |
+| [`ci.yml`](.github/workflows/ci.yml) | Push and PR to `main` | Lint (ruff, agent-rule link check, JS syntax) → Tests (pytest, Python 3.12) → Docker build |
 | [`security.yml`](.github/workflows/security.yml) | Push and PR to `main`, weekly | `pip-audit`, `bandit` |
 | [`dependabot.yml`](.github/dependabot.yml) | Weekly | Update PRs for pip packages, Actions and the Docker base image |
 
@@ -480,6 +481,8 @@ Rules for people and AI agents are in [CLAUDE.md](CLAUDE.md), with [AGENTS.md](A
 2. Track work on the [project board](https://github.com/users/vachan18/projects/2) and link PRs to issues with `Closes #<n>`.
 3. Run the tests and the CI checks above locally before opening a PR.
 4. Only the repository owner merges PRs, after CI passes.
+
+The full ticket and PR lifecycle is in [.claude/skills/ai-person-recognition-workflow/SKILL.md](.claude/skills/ai-person-recognition-workflow/SKILL.md). It covers board statuses, verification, the PR description, CI, the bug-closing ritual and post-merge steps. PR descriptions follow [.github/pull_request_template.md](.github/pull_request_template.md). CI fails if a link in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or these files points to a file that does not exist (`python scripts/check_doc_references.py`).
 
 ---
 
