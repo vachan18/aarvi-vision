@@ -17,6 +17,8 @@ concurrency:
 env:
   # Matches Dockerfile (python:3.12-slim) and render.yaml (PYTHON_VERSION 3.12.x)
   PYTHON_VERSION: "3.12"
+  # Matches the Dockerfile's frontend build stage (node:22-alpine)
+  NODE_VERSION: "22"
 
 jobs:
   lint:
@@ -69,11 +71,97 @@ jobs:
       - name: Run tests
         run: python -m pytest -q --durations=10
 
+  frontend:
+    name: Frontend (types, lint, unit tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint (ESLint, incl. jsx-a11y)
+        run: npm run lint
+
+      - name: Format check (Prettier)
+        run: npm run format:check
+
+      - name: Unit tests (Vitest + Testing Library + axe)
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+  e2e:
+    name: E2E (Playwright + axe against Flask)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [frontend]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify model weights are present
+        run: python scripts/download_models.py
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the React app
+        working-directory: frontend
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        working-directory: frontend
+        env:
+          AARVI_PYTHON: python
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [lint, test]
+    needs: [lint, test, frontend]
     steps:
       - uses: actions/checkout@v7
 

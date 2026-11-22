@@ -21,3 +21,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # React app (frontend/, [O1] #140). Minor and patch updates are grouped; majors
+  # arrive one by one because they can break peers (e.g. typescript-eslint and TypeScript).
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: [minor, patch]
