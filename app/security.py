@@ -4,9 +4,13 @@ import re
 import secrets
 from collections.abc import Iterable
 
-from flask import Flask, Response, g, request
+from urllib.parse import urlsplit
+
+from flask import Flask, Response, g, jsonify, request
 
 logger = logging.getLogger(__name__)
+
+_UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 # One exact origin: http(s)://host[:port], no path, no trailing slash, no
 # wildcards. Anything looser is rejected because flask-cors treats strings that
@@ -88,6 +92,76 @@ def configure_cors(app: Flask) -> None:
         allow_headers=_CORS_ALLOW_HEADERS,
         methods=_CORS_METHODS,
     )
+
+
+def _origin_is_trusted(origin: str, allowed: str | list[str] | None) -> bool:
+    """True when `origin` is this server's own origin or listed exactly in ALLOWED_ORIGINS.
+
+    Only the host and port are compared with the request's Host header, so an
+    https page behind a TLS-terminating proxy (Flask sees http) still matches.
+    "*" never authorises writes: it means public reads without credentials.
+    """
+    origin = origin.strip().lower()
+    if not origin or origin == "null":
+        return False
+    if isinstance(allowed, list) and origin in allowed:
+        return True
+    parts = urlsplit(origin)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return False
+    return parts.netloc == request.host.lower()
+
+
+def is_cross_site_write(allowed: str | list[str] | None) -> bool:
+    """Decide whether this request is a state-changing browser request from a foreign origin.
+
+    Browsers send Sec-Fetch-Site (all current engines) and Origin (all POSTs and
+    cross-origin requests); a page cannot forge either. Requests with neither
+    header come from non-browser clients (curl, scripts) and are not CSRF.
+    """
+    if request.method not in _UNSAFE_METHODS or not request.path.startswith("/api/"):
+        return False
+    fetch_site = (request.headers.get("Sec-Fetch-Site") or "").lower()
+    origin = request.headers.get("Origin")
+    if fetch_site in ("same-origin", "none"):
+        return False
+    if fetch_site in ("same-site", "cross-site"):
+        return not (origin and _origin_is_trusted(origin, allowed))
+    if origin is None:
+        return False
+    return not _origin_is_trusted(origin, allowed)
+
+
+def register_csrf_protection(app: Flask) -> None:
+    """Reject state-changing /api requests sent by a browser from another origin ([H10] #146).
+
+    Covers cookie-authenticated admin sessions (SameSite=Lax still lets sibling
+    subdomains send the cookie) and open mode, where no credential is needed and
+    any web page could otherwise POST to a local AARVI. Allow a cross-origin
+    browser client by listing its exact origin in ALLOWED_ORIGINS.
+    """
+    allowed = parse_allowed_origins(app.config.get("ALLOWED_ORIGINS"))
+
+    @app.before_request
+    def reject_cross_site_writes():
+        if not is_cross_site_write(allowed):
+            return None
+        logger.warning(
+            "Rejected cross-site %s %s (Origin=%r, Sec-Fetch-Site=%r)",
+            request.method,
+            request.path,
+            request.headers.get("Origin"),
+            request.headers.get("Sec-Fetch-Site"),
+        )
+        # "reason" lets admin_auth.js tell this apart from an admin 403 (no passcode prompt).
+        return jsonify({
+            "status": "error",
+            "error": {
+                "code": 403,
+                "reason": "csrf_failed",
+                "message": "Cross-site request rejected. Use AARVI from its own address.",
+            },
+        }), 403
 
 
 def generate_csp_nonce() -> str:

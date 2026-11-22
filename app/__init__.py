@@ -8,7 +8,7 @@ from .db import init_app as init_db_app
 from .errors import register_error_handlers
 from .logging_config import setup_structured_logging
 from .routes import register_blueprints
-from .security import configure_cors, register_security_headers
+from .security import configure_cors, register_csrf_protection, register_security_headers
 from .services.image_encryption_service import init_photo_encryption
 from .startup_checks import enforce_startup_policy
 
@@ -31,6 +31,8 @@ def create_app(config_object=Config) -> Flask:
     init_db_app(app)
     # Resolve the persistent photo key; fails fast on unsafe production config ([H1] #75).
     init_photo_encryption(app)
+    # Runs before authentication: a cross-site write is rejected whatever its credentials ([H10] #146).
+    register_csrf_protection(app)
     register_api_auth(app)
     register_blueprints(app)
     register_error_handlers(app)

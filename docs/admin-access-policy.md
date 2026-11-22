@@ -56,6 +56,27 @@ Going over a limit returns `429` with a `Retry-After` header.
 - **Browser:** when an action gets a `403`, a passcode dialog opens (`app/static/js/admin_auth.js`). After a successful sign-in the action is retried automatically. Export links ask for the passcode before downloading. The session cookie (`admin_session`, HttpOnly) lasts 24 hours, or until `POST /api/auth/logout`.
 - **Scripts:** `POST /api/auth/login` with `{"passcode": "..."}`. Then send the returned `token` as `X-Admin-Token: <token>`, or reuse the cookie.
 
+## Cross-site request protection
+
+Applies in **every** mode, with or without `ADMIN_PASSCODE` ([H10] #146). A `POST`, `PUT`, `PATCH` or `DELETE` to `/api/*` sent by a browser must come from AARVI's own address, or from an origin listed exactly in `ALLOWED_ORIGINS`. Otherwise it gets a `403`, before any authentication runs:
+
+```json
+{"status": "error", "error": {"code": 403, "reason": "csrf_failed", "message": "Cross-site request rejected. Use AARVI from its own address."}}
+```
+
+Why: the `SameSite=Lax` admin cookie is still sent by sibling subdomains, and in open mode no credential is needed at all, so without this check any web page could make a visitor's browser change or delete data in a local AARVI. `multipart/form-data` requests (such as `POST /api/persons` and `POST /api/database/import`) are sent cross-site without a CORS preflight, so CORS alone does not stop them.
+
+How it decides, using headers a web page cannot forge:
+
+- `Sec-Fetch-Site: same-origin` (or `none`): allowed.
+- `Sec-Fetch-Site: same-site` or `cross-site`: allowed only if `Origin` is listed in `ALLOWED_ORIGINS`.
+- No `Sec-Fetch-Site` (older browsers): `Origin` must match the request's host and port, or be listed in `ALLOWED_ORIGINS`. `Origin: null` is rejected.
+- Neither header (curl, scripts, server-to-server): allowed. These are not browser requests, so they cannot be forged by a web page.
+
+Behind a TLS-terminating proxy the check compares host and port only, so an `https` page still matches when Flask sees `http`. `ALLOWED_ORIGINS="*"` never allows cross-origin writes: it means public reads without credentials. The browser passcode dialog does not open for a `csrf_failed` response, since signing in cannot fix it.
+
+`tests/test_csrf_origin_policy.py` sends a cross-site request to every state-changing `/api` route and fails if any is accepted.
+
 ## Adding a new endpoint
 
 `tests/test_admin_route_policy.py` walks `app.url_map` and fails if any route breaks the rule. When you add a route:

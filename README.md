@@ -227,7 +227,7 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash. |
 | `ENCRYPTION_KEY` | unset (key file in `data/`) | Photo encryption key (AES-256-GCM). If unset in development, one is generated in `data/.encryption_key`. Required in production, at least 32 characters. |
 | `DATA_RETENTION_DAYS` | `0` (keep forever) | History older than N days is removed when a retention purge runs (`POST /api/retention/purge`). |
-| `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty means same-origin only. List exact origins to allow them with credentials, or `*` for public access without credentials. Invalid values stop the app at startup. |
+| `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty means same-origin only. List exact origins to allow them with credentials, or `*` for public access without credentials. Invalid values stop the app at startup. Browser writes (`POST`/`PUT`/`PATCH`/`DELETE`) from any other origin are rejected as cross-site requests; only exact origins listed here may make them ([admin access policy](docs/admin-access-policy.md#cross-site-request-protection)). |
 | `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits. |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
 | `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams; keep it below Gunicorn `--threads`. `0` disables the cap. |
