@@ -20,7 +20,7 @@ env:
 
 jobs:
   lint:
-    name: Lint (ruff + JS syntax)
+    name: Lint (ruff + doc references + JS syntax)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,6 +35,9 @@ jobs:
 
       - name: Ruff lint
         run: ruff check . --output-format=github
+
+      - name: Check agent-rule references
+        run: python scripts/check_doc_references.py
 
       - name: JavaScript syntax check
         run: |
