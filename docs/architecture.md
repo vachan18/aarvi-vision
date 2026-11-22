@@ -73,7 +73,7 @@ graph TD
   - Client-side form validation, informed consent verification, profile editing, and deletion.
   - `manage.js` reloads the people list when `sse:person_created` or `sse:database_updated` arrives.
 - **`events.js` (live events, loaded only on pages that use them — currently `/manage`):**
-  - One `/api/events` connection per browser: tabs elect a leader with the Web Locks API (`iris-sse-leader`), and the leader re-sends events to other tabs on `BroadcastChannel('iris-sse')`.
+  - One `/api/events` connection per browser: tabs elect a leader with the Web Locks API (`iris-sse-leader`), and the leader re-sends events to other tabs on `BroadcastChannel('iris-sse')`. These names predate the AARVI rename and are kept so that tabs running old and new code during an upgrade still share one connection.
   - Lets the browser reconnect after the server ends a stream (`retry:`), and backs off with jitter after a refusal (503).
 
 ### 2.2 Flask Application Server (`app/`)
