@@ -148,10 +148,11 @@ More detail: [docs/architecture.md](docs/architecture.md) and [ADR 0001](docs/ad
 | Backend | Python 3.12, Flask 3, SQLite, Gunicorn |
 | Computer vision | OpenCV (`opencv-python-headless`) with ONNX models, NumPy, Pillow |
 | Security | `cryptography` (AES-256-GCM), Flask-CORS |
-| Frontend | Server-rendered Jinja templates, vanilla JavaScript, CSS design tokens |
+| Frontend (current) | Server-rendered Jinja templates, vanilla JavaScript, CSS design tokens |
+| Frontend (new, at `/app`, in progress) | React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS 4, Radix primitives, TanStack Query, Zod, React Hook Form, Motion, Lucide; see [frontend/README.md](frontend/README.md) and [ADR 0002](docs/adr/0002-react-frontend.md) |
 | In-browser ML | MediaPipe Tasks Vision Web 1.2.3 (bundled locally) |
 | Audio | Web Speech API, Web Audio API |
-| Quality | pytest, ruff, bandit, pip-audit, GitHub Actions, Dependabot |
+| Quality | pytest, ruff, bandit, pip-audit; Vitest, Testing Library, Playwright, axe, ESLint, Prettier; GitHub Actions, Dependabot |
 | Deployment | Docker, Render (`render.yaml`), Procfile |
 
 Runtime minimums are in [requirements.txt](requirements.txt); dev tools are pinned in [requirements-dev.txt](requirements-dev.txt).
@@ -273,6 +274,8 @@ No webcam? Use **Recognize from photo** on Live Vision to run the same pipeline 
 | System health (diagnostics) | `/diagnostics` |
 | Design system reference | `/design-system` |
 
+**New interface (preview).** The React app is served at `/app/` and is being built page by page (epic #138). Pages that have not moved yet link to the pages above. Build it with `cd frontend && npm ci && npm run build`; until then `/app/` answers `503` and the pages above are unaffected.
+
 ### API
 
 All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it as `X-API-Key: <key>` or `Authorization: Bearer <key>`.
@@ -318,12 +321,14 @@ Key handling is explained in [docs/photo-encryption.md](docs/photo-encryption.md
 │   ├── config.py            # settings and product identity, overridable by env vars
 │   ├── routes/
 │   │   ├── pages.py         # HTML pages
-│   │   └── api.py           # JSON API under /api
+│   │   ├── api.py           # JSON API under /api
+│   │   └── frontend.py      # serves the React build at /app/*
 │   ├── services/            # detection, recognition, expressions, history, analytics,
 │   │                        # backup, encryption, retention, migrations, rate limiting
 │   ├── templates/           # Jinja pages
 │   └── static/              # CSS, JS, AARVI logo and icons, PWA manifest,
 │                            # service worker, bundled MediaPipe runtime
+├── frontend/                # new React + TypeScript interface (Vite), served at /app
 ├── models/                  # the 3 ONNX models
 ├── scripts/                 # model download, SSE load test, doc-link check
 ├── tests/                   # pytest suite and sample face image
