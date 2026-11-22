@@ -19,3 +19,9 @@ services:
         sync: false
       - key: ADMIN_PASSCODE
         sync: false
+      # Proxy hops that append to X-Forwarded-For ([H5] #79). Render requests pass
+      # Cloudflare (appends the client IP) then Render's proxy (appends the
+      # Cloudflare edge IP), so the header arrives as "client, cloudflare-edge".
+      # Verify after each infra change: see README "Client IP behind a proxy".
+      - key: TRUSTED_PROXY_COUNT
+        value: "2"

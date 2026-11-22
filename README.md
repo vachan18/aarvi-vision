@@ -288,7 +288,10 @@ Every setting has a safe default. Set any of these as environment variables or i
 | `ENCRYPTION_KEY` | unset (key file in `data/`) | Encrypts stored face photos with AES-256-GCM. Required in production, at least 32 characters. |
 | `DATA_RETENTION_DAYS` | `0` (keep forever) | Auto-purge history older than N days. |
 | `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty (default) means same-origin only. List exact origins, comma-separated, to allow them with credentials, or `*` for public access without credentials. `*` mixed with other origins, or a malformed origin (path, trailing slash, wildcard subdomain, `null`), stops the app at startup. |
-| `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits. |
+| `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits, counted per client IP. |
+| `TRUSTED_PROXY_COUNT` | `0` | Reverse proxies in front of the app. `0` ignores `X-Forwarded-For`. See [Client IP behind a proxy](#client-ip-behind-a-proxy). |
+| `LOGIN_LOCKOUT_ENABLED`, `LOGIN_LOCKOUT_THRESHOLD`, `LOGIN_LOCKOUT_BASE_SECONDS`, `LOGIN_LOCKOUT_MAX_SECONDS` | `1`, `5`, `30`, `900` | After 5 failed admin logins in a row, that IP is locked out for 30 s, doubling per further failure, up to 15 min. |
+| `LOGIN_GLOBAL_FAILURE_LIMIT`, `LOGIN_GLOBAL_WINDOW_SECONDS` | `100`, `600` | 100 failed logins from all IPs within 10 min pause every login (30 s, doubling on repeats). |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
 | `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams. Each holds a Gunicorn thread, so keep it below `--threads`. `0` disables the cap. |
 | `SSE_STREAM_MAX_SECONDS` / `SSE_HEARTBEAT_SECONDS` / `SSE_RETRY_MS` | `300` / `15` / `5000` | Stream lifetime, keep-alive interval, browser reconnect delay. |
@@ -422,6 +425,7 @@ The live app only sends a frame every 1.2 s, so the CPU stays far from saturated
 - **Retention:** history can be purged automatically after `DATA_RETENTION_DAYS`.
 - **Same-origin API by default:** cross-origin access to `/api/*` is off unless `ALLOWED_ORIGINS` lists exact trusted origins, and a wildcard never allows credentials (#77).
 - **Access control:** optional `API_KEY` for the API. Set `ADMIN_PASSCODE` to require it for every action that changes data or bulk-exports it: editing or deleting people, backup export and import, clearing or exporting history, presence CSV exports, benchmarks and maintenance actions. The browser asks for the passcode when it is needed. Login, logout and live recognition stay open. Leave it unset for open local use. A route-inventory test stops new endpoints from skipping the check. Full list and rules: [docs/admin-access-policy.md](docs/admin-access-policy.md).
+- **Login brute-force protection:** `POST /api/auth/login` allows 10 attempts per minute per client, plus an exponential lockout after repeated failures and a global pause during a distributed attack. The client IP comes only from the socket or from declared proxies (`TRUSTED_PROXY_COUNT`), so rotating `X-Forwarded-For` does not reset the limits (#79).
 - **Hardening:** strict Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload type and size checks, and parameterized SQL.
 - **Honest output:** expressions are presented as probabilistic visual cues, not statements about anyone's feelings.
 - **Not a surveillance tool:** the app does not catalog or track unregistered people. Unknown-face grouping only suggests enrollment, which still requires consent.
@@ -475,6 +479,24 @@ The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_K
 If the service already has an `ENCRYPTION_KEY`, keep it unchanged. To replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
 
 Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. Keep `ALLOWED_ORIGINS` empty unless another site must call the API.
+
+### Client IP behind a proxy
+
+HTTP rate limits, the admin-login lockout and the consent-record IP hash all use one resolver, `get_client_identifier()`. It never reads `X-Forwarded-For` itself, because a client can put anything in that header. Limits key IPv6 clients by their /64 network, because one host usually controls the whole block. The WebSocket server is not covered here: it uses its own socket peer address and never reads proxy headers.
+
+- `TRUSTED_PROXY_COUNT=0` (default, local and Docker): the header is ignored, and the client IP is the socket address.
+- `TRUSTED_PROXY_COUNT=N`: Werkzeug's `ProxyFix` takes the N-th address from the **right** of `X-Forwarded-For`, which is the one your outermost trusted proxy appended. Anything a client puts on the left is ignored. `X-Forwarded-Proto` is trusted for the same N hops; `X-Forwarded-Host` never is.
+
+Set it to the exact number of proxies. Neither direction is safe:
+
+- **Too high:** clients can choose their own IP again.
+- **Too low:** every client shares the proxy's address. One attacker can then trigger the login lockout for everyone, the admin included.
+
+`render.yaml` sets `2`. On Render, requests pass through Cloudflare, which appends the client IP, and then Render's proxy, which appends the Cloudflare edge IP. The header arrives as `client, cloudflare-edge`. This is based on community reports, not official Render documentation, so confirm it after deploying. Send one request from a known IP and check the `remote_addr` in the request log:
+
+- your IP: the count is correct
+- a Cloudflare address (for example `104.x` or `172.64–71.x`): the count is too low
+- a value you put in your own `X-Forwarded-For`: the count is too high
 
 ### Custom domain
 
