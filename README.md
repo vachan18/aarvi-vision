@@ -239,7 +239,7 @@ python scripts/download_models.py
 cp .env.example .env
 ```
 
-Set `SECRET_KEY` so sessions survive restarts. See [Configuration](#7-configuration) for everything else.
+Set `SECRET_KEY` so sessions survive restarts. Keep `HOST=127.0.0.1` for local use: with nothing else set, the app runs in development mode and logs an open-mode warning. See [Configuration](#7-configuration) for everything else, and [Production mode](#production-mode) before exposing the app to a network.
 
 ### 6. Run
 
@@ -271,8 +271,9 @@ Every setting has a safe default. Set any of these as environment variables or i
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SECRET_KEY` | random per start | Flask session signing. Set it in production. |
-| `HOST` / `PORT` | `127.0.0.1` / `5000` | Bind address for `python run.py`. |
+| `APP_ENV` | `development` on a loopback `HOST`, otherwise `production` | `production` refuses to start without the secrets listed in [Production mode](#production-mode). Any value other than `development` or `production` stops the app. |
+| `SECRET_KEY` | random per start (development only) | Flask session signing. Required in production, at least 32 characters. |
+| `HOST` / `PORT` | `127.0.0.1` / `5000` | Bind address for `python run.py`. A non-loopback `HOST` (such as `0.0.0.0`) turns on production mode unless `APP_ENV` is set. |
 | `FLASK_DEBUG` | `0` | `1` enables the debugger and auto-reload (development only). |
 | `DATA_DIR`, `DATABASE_PATH`, `UPLOAD_DIR` | `data/`, `data/app.db`, `data/faces` | Where data is stored. |
 | `MODELS_DIR` (+ `YUNET_MODEL_PATH`, `SFACE_MODEL_PATH`, `FER_MODEL_PATH`) | `models/` | Model locations. |
@@ -283,8 +284,8 @@ Every setting has a safe default. Set any of these as environment variables or i
 | `RECOGNITION_LOG_ENABLED` / `RECOGNITION_LOG_DEBOUNCE_SECONDS` | `1` / `60` | History logging and repeat suppression. |
 | `MAX_IMAGE_SIZE_BYTES` | 10 MB | Upload size limit. |
 | `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. |
-| `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). |
-| `ENCRYPTION_KEY` | unset | Encrypts stored face photos with AES-256-GCM. |
+| `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash. |
+| `ENCRYPTION_KEY` | unset (key file in `data/`) | Encrypts stored face photos with AES-256-GCM. Required in production, at least 32 characters. |
 | `DATA_RETENTION_DAYS` | `0` (keep forever) | Auto-purge history older than N days. |
 | `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty (default) means same-origin only. List exact origins, comma-separated, to allow them with credentials, or `*` for public access without credentials. `*` mixed with other origins, or a malformed origin (path, trailing slash, wildcard subdomain, `null`), stops the app at startup. |
 | `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits. |
@@ -430,16 +431,34 @@ The live app only sends a frame every 1.2 s, so the CPU stays far from saturated
 
 ## 14. Deployment
 
+### Production mode
+
+`APP_ENV=production` is set in the `Dockerfile`, `Procfile` and `render.yaml`. It is also the default whenever `HOST` is not a loopback address. In production the app **refuses to start** unless every variable below is set. It exits with one error that names each missing or weak variable, and it never prints their values.
+
+| Variable | Requirement | Generate with |
+|---|---|---|
+| `SECRET_KEY` | At least 32 characters | `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `ENCRYPTION_KEY` | At least 32 characters. **Back it up**: losing it makes stored photos unreadable ([docs/photo-encryption.md](docs/photo-encryption.md)) | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `ADMIN_PASSCODE` | A Werkzeug password hash, not the plaintext passcode | `python -c "import getpass; from werkzeug.security import generate_password_hash as h; print(h(getpass.getpass()))"` |
+| `FLASK_DEBUG` | Must be `0` (the default) | |
+
+`API_KEY` stays optional. Also set it if the recognition and read-only API should not be public.
+
+For local use, keep `HOST=127.0.0.1`, which runs in development mode and logs an open-mode warning. You can also set `APP_ENV=development` explicitly.
+
 ### Docker
 
 ```bash
 docker build -t ai-person-recognition .
+# prod.env holds SECRET_KEY, ENCRYPTION_KEY and ADMIN_PASSCODE (see Production mode)
 docker run -d -p 5000:5000 \
-  -e SECRET_KEY=change-me \
+  --env-file prod.env \
   -v iris-data:/app/data \
   --name iris ai-person-recognition
 ```
-The `iris-data` volume keeps photos and the photo encryption key across restarts. For public deployments set `APP_ENV=production` and `ENCRYPTION_KEY` ([docs/photo-encryption.md](docs/photo-encryption.md)).
+Without those variables the container exits immediately and lists what is missing. The `iris-data` volume keeps photos across restarts.
+
+An older container may have kept its photo key only in `data/.encryption_key`. Setting `ENCRYPTION_KEY` keeps those photos readable, because the old file becomes a decrypt-only key. Run `flask --app run photos reencrypt` to move the photos to the new key ([docs/photo-encryption.md](docs/photo-encryption.md)).
 
 The image runs Gunicorn (1 worker, 4 threads) as a non-root user. Mount `/app/data` as a volume, or registered people are lost when the container is replaced.
 
@@ -451,7 +470,11 @@ The image runs Gunicorn (1 worker, 4 threads) as a non-root user. Mount `/app/da
 - **Start:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
 - Keep `SSE_MAX_SUBSCRIBERS` below `--threads` so live-event streams always leave threads for normal requests. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
 
-Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. For any public deployment, set `SECRET_KEY`, `API_KEY` and/or `ADMIN_PASSCODE`, and keep `ALLOWED_ORIGINS` empty unless another site must call the API.
+The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_KEY` and `ADMIN_PASSCODE` (see [Production mode](#production-mode)). Set them under **Environment** as secret values **before** deploying this version. Otherwise the new deploy fails to boot and Render keeps the previous one running.
+
+If the service already has an `ENCRYPTION_KEY`, keep it unchanged. To replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
+
+Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. Keep `ALLOWED_ORIGINS` empty unless another site must call the API.
 
 ### Custom domain
 

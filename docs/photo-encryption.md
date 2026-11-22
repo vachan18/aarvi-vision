@@ -11,7 +11,7 @@ The app checks these sources in order when it starts:
 | Order | Source | When it is used |
 |---|---|---|
 | 1 | `ENCRYPTION_KEY` environment variable | If it is set. Any string works; a random value is recommended. |
-| 2 | Startup fails | If `APP_ENV=production` and `ENCRYPTION_KEY` is unset. |
+| 2 | Startup fails | If `APP_ENV=production` (the default when `HOST` is not loopback) and `ENCRYPTION_KEY` is unset or shorter than 32 characters. See [Production mode](../README.md#production-mode). |
 | 3 | `DATA_DIR/.encryption_key` (default `data/.encryption_key`) | Otherwise. The file is generated once on first start, with permissions `0600`, and reused after that. |
 
 `SECRET_KEY` only signs sessions. Changing it, or leaving it unset so that it is random on every start, has no effect on photos.
@@ -27,7 +27,7 @@ The key file is git-ignored and docker-ignored, and the app refuses to create it
 ## Deployments
 
 - **Docker:** mount a volume on `/app/data` (`docker run -v iris-data:/app/data ...`). The photos and the generated key file then survive container restarts and image rebuilds. Alternatively, set `ENCRYPTION_KEY` with `-e`.
-- **Render and other hosts with ephemeral disks:** set `APP_ENV=production` and `ENCRYPTION_KEY` as secret environment variables, and attach a persistent disk at `data/`.
+- **Render and other hosts with ephemeral disks:** `render.yaml` sets `APP_ENV=production`; set `ENCRYPTION_KEY` (with `SECRET_KEY` and a hashed `ADMIN_PASSCODE`) as secret environment variables, and attach a persistent disk at `data/`.
 - **Restoring a backup on another machine:** give the target instance the same `ENCRYPTION_KEY`, or copy the source's `data/.encryption_key`. If the keys differ, the restore succeeds but returns a `warning` naming the key id the photos need.
 
 ## Commands
