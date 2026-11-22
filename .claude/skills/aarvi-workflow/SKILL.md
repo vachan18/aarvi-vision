@@ -1,13 +1,13 @@
 ---
-name: ai-person-recognition-workflow
-description: Ticket and PR lifecycle for ai-person-recognition. Load before starting a ticket, running final verification, creating or updating a PR, closing a bug, or acting after a merge. Covers Project 2 status, branch naming, verification, the bug-closing ritual, the PR description, CI validation, post-merge steps and reporting.
+name: aarvi-workflow
+description: Ticket and PR lifecycle for AARVI (vachan18/aarvi-vision). Load before starting a ticket, running final verification, creating or updating a PR, closing a bug, or acting after a merge. Covers Project 2 status, branch naming, verification, the bug-closing ritual, the PR description, CI validation, post-merge steps and reporting.
 ---
 
-# ai-person-recognition workflow
+# AARVI workflow
 
 [CLAUDE.md](../../../CLAUDE.md) holds the rules. This file explains how to apply them at each stage of a ticket. If the two ever disagree, CLAUDE.md wins, and the mismatch should be fixed in this file.
 
-Repository: `vachan18/ai-person-recognition`. Developer and assignee: `vachan18` (`@me`).
+Repository: `vachan18/aarvi-vision` (renamed from `ai-person-recognition`; GitHub redirects the old URLs). Developer and assignee: `vachan18` (`@me`).
 
 ## Starting a ticket
 
@@ -26,7 +26,7 @@ Repository: `vachan18/ai-person-recognition`. Developer and assignee: `vachan18`
 
 ## Project 2 status
 
-Board: [AI Person Recognition Roadmap](https://github.com/users/vachan18/projects/2).
+Board: [AARVI Roadmap](https://github.com/users/vachan18/projects/2).
 
 | Status | When | Option ID |
 |---|---|---|
@@ -43,7 +43,7 @@ Project ID `PVT_kwHOClZnc84BpKIL`. Status field ID `PVTSSF_lAHOClZnc84BpKILzhnm_
 ITEM=$(gh project item-list 2 --owner vachan18 --format json --limit 500 \
   --jq '.items[] | select(.content.number==<N>) | .id')
 # If the issue is not on the board yet:
-#   gh project item-add 2 --owner vachan18 --url https://github.com/vachan18/ai-person-recognition/issues/<N>
+#   gh project item-add 2 --owner vachan18 --url https://github.com/vachan18/aarvi-vision/issues/<N>
 
 # Set the status (example: In Progress)
 gh project item-edit --project-id PVT_kwHOClZnc84BpKIL --id "$ITEM" \
@@ -65,7 +65,7 @@ Run every check that applies, record the exact results, and say plainly which ch
 | Lint | `ruff check .` | Must be clean; CI enforces it. Use the version CI pins (`ruff==0.17.6` in `ci.yml`). |
 | JS syntax | `node --check <file>` for each changed file in `app/static/js/` | CI runs this on all JS. |
 | Agent-rule links | `python scripts/check_doc_references.py` | Run it when CLAUDE.md, AGENTS.md, GEMINI.md, this skill or `.github/` docs change. |
-| Docker | `docker build -t ai-person-recognition:local .` | Run it when the Dockerfile, requirements or startup change. |
+| Docker | `docker build -t aarvi-vision:local .` | Run it when the Dockerfile, requirements or startup change. |
 | Real behaviour | Start the app (`python run.py`) and exercise the change with `curl` or a browser | Tests alone are not proof. |
 | Accessibility | Keyboard-only pass, focus order, ARIA, contrast | Required for every UI change. |
 

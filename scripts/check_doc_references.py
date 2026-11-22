@@ -27,7 +27,7 @@ DEFAULT_FILES = (
     "GEMINI.md",
     ".github/copilot-instructions.md",
     ".github/pull_request_template.md",
-    ".claude/skills/ai-person-recognition-workflow/SKILL.md",
+    ".claude/skills/aarvi-workflow/SKILL.md",
 )
 
 # [text](target) or [text](target "title"); also <target> in the parentheses.

@@ -10,7 +10,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import check_doc_references as checker  # noqa: E402
 
-SKILL_DIR = REPO_ROOT / ".claude" / "skills" / "ai-person-recognition-workflow"
+SKILL_DIR = REPO_ROOT / ".claude" / "skills" / "aarvi-workflow"
 SKILL_FILE = SKILL_DIR / "SKILL.md"
 PR_TEMPLATE = REPO_ROOT / ".github" / "pull_request_template.md"
 
@@ -127,4 +127,4 @@ def test_pr_template_matches_the_workflow():
     text = PR_TEMPLATE.read_text(encoding="utf-8")
     for required in ("Closes #", "## Problem", "## Changes", "## Testing", "## Not yet tested"):
         assert required in text
-    assert "ai-person-recognition-workflow/SKILL.md" in text
+    assert "aarvi-workflow/SKILL.md" in text

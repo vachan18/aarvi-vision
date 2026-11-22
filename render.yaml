@@ -1,5 +1,7 @@
 services:
   - type: web
+    # Kept from before the AARVI rename (repo is now aarvi-vision): changing the service
+    # name can make Render create a new service with a new URL instead of updating this one.
     name: ai-person-recognition
     env: python
     buildCommand: "pip install -r requirements.txt && python scripts/download_models.py"
