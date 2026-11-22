@@ -41,6 +41,8 @@ src/
   hooks/          shared hooks (useMediaQuery)
   lib/            preferences (shared with the classic pages), CSP nonce, cn()
   services/api/   typed fetch client, Zod schemas, endpoint functions
+  services/voice/ spoken feedback: TTS engine interface (Web Speech today), priority queue, settings
+  services/audio/ recognition chimes (Web Audio, panned by face position)
   styles/         Tailwind entry and tokens.css (verbatim copy of aarvi.css tokens)
 e2e/              Playwright specs
 ```
