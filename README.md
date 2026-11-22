@@ -130,7 +130,7 @@ All thresholds can be changed with environment variables (see [Configuration](#7
 **System**
 - Diagnostics page (`/diagnostics`): model status, cache clear, embedding recompute, and re-indexing when model files change (SHA-256 model signatures).
 - Benchmark endpoint (`/api/benchmark`) that profiles each pipeline stage and reports FPS.
-- Server-Sent Events (`/api/events`) for live status updates.
+- Server-Sent Events (`/api/events`) for live status updates. Only pages that use them connect (currently Manage), tabs in one browser share a single connection, at most `SSE_MAX_SUBSCRIBERS` streams are open at once (extra ones get `503` with `Retry-After`), and each stream ends after `SSE_STREAM_MAX_SECONDS` so it never holds a worker thread for long (#84). See [ADR 0001](docs/adr/0001-sse-concurrency-model.md).
 - Versioned, automatic database migrations (`/api/database/migrations`).
 - Rate limiting (HTTP 429 with `Retry-After`) and a bounded frame queue that drops stale frames under load.
 - Structured JSON logs with `X-Correlation-ID` and redaction of embeddings and image data.
@@ -288,6 +288,8 @@ Every setting has a safe default. Set any of these as environment variables or i
 | `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty (default) means same-origin only. List exact origins, comma-separated, to allow them with credentials, or `*` for public access without credentials. `*` mixed with other origins, or a malformed origin (path, trailing slash, wildcard subdomain, `null`), stops the app at startup. |
 | `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits. |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
+| `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams. Each holds a Gunicorn thread, so keep it below `--threads`. `0` disables the cap. |
+| `SSE_STREAM_MAX_SECONDS` / `SSE_HEARTBEAT_SECONDS` / `SSE_RETRY_MS` | `300` / `15` / `5000` | Stream lifetime, keep-alive interval, browser reconnect delay. |
 | `WS_ENABLED` / `WS_PORT` | `1` / `5001` | WebSocket server settings (see [Known limitations](#15-known-limitations)). |
 
 ---
@@ -446,6 +448,7 @@ The image runs Gunicorn (1 worker, 4 threads) as a non-root user. Mount `/app/da
 
 - **Build:** `pip install -r requirements.txt && python scripts/download_models.py`
 - **Start:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
+- Keep `SSE_MAX_SUBSCRIBERS` below `--threads` so live-event streams always leave threads for normal requests. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
 
 Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. For any public deployment, set `SECRET_KEY`, `API_KEY` and/or `ADMIN_PASSCODE`, and keep `ALLOWED_ORIGINS` empty unless another site must call the API.
 
@@ -485,6 +488,7 @@ Rules for people and AI agents are in [CLAUDE.md](CLAUDE.md), with [AGENTS.md](A
 | Document | Contents |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, API details, diagrams |
+| [docs/adr/0001-sse-concurrency-model.md](docs/adr/0001-sse-concurrency-model.md) | Why live events use capped, time-limited streams on gthread instead of gevent |
 | [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) | Test environment, benchmarks, threshold analysis, accessibility audit |
 | [docs/admin-access-policy.md](docs/admin-access-policy.md) | Endpoints the admin passcode protects, rate limits, adding endpoints safely |
 | [docs/photo-encryption.md](docs/photo-encryption.md) | Photo encryption key: sources, backup, rotation, v1 migration |

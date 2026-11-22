@@ -30,7 +30,7 @@ from app.auth import (
 )
 from app.services.benchmark_service import BenchmarkService
 from app.services.consent_service import ConsentService
-from app.services.event_bus import get_event_bus
+from app.services.event_bus import SubscriberLimitReached, get_event_bus
 from app.services.frame_queue import get_frame_queue
 from app.services.image_encryption_service import ImageEncryptionService
 from app.services.migration_service import MigrationService
@@ -773,17 +773,38 @@ def clear_unknown_suggestions():
 @api_bp.get("/events")
 def events_stream():
     """Server-Sent Events (SSE) streaming real-time status and alerts ([D2] Issue #43)."""
+    # Each stream holds a worker thread, so streams are capped and time-limited
+    # to keep threads free for normal requests ([I1] Issue #84).
+    cfg = current_app.config
+    retry_ms = max(int(cfg.get("SSE_RETRY_MS", 5000)), 1000)
     bus = get_event_bus()
-    client_q = bus.subscribe()
-    return Response(
-        bus.stream(client_q),
+    try:
+        client_q = bus.subscribe(max_subscribers=int(cfg.get("SSE_MAX_SUBSCRIBERS", 2)))
+    except SubscriberLimitReached:
+        current_app.logger.info(
+            "SSE connection rejected: subscriber limit reached (%d open).", bus.subscriber_count
+        )
+        body, code = _error_response("Too many live event streams are open. Try again shortly.", 503)
+        body.headers["Retry-After"] = str(max(retry_ms // 1000, 1))
+        return body, code
+
+    response = Response(
+        bus.stream(
+            client_q,
+            heartbeat=float(cfg.get("SSE_HEARTBEAT_SECONDS", 15.0)),
+            max_lifetime=float(cfg.get("SSE_STREAM_MAX_SECONDS", 300.0)),
+            retry_ms=retry_ms,
+        ),
         mimetype="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
-            "Connection": "keep-alive",
         },
     )
+    # close() runs even if the generator never started (client gone before the
+    # first chunk), so the subscriber slot is always released.
+    response.call_on_close(lambda: bus.unsubscribe(client_q))
+    return response
 
 
 @api_bp.get("/auth/verify")

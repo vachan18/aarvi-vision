@@ -71,6 +71,10 @@ graph TD
   - Renders multi-face breakdown cards showing individual face coordinates, identity match scores, and expression estimates.
 - **`register.js` & `manage.js`:**
   - Client-side form validation, informed consent verification, profile editing, and deletion.
+  - `manage.js` reloads the people list when `sse:person_created` or `sse:database_updated` arrives.
+- **`events.js` (live events, loaded only on pages that use them — currently `/manage`):**
+  - One `/api/events` connection per browser: tabs elect a leader with the Web Locks API (`iris-sse-leader`), and the leader re-sends events to other tabs on `BroadcastChannel('iris-sse')`.
+  - Lets the browser reconnect after the server ends a stream (`retry:`), and backs off with jitter after a refusal (503).
 
 ### 2.2 Flask Application Server (`app/`)
 - **Application Factory (`create_app` in `app/__init__.py`):**
@@ -82,6 +86,8 @@ graph TD
 - **Routing Layer (`app/routes/`):**
   - `pages.py`: Server-rendered Jinja2 views for `/` (Dashboard), `/register` (Registration), and `/manage` (Profile Directory).
   - `api.py`: JSON endpoints for `/api/health`, `/api/persons` CRUD, `/api/persons/<id>/image` (protected serving), and `/api/recognize`.
+- **Live events (`/api/events`, `app/services/event_bus.py`):**
+  - Each open stream holds one Gunicorn worker thread. Streams are capped (`SSE_MAX_SUBSCRIBERS`, default 2; extra connections get `503` + `Retry-After`) and end after `SSE_STREAM_MAX_SECONDS` (default 300) so threads are recycled. A closed tab is released at the next heartbeat (`SSE_HEARTBEAT_SECONDS`). See [ADR 0001](adr/0001-sse-concurrency-model.md).
 
 ### 2.3 Computer Vision & ML Subsystems (`app/services/`)
 - **Face Detector (`app/services/face_detector.py`):**

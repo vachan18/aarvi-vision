@@ -395,6 +395,8 @@ def test_d2_sse_endpoint_stream(client):
     # Read first chunk from generator
     first_chunk = next(resp.response).decode("utf-8")
     assert "event: connected" in first_chunk
+    # Release the subscriber so it does not leak into other tests (#84)
+    resp.close()
 
 
 # ==============================================================================
