@@ -1,5 +1,5 @@
 -r requirements.txt
-pytest==9.1.1
+pytest==9.2.0
 beautifulsoup4==4.15.0
 
 # CI tooling (pinned so local runs match GitHub Actions)
