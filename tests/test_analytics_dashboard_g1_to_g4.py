@@ -7,7 +7,6 @@ Tests:
 - G4: Person Interaction Timeline & Presence Tracking (Issue #68)
 """
 from datetime import datetime, timedelta, timezone
-import io
 import re
 import cv2
 import numpy as np
@@ -17,7 +16,6 @@ from app.db import get_db
 from app.services.analytics_service import AnalyticsService
 from app.services.person_service import PersonService
 from app.services.recognition_log_service import RecognitionLogService
-from app.services.recognition_service import RecognitionService
 
 
 @pytest.fixture
@@ -253,7 +251,7 @@ def test_g4_presence_overview_global_and_individual(app, dummy_face_jpeg):
             photos=[(dummy_face_jpeg, ".jpg", {})],
             require_face=False,
         )
-        p2 = PersonService.create_person(
+        PersonService.create_person(
             name="Presence Dana",
             photos=[(dummy_face_jpeg, ".jpg", {})],
             require_face=False,

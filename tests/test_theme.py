@@ -1,6 +1,5 @@
 import re
 from pathlib import Path
-import pytest
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 
@@ -114,7 +113,6 @@ def test_light_mode_wcag_contrast_ratios():
     """Audit contrast ratios for Light Mode palette against WCAG AA and AAA thresholds."""
     light_bg = "#ffffff"
     light_page_bg = "#f8fafc"
-    light_surface_raised = "#f1f5f9"
 
     # --ink (#0f172a): Must pass WCAG AAA (>= 7.0:1) on white and light backgrounds
     ratio_ink_white = _contrast_ratio("#0f172a", light_bg)

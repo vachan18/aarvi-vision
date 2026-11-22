@@ -1,7 +1,6 @@
 import re
 from pathlib import Path
 
-import pytest
 from flask import Flask
 
 from app import create_app

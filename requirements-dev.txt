@@ -1,2 +1,8 @@
 -r requirements.txt
 pytest==9.1.1
+beautifulsoup4==4.15.0
+
+# CI tooling (pinned so local runs match GitHub Actions)
+ruff==0.17.6
+bandit==1.9.4
+pip-audit==2.10.1

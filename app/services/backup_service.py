@@ -168,9 +168,6 @@ class BackupService:
                 restored_person_count = test_conn.execute(
                     "SELECT COUNT(*) as cnt FROM persons"
                 ).fetchone()[0]
-                restored_image_count = test_conn.execute(
-                    "SELECT COUNT(*) as cnt FROM facial_images"
-                ).fetchone()[0]
                 test_conn.close()
 
                 # Safely extract and replace

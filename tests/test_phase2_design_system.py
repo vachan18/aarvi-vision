@@ -14,7 +14,6 @@ Validates:
 
 import re
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = REPO_ROOT / "app" / "static"
@@ -86,7 +85,7 @@ def test_phase2_color_system_contrast_ratios():
         assert match, f"Token {name} not found in mixpanel-modern.css"
         return match.group(1)
 
-    bg_app = extract_token("--ds-bg-app")
+    extract_token("--ds-bg-app")  # asserts the token exists
     surface_primary = extract_token("--ds-surface-primary")
     text_primary = extract_token("--ds-text-primary")
     text_secondary = extract_token("--ds-text-secondary")

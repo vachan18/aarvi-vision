@@ -1,15 +1,12 @@
 """Automated Benchmarks and Rigorous Model Evaluation for Phase 7."""
-import os
 import time
 import cv2
 import numpy as np
-import pytest
 
 from app.services.face_detector import get_face_detector
 from app.services.face_recognizer import get_face_recognizer
 from app.services.expressions import get_expression_classifier, EXPRESSION_LABELS
 from app.services.recognition_service import RecognitionService
-from app.services.person_service import PersonService
 
 
 def test_model_initialization_benchmarks(app):

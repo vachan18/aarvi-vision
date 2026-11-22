@@ -13,8 +13,8 @@ from flask import current_app
 
 from app.db import get_db
 from app.services.consent_service import ConsentService
-from app.services.face_detector import FaceDetector, ModelNotLoadedError, get_face_detector
-from app.services.face_recognizer import FaceRecognizer, get_face_recognizer
+from app.services.face_detector import ModelNotLoadedError, get_face_detector
+from app.services.face_recognizer import get_face_recognizer
 from app.services.image_encryption_service import ImageEncryptionService
 from app.services.retention_service import RetentionService
 from app.validators import ValidationError
