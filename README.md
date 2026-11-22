@@ -416,7 +416,7 @@ The live app only sends a frame every 1.2 s, so the CPU stays far from saturated
 - **Protected photos:** face photos live in `data/faces/` outside the web root, are served only through API endpoints with `Cache-Control: private, no-store`, and are encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`, independent of `SECRET_KEY`. **Back it up**: see [docs/photo-encryption.md](docs/photo-encryption.md).
 - **Full deletion:** deleting a person removes their database rows, embeddings and photo files.
 - **Retention:** history can be purged automatically after `DATA_RETENTION_DAYS`.
-- **Access control:** optional `API_KEY` for the API and `ADMIN_PASSCODE` for admin actions.
+- **Access control:** optional `API_KEY` for the API. Set `ADMIN_PASSCODE` to require it for every action that changes data or bulk-exports it: editing or deleting people, backup export and import, clearing or exporting history, presence CSV exports, benchmarks and maintenance actions. The browser asks for the passcode when it is needed. Login, logout and live recognition stay open. Leave it unset for open local use. A route-inventory test stops new endpoints from skipping the check. Full list and rules: [docs/admin-access-policy.md](docs/admin-access-policy.md).
 - **Hardening:** strict Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload type and size checks, and parameterized SQL.
 - **Honest output:** expressions are presented as probabilistic visual cues, not statements about anyone's feelings.
 - **Not a surveillance tool:** the app does not catalog or track unregistered people. Unknown-face grouping only suggests enrollment, which still requires consent.
@@ -485,6 +485,7 @@ Rules for people and AI agents are in [CLAUDE.md](CLAUDE.md), with [AGENTS.md](A
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, API details, diagrams |
 | [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) | Test environment, benchmarks, threshold analysis, accessibility audit |
+| [docs/admin-access-policy.md](docs/admin-access-policy.md) | Endpoints the admin passcode protects, rate limits, adding endpoints safely |
 | [docs/photo-encryption.md](docs/photo-encryption.md) | Photo encryption key: sources, backup, rotation, v1 migration |
 | [docs/eye-blink-detection.md](docs/eye-blink-detection.md) | How the optional blink detection works and its privacy rules |
 | [docs/mixpanel-modern.md](docs/mixpanel-modern.md) | Current visual design: tokens, type, spacing, components |

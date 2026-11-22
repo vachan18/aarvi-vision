@@ -21,6 +21,7 @@ from app.validators import (
     validate_person_name,
 )
 from app.auth import (
+    admin_exempt,
     admin_required,
     create_admin_session,
     is_admin_authenticated,
@@ -390,6 +391,7 @@ def delete_specific_person_image(person_id: int, image_id: int):
 
 
 @api_bp.post("/recognize")
+@admin_exempt
 @rate_limit(window_seconds=1.0)
 def recognize():
     """Detect faces and match against registered persons from an image or video frame."""
@@ -498,6 +500,8 @@ def list_history():
 
 
 @api_bp.get("/history/export")
+@admin_required
+@rate_limit(limit=10, window_seconds=60.0)
 def export_history_csv():
     """Export recognition history records matching the given filters as a downloadable CSV."""
     query = request.args.get("q")
@@ -546,6 +550,7 @@ def get_history_item(log_id: int):
 
 
 @api_bp.delete("/history/<int:log_id>")
+@admin_required
 def delete_history_item(log_id: int):
     """Delete a specific recognition log entry."""
     deleted = RecognitionLogService.delete_log(log_id)
@@ -555,6 +560,7 @@ def delete_history_item(log_id: int):
 
 
 @api_bp.delete("/history")
+@admin_required
 def clear_history():
     """Delete all recognition history records."""
     count = RecognitionLogService.clear_logs()
@@ -566,6 +572,8 @@ def clear_history():
 # ---- Database Export & Import (Backup & Restore) ([C4] Issue #29) ------------
 
 @api_bp.get("/database/export")
+@admin_required
+@rate_limit(limit=5, window_seconds=60.0)
 def export_database():
     """Generate and download a complete ZIP archive backup of the SQLite database and enrolled images."""
     try:
@@ -588,6 +596,8 @@ def export_database():
 
 
 @api_bp.post("/database/import")
+@admin_required
+@rate_limit(limit=5, window_seconds=60.0)
 def import_database():
     """Safely restore or merge profiles from an uploaded backup ZIP archive."""
     file_storage = request.files.get("backup") or request.files.get("file")
@@ -642,6 +652,7 @@ def recompute_embeddings():
 
 
 @api_bp.post("/diagnostics/clear-cache")
+@admin_required
 def clear_diagnostics_cache():
     """Clear memory caches and reset temporary buffers."""
     try:
@@ -734,6 +745,7 @@ def enroll_unknown_suggestion(cluster_id: str):
 
 
 @api_bp.post("/suggestions/unknown/<cluster_id>/dismiss")
+@admin_required
 def dismiss_unknown_suggestion(cluster_id: str):
     """Dismiss an unknown cluster suggestion."""
     from app.services.unknown_face_service import get_unknown_tracker
@@ -815,6 +827,8 @@ def reindex_embeddings():
 
 
 @api_bp.route("/benchmark", methods=["GET", "POST"])
+@admin_required
+@rate_limit(limit=3, window_seconds=60.0)
 def run_performance_benchmark():
     """Automated Performance Benchmarking Endpoint ([D10] Issue #51)."""
     try:
@@ -855,6 +869,7 @@ def get_person_consent(person_id: int):
 
 
 @api_bp.post("/auth/login")
+@admin_exempt
 @rate_limit(limit=10, window_seconds=60.0, key_prefix="admin_login")
 def admin_login():
     """Authenticate with admin passcode and receive session token ([E5] Issue #57)."""
@@ -893,6 +908,7 @@ def admin_login():
 
 
 @api_bp.post("/auth/logout")
+@admin_exempt
 def admin_logout():
     """Revoke admin session ([E5] Issue #57)."""
     token = request.cookies.get("admin_session") or request.headers.get("X-Admin-Token")
@@ -972,6 +988,8 @@ def analytics_presence():
 
 
 @api_bp.get("/analytics/presence/export")
+@admin_required
+@rate_limit(limit=10, window_seconds=60.0)
 def analytics_presence_export():
     """Export presence and recognition log history as downloadable CSV ([G4] Issue #68)."""
     from app.services.analytics_service import AnalyticsService

@@ -409,7 +409,7 @@
   function deleteLog(logId) {
     if (!logId) return;
 
-    fetch('/api/history/' + encodeURIComponent(logId), {
+    AdminAuth.fetch('/api/history/' + encodeURIComponent(logId), {
       method: 'DELETE'
     })
       .then(function (resp) {
@@ -445,7 +445,7 @@
     var qs = buildQueryParams(false);
     var exportUrl = '/api/history/export' + (qs ? '?' + qs : '');
 
-    fetch(exportUrl)
+    AdminAuth.fetch(exportUrl)
       .then(function (resp) {
         if (!resp.ok) throw new Error('Export server returned status ' + resp.status);
         return resp.blob();
@@ -534,7 +534,7 @@
   function executeClearAll() {
     if (confirmClearBtn) confirmClearBtn.disabled = true;
 
-    fetch('/api/history', { method: 'DELETE' })
+    AdminAuth.fetch('/api/history', { method: 'DELETE' })
       .then(function (resp) {
         return resp.json();
       })

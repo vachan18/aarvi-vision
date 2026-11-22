@@ -23,6 +23,32 @@ def client(app):
     return app.test_client()
 
 
+ADMIN_TEST_PASSCODE = "supersecretadmin123"
+
+
+@pytest.fixture()
+def protected_app(tmp_path):
+    """App instance with ADMIN_PASSCODE configured (admin protection enabled)."""
+    class ProtectedTestingConfig(TestingConfig):
+        ADMIN_PASSCODE = ADMIN_TEST_PASSCODE
+        DATA_DIR = str(tmp_path / "data_prot")
+        DATABASE_PATH = str(tmp_path / "data_prot" / "test_prot.db")
+        UPLOAD_DIR = str(tmp_path / "data_prot" / "faces")
+
+    return create_app(ProtectedTestingConfig)
+
+
+@pytest.fixture()
+def protected_client(protected_app):
+    """Test client for an app with ADMIN_PASSCODE enabled and no admin session."""
+    from app.db import get_db
+
+    with protected_app.test_client() as c:
+        with protected_app.app_context():
+            get_db()
+        yield c
+
+
 @pytest.fixture()
 def sample_image_bytes():
     """Generate a valid 100x100 RGB JPEG image in memory."""
