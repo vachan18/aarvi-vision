@@ -1,4 +1,4 @@
-"""Comprehensive verification tests for IRIS visuals and assistive design behavior.
+"""Comprehensive verification tests for AARVI visuals and assistive design behavior.
 
 The tests cover all 4 implementation pillars codified in docs/design.md:
 1. Phase 1: Core Design Tokens & Theme Foundation (Light default, companion dark, high contrast, WCAG AAA contrast).
@@ -54,14 +54,14 @@ def test_phase1_mixpanel_tokens_in_css():
     css = css_file.read_text(encoding="utf-8")
 
     # Light palette tokens
-    assert "--bg-canvas: #fafafa;" in css
+    assert "--bg-canvas: #f6f8fa;" in css
     assert "--bg-surface: #ffffff;" in css
-    assert "--bg-surface-raised: #f2f0ff;" in css
-    assert "--text-primary: #1f2023;" in css
-    assert "--text-secondary: #6e6a7a;" in css
-    assert "--accent: #a78bfa;" in css
+    assert "--bg-surface-raised: #eef4f7;" in css
+    assert "--text-primary: #0b1f33;" in css
+    assert "--text-secondary: #4a5868;" in css
+    assert "--accent: #0f766e;" in css
     assert "--accent-mint: #c4f1ed;" in css
-    assert "--border-focus: #7c5ac7;" in css
+    assert "--border-focus: #0f766e;" in css
 
     # Semantic daylight tokens
     assert "--state-success-ink: #17665b;" in css
@@ -70,9 +70,9 @@ def test_phase1_mixpanel_tokens_in_css():
 
     # Companion dark tokens
     assert '[data-theme="dark"]' in css
-    assert "--bg-canvas: #17151c;" in css
-    assert "--bg-surface: #211f27;" in css
-    assert "--text-primary: #fafafa;" in css
+    assert "--bg-canvas: #0b1622;" in css
+    assert "--bg-surface: #12202e;" in css
+    assert "--text-primary: #f3f6f9;" in css
 
 
 def test_phase1_windows_high_contrast_support():
@@ -101,14 +101,14 @@ def test_phase1_theme_js_defaults_to_light_mode():
 def test_phase1_mixpanel_palette_text_contrast():
     """Verify Mixpanel Modern text colors meet WCAG AA contrast on light surfaces."""
     white = "#ffffff"
-    canvas = "#fafafa"
+    canvas = "#f6f8fa"
 
-    ratio_primary_white = _contrast_ratio("#1f2023", white)
+    ratio_primary_white = _contrast_ratio("#0b1f33", white)
     assert ratio_primary_white >= 7.0
-    ratio_primary_canvas = _contrast_ratio("#1f2023", canvas)
+    ratio_primary_canvas = _contrast_ratio("#0b1f33", canvas)
     assert ratio_primary_canvas >= 7.0
 
-    ratio_secondary = _contrast_ratio("#6e6a7a", white)
+    ratio_secondary = _contrast_ratio("#4a5868", white)
     assert ratio_secondary >= 4.5
 
     for color in ("#17665b", "#854d0e", "#b4232d"):
@@ -132,7 +132,7 @@ def test_phase2_touch_target_bounds_in_css():
 
 
 def test_phase2_dual_contour_focus_indicator():
-    """Verify the Mixpanel violet focus ring remains visible on interactive controls."""
+    """Verify the teal focus ring remains visible on interactive controls."""
     css_file = STATIC_DIR / "css" / "mixpanel-modern.css"
     css = css_file.read_text(encoding="utf-8")
 
@@ -152,7 +152,7 @@ def test_phase2_status_badges_daylight_optimization():
     assert "html[data-theme] .badge--success" in css
     assert "html[data-theme] .badge--warning" in css
     assert "html[data-theme] .badge--danger" in css
-    assert "--state-neutral-bg: #f2f0ff" in css
+    assert "--state-neutral-bg: #eef2f6" in css
 
 
 # ==============================================================================

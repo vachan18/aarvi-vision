@@ -6,15 +6,15 @@
 - **Architectural Status:** Phase 02 Complete — Design System Architecture Standard
 - **Compliance Targets:** WCAG 2.2 AAA / AA, Section 508, WAI-ARIA 1.2
 - **Core Files:**
-  - Token Definitions: [`app/static/css/tokens.css`](file:///c:/Users/vacha/Downloads/ai-person-recognition-phase1/ai-person-recognition/app/static/css/tokens.css)
-  - Component Blueprints: [`app/static/css/design-system.css`](file:///c:/Users/vacha/Downloads/ai-person-recognition-phase1/ai-person-recognition/app/static/css/design-system.css)
-  - Isolated Showcase: [`/design-system`](file:///c:/Users/vacha/Downloads/ai-person-recognition-phase1/ai-person-recognition/app/templates/design_system.html)
+  - Token Definitions: [`app/static/css/tokens.css`](../app/static/css/tokens.css)
+  - Component Blueprints: [`app/static/css/design-system.css`](../app/static/css/design-system.css)
+  - Isolated Showcase: [`/design-system`](../app/templates/design_system.html)
 
 ---
 
 ## 1. Design Direction & Core Philosophy
 
-The **Nordic Clean Health-Tech** interface is designed for IRIS, an assistive vision application serving blind, visually impaired, or cognitively diverse individuals and their caregivers.
+The **Nordic Clean Health-Tech** interface is designed for AARVI, an assistive vision application serving blind, visually impaired, or cognitively diverse individuals and their caregivers.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐

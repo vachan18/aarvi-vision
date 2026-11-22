@@ -1,4 +1,4 @@
-"""Application factory for AI Person Recognition."""
+"""Application factory for AARVI."""
 from flask import Flask
 
 from .auth import register_api_auth

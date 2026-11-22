@@ -2,7 +2,7 @@
 
 Validates:
 1. Complete page composition, Nordic Clean Health-Tech design tokens, and semantic layout:
-   - Header, lead, badges ("Operational Intelligence", "Phase 7 Active"), action triggers (Refresh, Export Presence)
+   - Header, lead, badges (no internal milestone labels), action triggers (Refresh, Export Presence)
    - Overview metrics cards (Total Recognitions, Unique People, Avg Confidence, Peak Activity Hour)
    - Data visualisations (Observed Expression Distribution donut, System Latency Trends sparkline, Person Interaction Timeline)
    - Filter controls (Date ranges, Person dropdown, Name filter)
@@ -51,8 +51,8 @@ def test_phase3e_analytics_page_composition_elements(client):
     # 1. Header & Lead
     assert "Analytics &amp; Insights Dashboard" in html or "Analytics & Insights Dashboard" in html
     assert 'id="page-title"' in html
-    assert "Operational Intelligence" in html
-    assert "Phase 7 Active" in html
+    assert "Operational Intelligence" not in html
+    assert "Phase 7" not in html
     assert "facial-expression estimates" in html
     assert 'id="refresh-analytics-btn"' in html
     assert 'id="export-all-presence-btn"' in html

@@ -1,4 +1,4 @@
-"""Tests for the IRIS design system and Mixpanel Modern visual theme.
+"""Tests for the AARVI design system and Mixpanel Modern visual theme.
 
 Validates:
 1. Token files existence, structure, and accessibility.
@@ -254,7 +254,7 @@ def test_phase2_isolated_showcase_page_renders_and_respects_csp(client):
     assert not re.search(r"\son\w+=", html), "Strict CSP: zero inline event handlers"
 
     # Must contain sections for Colors, Typography, Spacing, and Components
-    assert "Mixpanel Modern Design System" in html
+    assert "AARVI Design System" in html
     assert "Semantic Color Tokens &amp; Contrast Ratios" in html or "Semantic Color Tokens" in html
     assert "Typographic Scale &amp; Hierarchy" in html or "Typographic Scale" in html
     assert "Spacing System" in html
@@ -271,5 +271,5 @@ def test_phase2_existing_pages_preserved(client):
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)
-        assert "AI Person Recognition" in html or "Nordic HealthTech Vision" in html
+        assert "AARVI" in html
 

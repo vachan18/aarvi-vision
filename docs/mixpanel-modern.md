@@ -1,23 +1,26 @@
-# Mixpanel Modern
+# AARVI Visual System (Mixpanel Modern layout)
 
-The current IRIS visual system uses a light, airy SaaS interface with dark ink, violet accents, restrained mint highlights, and compact utility controls. This design system governs application colors, typography, spacing, surfaces, and shared components.
+AARVI uses the Mixpanel Modern layout system (compact controls, generous whitespace) with the AARVI navy and teal palette: soft neutral surfaces, deep navy text, a teal accent and light-teal highlights. Brand rules are in [branding/AARVI_Brand_Guidelines.md](branding/AARVI_Brand_Guidelines.md). This design system governs application colors, typography, spacing, surfaces, and shared components.
 
 ## Color tokens
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Primary | `#1F2023` | Primary actions and strong text |
-| Secondary | `#6E6A7A` | Supporting copy and subdued navigation |
-| Tertiary | `#A78BFA` | Violet accents and selected states |
-| Accent | `#C4F1ED` | Subtle mint highlights |
-| Canvas | `#FAFAFA` | Main application background |
+| Primary | `#0B1F33` | Deep navy: primary text and strong actions (16:1 on white) |
+| Secondary | `#4A5868` | Slate: supporting copy and subdued navigation (7.3:1 on white) |
+| Accent | `#0F766E` | Teal: links, selected states, primary buttons, focus ring (5.5:1 on white) |
+| Accent hover / active | `#0D6660` / `#0A524D` | Teal button states |
+| Light teal | `#5FD4C7` | Logo eye; accent in the dark theme |
+| Mint | `#C4F1ED` | Subtle highlights |
+| Canvas | `#F6F8FA` | Main application background |
 | Surface | `#FFFFFF` | Cards, panels, and inputs |
-| Border | `#E7E5EE` | Quiet component separation |
-| Primary soft | `#F2F0FF` | Lavender-tinted surfaces |
-| Primary tint | `#C956FF` | Small decorative glow accents |
+| Border | `#DDE3EA` | Quiet component separation |
+| Accent soft | `#E6F4F3` | Teal-tinted surfaces |
 | Error | `#FF5A5F` | Error and validation emphasis |
 
-Use the bright accent colors as decoration or soft fills, not as small text on white. Semantic text colors in the CSS tokens provide readable foregrounds for success, warning, and error states.
+The dark theme uses a navy canvas (`#0B1622`), navy surfaces (`#12202E`), near-white text (`#F3F6F9`) and light teal (`#5FD4C7`) as the accent, with navy text on teal buttons. Every text and button pair meets WCAG 2.2 AA; `tests/test_aarvi_brand_identity.py` enforces it.
+
+Use light teal and mint as decoration or soft fills, not as small text on white. Semantic text colors in the CSS tokens provide readable foregrounds for success, warning, and error states.
 
 ## Typography
 
@@ -41,7 +44,7 @@ Avoid heavy uppercase treatments and excessive letter spacing. Keep large editor
 
 Use a wide, centered content area with generous whitespace and a clear text column above product content. The spacing rhythm is 6px, 14px, 24px, 48px, and 160px; reserve the largest interval for hero or landing-page composition rather than dense application screens.
 
-The radius scale is 4px, 10px, 16px, and 24px, with pill shapes for primary interactive controls. Prefer faint borders, white surfaces, and restrained inset or ambient violet treatment over heavy shadows.
+The radius scale is 4px, 10px, 16px, and 24px, with pill shapes for primary interactive controls. Prefer faint borders, white surfaces, and restrained ambient shadows over heavy ones.
 
 ## Components
 

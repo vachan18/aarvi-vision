@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Offline &bull; {{ config.APP_NAME }}{% endblock %}
+{% block title %}Offline &bull; {{ config.PRODUCT_NAME }}{% endblock %}
 
 {% block content %}
 <div class="page offline-page">
@@ -17,7 +17,7 @@
     </div>
     <h1 class="empty-state__title">You are currently offline</h1>
     <p class="empty-state__body">
-      No internet connection detected. However, all registered facial identities and recognition models run 100% locally on your computer.
+      AARVI can&rsquo;t reach its server right now, so recognition is paused. Check your connection, or make sure AARVI is running, then select Retry Connection.
     </p>
     <div class="empty-state__actions">
       <a href="{{ url_for('pages.dashboard') }}" class="btn btn--primary">Return to Dashboard</a>

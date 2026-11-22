@@ -129,7 +129,7 @@ This document provides the structured academic report outline for college evalua
   - Workplaces (recognizing colleagues during meetings).
   - Assistive technology and HCI academic research.
 - **7.2 Ethical, Legal, and Privacy Guardrails:**
-  - 100% local processing: zero biometric telemetry.
+  - Private processing: faces are processed by the AARVI server itself; no third-party biometric service is used.
   - Explicit informed consent on registration.
   - Transparent communication of prediction uncertainty: visible expressions are presented as probabilistic cues, not definitive psychological facts.
   - Non-surveillance designation: application does not index unknown individuals.

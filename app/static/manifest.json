@@ -1,12 +1,12 @@
 {
-  "name": "IRIS — Intelligent Vision",
-  "short_name": "IRIS",
-  "description": "IRIS — Intelligent Vision. AI-Powered Assistive Recognition.",
+  "name": "AARVI — A smarter way to see the world",
+  "short_name": "AARVI",
+  "description": "AARVI — AI-Powered Assistive Vision Technology. Recognises familiar people and announces them by voice.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FAFAFA",
-  "theme_color": "#FAFAFA",
+  "background_color": "#F6F8FA",
+  "theme_color": "#F6F8FA",
   "icons": [
     {
       "src": "/static/icons/icon-192.png",

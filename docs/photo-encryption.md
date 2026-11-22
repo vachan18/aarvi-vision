@@ -26,7 +26,7 @@ The key file is git-ignored and docker-ignored, and the app refuses to create it
 
 ## Deployments
 
-- **Docker:** mount a volume on `/app/data` (`docker run -v iris-data:/app/data ...`). The photos and the generated key file then survive container restarts and image rebuilds. Alternatively, set `ENCRYPTION_KEY` with `-e`.
+- **Docker:** mount a volume on `/app/data` (`docker run -v aarvi-data:/app/data ...`). The photos and the generated key file then survive container restarts and image rebuilds. Existing installs that used the `iris-data` volume must keep that volume name, or they start with an empty data directory. Alternatively, set `ENCRYPTION_KEY` with `-e`.
 - **Render and other hosts with ephemeral disks:** `render.yaml` sets `APP_ENV=production`; set `ENCRYPTION_KEY` (with `SECRET_KEY` and a hashed `ADMIN_PASSCODE`) as secret environment variables, and attach a persistent disk at `data/`.
 - **Restoring a backup on another machine:** give the target instance the same `ENCRYPTION_KEY`, or copy the source's `data/.encryption_key`. If the keys differ, the restore succeeds but returns a `warning` naming the key id the photos need.
 

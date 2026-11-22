@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="aarvi-mark-title">
+  <title id="aarvi-mark-title">AARVI</title>
+  <!-- AARVI mark: an open eye (seeing) on a deep navy tile. Colours: navy #0B1F33, teal #5FD4C7. -->
+  <rect width="512" height="512" rx="112" fill="#0B1F33"/>
+  <path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#5FD4C7" stroke-width="28" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="58" fill="#5FD4C7"/>
+  <circle cx="278" cy="234" r="16" fill="#0B1F33"/>
+</svg>

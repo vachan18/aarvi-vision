@@ -30,8 +30,8 @@ def test_phase3a_dashboard_page_structure_a_to_e(client):
     # --- A. Application Header ---
     assert '<header class="command-header' in html
     assert 'id="page-title"' in html
-    assert "Local Engine Nominal" in html or "Local Engine" in html
-    assert "On-Device Privacy" in html or "100% On-Device" in html
+    assert "Private processing" in html
+    assert "never sent to a third-party service" in html
     assert 'id="upload-image-input"' in html
     assert 'id="live-recognition-toggle"' in html
     assert 'id="snapshot-btn"' in html

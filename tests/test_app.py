@@ -91,7 +91,7 @@ def test_dashboard_renders(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "<h1" in html and "AI Person Recognition" in html
+    assert "<h1" in html and "AARVI" in html
     assert '<html lang="en">' in html
     assert 'id="main"' in html and 'class="skip-link"' in html
 

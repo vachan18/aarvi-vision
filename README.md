@@ -1,4 +1,8 @@
-# IRIS: AI Person and Facial Expression Recognition
+<p align="center">
+  <img src="app/static/img/aarvi-logo.svg" alt="AARVI — A smarter way to see the world." width="480" />
+</p>
+
+<p align="center"><strong>A smarter way to see the world.</strong><br />AI-Powered Assistive Vision Technology</p>
 
 <p align="center">
   <a href="https://github.com/vachan18/ai-person-recognition/actions/workflows/ci.yml"><img src="https://github.com/vachan18/ai-person-recognition/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
@@ -6,268 +10,204 @@
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-3.x-black.svg?logo=flask&logoColor=white" alt="Flask 3" />
   <img src="https://img.shields.io/badge/OpenCV-ONNX%20models-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
-  <img src="https://img.shields.io/badge/Accessibility-WCAG%20AA%20%2F%20AAA-blueviolet.svg" alt="WCAG AA/AAA" />
+  <img src="https://img.shields.io/badge/Accessibility-WCAG%202.2%20AA-0F766E.svg" alt="WCAG 2.2 AA" />
 </p>
 
-**IRIS** ("Intelligent Vision") is an accessible, assistive web application that helps blind and visually impaired people recognize familiar faces, notice unfamiliar people, and perceive visible facial expressions in real time through spoken audio feedback.
+# AARVI
 
-All face detection, recognition and expression analysis runs **on your own machine, on CPU**. Camera frames, face embeddings and spoken output are never sent to a cloud service or third-party API. (The web UI loads its font from Google Fonts; nothing else leaves the machine.)
+**AARVI** is an assistive vision companion for blind and visually impaired people and older adults. Point a camera at the people around you and AARVI tells you, out loud, who is there: a familiar person by name, or someone it does not know.
 
-Academic mini-project, developed to the specification in `MINI PROJECT HCB.pdf`. App version `1.0.0`, Phase 7.
+You register the people who matter to you (with their consent). AARVI detects faces in the camera view, matches them against those registered people, and announces the result through your device's speech. Recognition runs on CPU on the computer or server you run it on; no third-party recognition service is involved.
 
-**Live deployment:** [vachaisoftware.indevs.in](https://vachaisoftware.indevs.in)
+**Live deployment:** [vachaisoftware.indevs.in](https://vachaisoftware.indevs.in) · App version `1.0.0`
+
+> AARVI started as an academic mini-project (specification: `MINI PROJECT HCB.pdf`) under the working names "AI Person Recognition" and "IRIS". The code, database and API are unchanged by the rename.
 
 ---
 
 ## Contents
 
-1. [Problem and objectives](#1-problem-and-objectives)
-2. [How it works](#2-how-it-works)
-3. [Features](#3-features)
-4. [Tech stack](#4-tech-stack)
-5. [Project structure](#5-project-structure)
-6. [Getting started](#6-getting-started)
+1. [Problem statement](#1-problem-statement)
+2. [Vision and mission](#2-vision-and-mission)
+3. [Key features](#3-key-features)
+4. [System architecture](#4-system-architecture)
+5. [Technology stack](#5-technology-stack)
+6. [Installation](#6-installation)
 7. [Configuration](#7-configuration)
-8. [Using the app](#8-using-the-app)
-9. [Demo script](#9-demo-script)
-10. [API reference](#10-api-reference)
-11. [Testing and CI](#11-testing-and-ci)
-12. [Performance](#12-performance)
-13. [Privacy, ethics and security](#13-privacy-ethics-and-security)
-14. [Deployment](#14-deployment)
-15. [Known limitations](#15-known-limitations)
-16. [Contributing](#16-contributing)
-17. [Documentation](#17-documentation)
-18. [License and attribution](#18-license-and-attribution)
+8. [Usage](#8-usage)
+9. [CLI commands](#9-cli-commands)
+10. [Project structure](#10-project-structure)
+11. [Privacy and security](#11-privacy-and-security)
+12. [Deployment](#12-deployment)
+13. [Roadmap](#13-roadmap)
+14. [Contributing](#14-contributing)
+15. [License](#15-license)
 
 ---
 
-## 1. Problem and objectives
+## 1. Problem statement
 
-### Problem
-Visual impairment makes it hard to recognize acquaintances, notice unknown people, and read non-verbal facial cues in everyday social situations. Commercial cloud solutions exist, but they bring network latency, subscription costs and serious biometric privacy risks.
+Recognising the people around you is something most people do without thinking. For someone who is blind, has low vision, or whose sight is declining with age, it is a daily barrier: not knowing who has walked into the room, who is at the door, or whether the person speaking is a friend or a stranger. That uncertainty costs confidence and independence, and it makes social situations harder.
 
-### Objectives
-1. **Real-time face detection** with a lightweight local model (YuNet).
-2. **Identity recognition** by cosine similarity against registered people (SFace).
-3. **Unknown-person handling:** clearly flag and announce people below the match threshold.
-4. **Facial expression estimation** across 7 categories with a separate classifier (MobileFaceNet).
-5. **Optional eye-blink detection** in the browser, kept in memory only.
-6. **Spoken feedback** through browser speech synthesis.
-7. **Accessible profile management:** register consenting people, validate photos, manage profiles.
-8. **Accessible design:** full keyboard support, visible focus rings, dark and light themes, WCAG AA/AAA contrast, screen-reader announcements.
-9. **Measured evaluation** of latency, thresholds, memory and CPU use on ordinary hardware.
+Existing options have real drawbacks. Asking others creates dependence. Cloud-based recognition apps send biometric data (faces) to third parties, add network latency, and often need a subscription.
 
----
+## 2. Vision and mission
 
-## 2. How it works
+**Vision:** a world where vision loss does not mean losing track of the people in your life.
 
-Three pre-trained OpenCV Zoo models run through OpenCV's ONNX runtime:
+**Mission:** give blind and visually impaired people and older adults a private, voice-first way to recognise the familiar people around them, built on four principles:
 
+| Principle | What it means in AARVI |
+|---|---|
+| **Accessibility** | Voice output first. Every control works by keyboard and screen reader, with high-contrast light and dark themes. |
+| **Independence** | Users learn who is nearby without having to ask someone. |
+| **Privacy** | Faces are processed on the machine you run AARVI on. Photos are encrypted at rest. A person can only be registered with their consent. |
+| **Human connection** | The goal is to help people greet the people they know, not to watch strangers. AARVI does not keep a catalogue of unregistered people. |
+
+## 3. Key features
+
+Every feature below is implemented in this repository.
+
+### Recognition and voice
+
+- **Face detection** with the YuNet model, including several faces in one frame.
+- **Familiar-person recognition:** SFace embeddings matched by cosine similarity against registered people (centroid plus nearest stored example).
+- **Unknown-person detection:** faces below the match threshold are announced as not recognized, and faces in the uncertain band prompt the user to try again with a clearer view.
+- **Voice announcements** through the browser's speech synthesis, for example *"Recognized Alice."* or *"Detected 2 people: Recognized Alice, 1 person not recognized."* You can mute, change the speed (0.8×–1.2×), set the repeat cooldown (4/6/10 s) and replay the last announcement. Repeats are suppressed during the cooldown.
+- **Audio cues:** different Web Audio chimes for a match and for an unknown visitor.
+- **Single-shot or continuous recognition** (one frame every 1.2 s), and a test-photo upload when no webcam is available.
+- **Estimated facial expression** (7 classes, MobileFaceNet), presented as a probabilistic visual cue.
+- **Optional eye-blink counting**, run entirely in the browser and kept in memory only.
+
+### Person registration and management
+
+- Guided registration wizard (`/register`): 1–5 photos from upload or webcam, photo validation and a required consent record.
+- Batch enrollment from a folder or ZIP upload.
+- Person profiles (`/person/<id>`) with a photo gallery, per-photo delete, activity timeline and consent record.
+- Suggestions for recurring unknown faces, so you can register someone you meet often (registration still needs their consent).
+
+### Recognition history
+
+- History log (`/history`) with debounced entries (60 s default), thumbnails, filters, statistics and CSV export.
+- Analytics (`/analytics`): headline metrics, expression distribution, latency trend and a presence timeline.
+
+### Privacy and operations
+
+- Processing on the AARVI server, with AES-256-GCM encryption of face photos at rest.
+- Optional admin passcode for every action that changes data or bulk-exports it, and an optional API key.
+- Backup and restore as a ZIP, with SHA-256 checks and zip-slip protection.
+- Diagnostics (`/diagnostics`), a pipeline benchmark, versioned database migrations, rate limiting and structured JSON logs that redact embeddings and image data.
+- Installable PWA with an offline page.
+
+### Accessibility
+
+- Keyboard shortcuts on the dashboard: `Space` recognise, `C` start/stop camera, `M` mute, `R` repeat, `?` help, `Esc` close.
+- Screen-reader live announcements, visible focus rings, skip link, `prefers-reduced-motion` support and an onboarding walkthrough.
+- Navy and teal palette whose text, button and focus colours meet WCAG 2.2 AA in light and dark themes (checked by `tests/test_aarvi_brand_identity.py`).
+
+## 4. System architecture
+
+AARVI is a single Flask application. The browser captures camera frames and speaks the results; the server runs the vision models.
+
+```text
+┌──────────────────────── Browser ─────────────────────────┐
+│ Camera → frame (every 1.2 s or on demand)                │
+│ Speech synthesis + audio cues ◄── announcement text      │
+│ Optional blink detection (MediaPipe, Web Worker)         │
+└───────────────┬──────────────────────────▲───────────────┘
+                │ POST /api/recognize      │ JSON result
+┌───────────────▼──────────────────────────┴───────────────┐
+│ Flask app (app/)                                          │
+│  YuNet detector ─► face box + 5 landmarks                 │
+│     ├─► SFace embedding (128-d) ─► cosine match vs SQLite │
+│     │     ≥ 0.363 recognised · 0.30–0.363 uncertain       │
+│     │     < 0.30 unknown                                  │
+│     └─► MobileFaceNet expression (7 classes)              │
+│  Services: people, history, analytics, backup,            │
+│  encryption, retention, migrations, rate limiting         │
+└───────────────┬───────────────────────────────────────────┘
+                ▼
+     SQLite (data/app.db) + encrypted photos (data/faces/)
 ```
-[Browser camera]
-        │  frame every 1.2 s (continuous mode) or on demand
-        ▼
-POST /api/recognize
-        │
-        ▼
-[YuNet face detector] ──► bounding box + 5 facial landmarks
-        │
-        ├──────────────────────────────┐
-        ▼                              ▼
-[SFace feature extractor]     [MobileFaceNet expression classifier]
-  • 128-d L2-normalized vector  • 5-point affine warp to 112×112
-  • cosine match vs SQLite      • softmax over 7 classes
-  • ≥ 0.363 → recognized        • < 0.45 top score → uncertain
-        │                              │
-        └──────────────┬───────────────┘
-                       ▼
-          [Structured recognition result]
-                       │
-                       ▼
-         [Web Speech + Web Audio in browser]
-   "Recognized Alice. Estimated visible expression: smiling."
-```
 
-Optional eye-blink detection runs separately, entirely in the browser: a same-origin Web Worker runs the bundled MediaPipe Face Landmarker. See [docs/eye-blink-detection.md](docs/eye-blink-detection.md).
+| Task | Model | Size | Source |
+|---|---|---|---|
+| Face detection | `models/face_detection_yunet_2023mar.onnx` | 227 KB | OpenCV Zoo YuNet |
+| Face recognition | `models/face_recognition_sface_2021dec.onnx` | 36.9 MB | OpenCV Zoo SFace |
+| Expression | `models/facial_expression_recognition_mobilefacenet_2022july.onnx` | 4.6 MB | OpenCV Zoo FER MobileFaceNet (RAF-DB) |
+| Eye blink (browser) | `app/static/models/face_landmarker.task` | 3.6 MB | MediaPipe Tasks Vision 1.2.3 |
 
-### Models
+Measured on a laptop CPU without a GPU, the full pipeline takes about 27 ms per frame and a `POST /api/recognize` round trip about 31 ms ([docs/testing-and-evaluation.md](docs/testing-and-evaluation.md)). Re-measure on your machine with `GET /api/benchmark`.
 
-| Task | Model file | Size | Source | Key settings |
-|---|---|---|---|---|
-| Face detection | `models/face_detection_yunet_2023mar.onnx` | 227 KB | OpenCV Zoo YuNet (`cv2.FaceDetectorYN`) | score ≥ 0.6, NMS 0.3 |
-| Face recognition | `models/face_recognition_sface_2021dec.onnx` | 36.9 MB | OpenCV Zoo SFace (`cv2.FaceRecognizerSF`) | cosine ≥ 0.363 recognized; 0.30–0.363 uncertain; < 0.30 unknown |
-| Expression | `models/facial_expression_recognition_mobilefacenet_2022july.onnx` | 4.6 MB | OpenCV Zoo FER MobileFaceNet (Jiang et al., 2021; RAF-DB) | top score < 0.45 → uncertain; min face 24 px |
-| Eye blink (browser) | `app/static/models/face_landmarker.task` | 3.6 MB | MediaPipe Tasks Vision 1.2.3 | heuristic blink thresholds |
+More detail: [docs/architecture.md](docs/architecture.md) and [ADR 0001](docs/adr/0001-sse-concurrency-model.md) (live-event streams).
 
-Expression classes: `angry`, `disgust`, `fearful`, `happy`, `neutral`, `sad`, `surprised`.
-
-All thresholds can be changed with environment variables (see [Configuration](#7-configuration)).
-
----
-
-## 3. Features
-
-**Recognition and feedback**
-- Live recognition from the webcam, single-shot or continuous (every 1.2 s), with multi-face scenes ("Detected 2 people: Recognized Alice, 1 unrecognized person").
-- Spoken announcements with mute, speed (0.8×–1.2×), repeat cooldown (4/6/10 s) and replay; duplicate announcements are suppressed during the cooldown.
-- Web Audio chimes for a match and for an unknown visitor.
-- Live face-count HUD (recognized vs unknown) and an SVG confidence gauge marking the 36.3% threshold.
-- Annotated snapshot capture and optional auto-save on high-confidence matches.
-- Webcam device selector that switches cameras without a page reload.
-- Test-photo upload for trying the pipeline without a webcam.
-- Optional on-device eye-blink counting.
-
-**People and data**
-- Multi-photo registration wizard (`/register`): 1–5 guided poses, webcam snapshot studio, drag-and-drop. Matching uses both the centroid and the nearest stored example.
-- Batch enrollment from a folder or ZIP upload with automatic face extraction.
-- Person profile page (`/person/<id>`): photo gallery, per-photo delete, activity timeline, consent record.
-- Grouping of recurring unknown faces, with a one-click "enroll this person" suggestion.
-- Recognition history (`/history`): debounced logging (60 s default), thumbnails, filters, stats, CSV export.
-- Analytics dashboard (`/analytics`): headline metrics, expression distribution, latency trend, presence timeline with CSV export.
-- Backup and restore of the database and photos as a ZIP, with SHA-256 checks and zip-slip protection.
-
-**System**
-- Diagnostics page (`/diagnostics`): model status, cache clear, embedding recompute, and re-indexing when model files change (SHA-256 model signatures).
-- Benchmark endpoint (`/api/benchmark`) that profiles each pipeline stage and reports FPS.
-- Server-Sent Events (`/api/events`) for live status updates. Only pages that use them connect (currently Manage), tabs in one browser share a single connection, at most `SSE_MAX_SUBSCRIBERS` streams are open at once (extra ones get `503` with `Retry-After`), and each stream ends after `SSE_STREAM_MAX_SECONDS` so it never holds a worker thread for long (#84). See [ADR 0001](docs/adr/0001-sse-concurrency-model.md).
-- Versioned, automatic database migrations (`/api/database/migrations`).
-- Rate limiting (HTTP 429 with `Retry-After`) and a bounded frame queue that drops stale frames under load.
-- Structured JSON logs with `X-Correlation-ID` and redaction of embeddings and image data.
-- Installable PWA with an offline fallback page.
-
-**Accessibility and design**
-- Keyboard shortcuts on the dashboard: `Space` recognize, `C` start/stop camera, `M` mute, `R` repeat, `?` help, `Esc` close.
-- Dark and light themes that follow the OS setting, are remembered, and sync across tabs.
-- 3px focus rings, ARIA live announcements, `prefers-reduced-motion` support and View Transitions between pages.
-- Onboarding walkthrough for first-time users.
-- "Mixpanel Modern" visual design with the IRIS animated logo; a live style reference is at `/design-system`.
-
----
-
-## 4. Tech stack
+## 5. Technology stack
 
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.12, Flask 3, SQLite, Gunicorn |
 | Computer vision | OpenCV (`opencv-python-headless`) with ONNX models, NumPy, Pillow |
-| Security | `cryptography` (AES-256-GCM photo encryption), Flask-CORS |
-| Frontend | Server-rendered Jinja templates, vanilla JavaScript, CSS custom-property design tokens |
-| In-browser ML | MediaPipe Tasks Vision Web 1.2.3 (bundled locally, runs in a Web Worker) |
+| Security | `cryptography` (AES-256-GCM), Flask-CORS |
+| Frontend | Server-rendered Jinja templates, vanilla JavaScript, CSS design tokens |
+| In-browser ML | MediaPipe Tasks Vision Web 1.2.3 (bundled locally) |
 | Audio | Web Speech API, Web Audio API |
-| Testing and CI | pytest, BeautifulSoup, ruff, bandit, pip-audit, GitHub Actions, Dependabot |
+| Quality | pytest, ruff, bandit, pip-audit, GitHub Actions, Dependabot |
 | Deployment | Docker, Render (`render.yaml`), Procfile |
 
-Exact runtime minimums are in [requirements.txt](requirements.txt). Dev tools are pinned in [requirements-dev.txt](requirements-dev.txt).
+Runtime minimums are in [requirements.txt](requirements.txt); dev tools are pinned in [requirements-dev.txt](requirements-dev.txt).
 
----
+## 6. Installation
 
-## 5. Project structure
-
-```
-.
-├── app/
-│   ├── __init__.py          # create_app() factory
-│   ├── config.py            # all settings, overridable by environment variables
-│   ├── routes/
-│   │   ├── pages.py         # HTML pages
-│   │   └── api.py           # JSON API under /api
-│   ├── services/            # detection, recognition, expressions, history, analytics,
-│   │                        # backup, encryption, retention, migrations, rate limiting, ...
-│   ├── templates/           # Jinja pages and components
-│   └── static/              # CSS, JS, icons, PWA manifest, service worker,
-│                            # bundled MediaPipe runtime and blink model
-├── models/                  # the 3 ONNX models (committed to the repo)
-├── scripts/download_models.py  # re-downloads any missing model from OpenCV Zoo
-├── tests/                   # pytest suite and sample face image
-├── docs/                    # architecture, design, testing, branding docs
-├── .github/                 # CI and security workflows, Dependabot, PR template
-├── .claude/skills/          # ticket and PR workflow skill
-├── Dockerfile, Procfile, render.yaml
-├── run.py                   # local entry point (python run.py)
-└── CLAUDE.md, AGENTS.md, GEMINI.md   # contributor and AI-agent rules
-```
-
-Runtime data (the SQLite database and face photos) goes in `data/`, which is git-ignored.
-
----
-
-## 6. Getting started
-
-**Requirements:** Python 3.12 (3.13 also works), a webcam for live use, and any modern Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
-
-### 1. Clone
+**You need:** Python 3.12 (3.13 also works), a webcam for live use, and a current Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
 
 ```bash
-git clone https://github.com/vachan18/ai-person-recognition.git
-cd ai-person-recognition
+git clone https://github.com/vachan18/ai-person-recognition.git aarvi
+cd aarvi
 ```
 
-### 2. Create a virtual environment
+Create a virtual environment.
 
 Windows (PowerShell):
+
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
-*(If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first.)*
 
 macOS / Linux:
+
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+Install dependencies and check the models (they are committed in `models/`; the script re-downloads any that are missing):
 
 ```bash
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt   # or requirements.txt for runtime only
-```
-
-### 4. Check the models
-
-The three ONNX models are committed in `models/`, so a normal clone already has them. To check, or to re-download any that are missing:
-
-```bash
 python scripts/download_models.py
 ```
 
-### 5. (Optional) Create a `.env`
+Optionally copy the example environment file and set `SECRET_KEY` so sessions survive restarts:
 
 ```bash
 cp .env.example .env
 ```
 
-Set `SECRET_KEY` so sessions survive restarts. Keep `HOST=127.0.0.1` for local use: with nothing else set, the app runs in development mode and logs an open-mode warning. See [Configuration](#7-configuration) for everything else, and [Production mode](#production-mode) before exposing the app to a network.
+Keep `HOST=127.0.0.1` for local use: with nothing else set, AARVI runs in development mode and logs an open-mode warning. Read [Production mode](#production-mode) before exposing it to a network.
 
-### 6. Run
+Start AARVI and open **<http://127.0.0.1:5000>**:
 
 ```bash
 python run.py
 ```
 
-Then open **http://127.0.0.1:5000**.
-
-> Browsers only allow camera access on `localhost`/`127.0.0.1` or over HTTPS. Opening the app by a LAN IP over plain HTTP will block the webcam.
-
-| Page | URL |
-|---|---|
-| Dashboard (live recognition) | `/` |
-| Register a person | `/register` |
-| Manage people | `/manage` |
-| Person profile | `/person/<id>` |
-| Recognition history | `/history` |
-| Analytics | `/analytics` |
-| Diagnostics | `/diagnostics` |
-| Design system reference | `/design-system` |
-| Health check (JSON) | `/api/health` |
-
----
+> Browsers only allow the camera on `localhost`/`127.0.0.1` or over HTTPS. Opening AARVI by a LAN IP over plain HTTP blocks the webcam.
 
 ## 7. Configuration
 
-Every setting has a safe default. Set any of these as environment variables or in `.env`:
+Every setting has a safe default. Set them as environment variables or in `.env`.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -285,63 +225,53 @@ Every setting has a safe default. Set any of these as environment variables or i
 | `MAX_IMAGE_SIZE_BYTES` | 10 MB | Upload size limit. |
 | `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. |
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash. |
-| `ENCRYPTION_KEY` | unset (key file in `data/`) | Encrypts stored face photos with AES-256-GCM. Required in production, at least 32 characters. |
-| `DATA_RETENTION_DAYS` | `0` (keep forever) | Auto-purge history older than N days. |
-| `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty (default) means same-origin only. List exact origins, comma-separated, to allow them with credentials, or `*` for public access without credentials. `*` mixed with other origins, or a malformed origin (path, trailing slash, wildcard subdomain, `null`), stops the app at startup. |
+| `ENCRYPTION_KEY` | unset (key file in `data/`) | Photo encryption key (AES-256-GCM). If unset in development, one is generated in `data/.encryption_key`. Required in production, at least 32 characters. |
+| `DATA_RETENTION_DAYS` | `0` (keep forever) | History older than N days is removed when a retention purge runs (`POST /api/retention/purge`). |
+| `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty means same-origin only. List exact origins to allow them with credentials, or `*` for public access without credentials. Invalid values stop the app at startup. |
 | `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits. |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
-| `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams. Each holds a Gunicorn thread, so keep it below `--threads`. `0` disables the cap. |
+| `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams; keep it below Gunicorn `--threads`. `0` disables the cap. |
 | `SSE_STREAM_MAX_SECONDS` / `SSE_HEARTBEAT_SECONDS` / `SSE_RETRY_MS` | `300` / `15` / `5000` | Stream lifetime, keep-alive interval, browser reconnect delay. |
-| `WS_ENABLED` / `WS_PORT` | `1` / `5001` | WebSocket server settings (see [Known limitations](#15-known-limitations)). |
+| `WS_ENABLED` / `WS_PORT` | `1` / `5001` | WebSocket settings (the server is not started; see [Known limitations](#known-limitations)). |
 
----
+## 8. Usage
 
-## 8. Using the app
+### Register a familiar person
 
-### Register a person
-1. Open **Register** (`/register`).
-2. Enter a name and add 1–5 clear photos: upload them, or capture them with the webcam using the guided poses.
-3. Tick the **informed biometric consent** box. A profile can't be saved without it.
-4. Save. Each photo's 128-d embedding is stored in the local SQLite database.
+1. Open **Register Person** (`/register`).
+2. Enter a name and add 1–5 clear photos: upload them, or take them with the webcam using the guided poses.
+3. Tick the **informed biometric consent** box. A profile cannot be saved without it.
+4. Save. Each photo's embedding is stored in the local SQLite database; the photo is encrypted on disk.
 
-For many people at once, use batch enrollment (folder or ZIP upload) on the **Manage** page.
+To register many people at once, use batch enrollment on **Manage People**.
 
-### Live recognition
-1. On the **Dashboard**, click **Start camera** and allow access.
-2. Click **Recognize face** (or press `Space`), or turn on **Continuous mode** to announce every 1.2 s.
-3. You'll hear, for example:
-   - Recognized: *"Recognized Alice. Estimated visible expression: smiling."*
-   - Unknown: *"An unrecognized person is in front of you. Estimated visible expression: neutral."*
-   - Uncertain: *"Person not identified with confidence. Please try again."*
-   - Several faces: *"Detected 2 people: Recognized Alice, 1 unrecognized person."*
-4. Use the voice controls to mute, change speed, set the repeat cooldown or replay the last announcement.
+### Recognise people nearby
 
-### No webcam?
-Use **Test photo upload** on the dashboard to run the full pipeline on any image.
+1. On the **Dashboard**, select **Start camera** and allow camera access.
+2. Select **Recognize face** (or press `Space`), or turn on **Continuous mode**.
+3. AARVI speaks the result, for example:
+   - Familiar person: *"Recognized Alice."*
+   - Unknown person: *"Person not recognized."*
+   - Low confidence: *"I couldn’t confirm who this is. Try again with a clearer view."*
+   - Several people: *"Detected 2 people: Recognized Alice, 1 person not recognized."*
+4. Use the voice controls to mute, change speed, set the cooldown or replay the last announcement.
 
-### Eye-blink detection
-Turn it on from the dashboard while the camera is running. Counts stay in memory, reset when you stop, and are never saved to history.
+No webcam? Use **Test photo upload** on the dashboard to run the same pipeline on an image.
 
----
+### Pages
 
-## 9. Demo script
+| Page | URL |
+|---|---|
+| Dashboard (live recognition) | `/` |
+| Register a person | `/register` |
+| Manage people | `/manage` |
+| Person profile | `/person/<id>` |
+| Recognition history | `/history` |
+| Analytics | `/analytics` |
+| Diagnostics | `/diagnostics` |
+| Design system reference | `/design-system` |
 
-A 10-step sequence for a project demonstration:
-
-1. Run `python run.py` and open `http://127.0.0.1:5000/api/health` to show `"status": "ok"` and phase 7.
-2. Open the dashboard at `http://127.0.0.1:5000`.
-3. Toggle the theme from the header to show instant dark/light switching.
-4. Go to `/register`, enter "Test Participant", add a clear photo, tick consent and save.
-5. Open `/manage` to show the new profile and its thumbnail.
-6. Back on the dashboard, click **Start camera**.
-7. Have the participant face the camera (or upload their photo) and click **Recognize face**. The app shows a green result and says *"Recognized Test Participant."*
-8. Smile and recognize again to show the expression changing.
-9. Have an unregistered person face the camera. The app draws a red box and says *"An unrecognized person is in front of you."*
-10. Turn on continuous mode to show repeats being suppressed during the cooldown, then use **Mute** and **Repeat announcement**.
-
----
-
-## 10. API reference
+### API
 
 All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it as `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 
@@ -360,80 +290,77 @@ All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it a
 | Auth | `GET /auth/verify` · `POST /auth/login` · `POST /auth/logout` · `GET /auth/status` |
 | Live events | `GET /events` (Server-Sent Events) |
 
-Full request and response details are in [docs/architecture.md](docs/architecture.md).
+`GET /api/health` returns `"product": "AARVI"`, the tagline and the version. Its `"app"` field keeps the legacy value `"AI Person Recognition"` so existing monitors keep working.
 
----
+## 9. CLI commands
 
-## 11. Testing and CI
-
-### Run the tests
-
-```bash
-python -m pytest -q
-```
-
-The suite has **342 tests**, covering the vision pipeline, database, API, security and privacy, backup and restore, batch enrollment, analytics, PWA, accessibility, themes and design-system rules. It runs in about 30 seconds on a laptop CPU.
-
-### Run the same checks as CI
-
-```bash
-ruff check .                                   # lint
-bandit -r app scripts run.py -ll               # security scan
-pip-audit -r requirements.txt --strict         # known-vulnerable dependencies
-for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done   # JS syntax
-```
-
-### GitHub Actions
-
-| Workflow | Runs on | Jobs |
-|---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Push and PR to `main` | Lint (ruff, agent-rule link check, JS syntax) → Tests (pytest, Python 3.12) → Docker build |
-| [`security.yml`](.github/workflows/security.yml) | Push and PR to `main`, weekly | `pip-audit`, `bandit` |
-| [`dependabot.yml`](.github/dependabot.yml) | Weekly | Update PRs for pip packages, Actions and the Docker base image |
-
----
-
-## 12. Performance
-
-Measured on an Intel Core laptop CPU, no GPU (full method and tables in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md)):
-
-| Stage | Mean latency |
+| Command | What it does |
 |---|---|
-| YuNet face detection | 13.95 ms |
-| SFace alignment + embedding | 9.00 ms |
-| MobileFaceNet expression | 3.71 ms |
-| Cosine gallery match | 0.028 ms |
-| **Total pipeline** | **26.68 ms (~37 FPS possible)** |
-| Full `POST /api/recognize` round trip | 31.26 ms |
-| Process memory after inference | ~159 MB RSS |
+| `python run.py` | Start AARVI for local use (`HOST`/`PORT` from the environment). |
+| `flask --app run photos reencrypt` | Re-encrypt photos that use an older format or key with the current key. Safe to repeat. Pass an old secret with `LEGACY_ENCRYPTION_SECRET`. |
+| `flask --app run photos rotate-key` | File-based key only: generate a new photo key and re-encrypt every photo. Stop the app first and back up the new key. |
+| `flask --app run rotate-encryption-key` | Alias of `photos rotate-key`. |
+| `python scripts/download_models.py` | Check the ONNX models and re-download any that are missing. |
+| `python scripts/sse_load_test.py --base-url <url> --sse-clients 10` | Load-test live-event streams against a running deployment. |
+| `python scripts/check_doc_references.py` | Check that links in the contributor and agent rules point to real files. |
 
-The live app only sends a frame every 1.2 s, so the CPU stays far from saturated. Re-measure on your own machine with `GET /api/benchmark`.
+Key handling is explained in [docs/photo-encryption.md](docs/photo-encryption.md).
 
-**Contrast (WCAG):** primary text on white 15.9:1, secondary 9.6:1, status colors 7.3–8.1:1, dark-theme primary text 15.2:1. All exceed AAA (7:1).
+## 10. Project structure
 
----
+```text
+.
+├── app/
+│   ├── __init__.py          # create_app() factory
+│   ├── cli.py               # flask CLI commands (photo encryption)
+│   ├── config.py            # settings and product identity, overridable by env vars
+│   ├── routes/
+│   │   ├── pages.py         # HTML pages
+│   │   └── api.py           # JSON API under /api
+│   ├── services/            # detection, recognition, expressions, history, analytics,
+│   │                        # backup, encryption, retention, migrations, rate limiting
+│   ├── templates/           # Jinja pages
+│   └── static/              # CSS, JS, AARVI logo and icons, PWA manifest,
+│                            # service worker, bundled MediaPipe runtime
+├── models/                  # the 3 ONNX models
+├── scripts/                 # model download, SSE load test, doc-link check
+├── tests/                   # pytest suite and sample face image
+├── docs/                    # architecture, design, testing, branding
+├── .github/                 # CI and security workflows, Dependabot, PR template
+├── Dockerfile, Procfile, render.yaml
+└── run.py                   # entry point
+```
 
-## 13. Privacy, ethics and security
+Runtime data (the SQLite database and face photos) lives in `data/`, which is git-ignored.
 
-- **Local processing:** detection, recognition and expression analysis happen on the server you run. No frames, embeddings or speech go to third parties.
-- **Consent required:** a profile cannot be created without explicit consent, and the consent record is stored with it.
-- **Protected photos:** face photos live in `data/faces/` outside the web root, are served only through API endpoints with `Cache-Control: private, no-store`, and are encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`, independent of `SECRET_KEY`. **Back it up**: see [docs/photo-encryption.md](docs/photo-encryption.md).
-- **Full deletion:** deleting a person removes their database rows, embeddings and photo files.
-- **Retention:** history can be purged automatically after `DATA_RETENTION_DAYS`.
-- **Same-origin API by default:** cross-origin access to `/api/*` is off unless `ALLOWED_ORIGINS` lists exact trusted origins, and a wildcard never allows credentials (#77).
-- **Access control:** optional `API_KEY` for the API. Set `ADMIN_PASSCODE` to require it for every action that changes data or bulk-exports it: editing or deleting people, backup export and import, clearing or exporting history, presence CSV exports, benchmarks and maintenance actions. The browser asks for the passcode when it is needed. Login, logout and live recognition stay open. Leave it unset for open local use. A route-inventory test stops new endpoints from skipping the check. Full list and rules: [docs/admin-access-policy.md](docs/admin-access-policy.md).
-- **Hardening:** strict Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload type and size checks, and parameterized SQL.
-- **Honest output:** expressions are presented as probabilistic visual cues, not statements about anyone's feelings.
-- **Not a surveillance tool:** the app does not catalog or track unregistered people. Unknown-face grouping only suggests enrollment, which still requires consent.
-- **Blink detection is not liveness detection:** it must not be used as anti-spoofing.
+## 11. Privacy and security
 
----
+AARVI handles biometric data, so privacy is a design requirement, not an option.
 
-## 14. Deployment
+- **Where processing happens:** the browser sends camera frames to the AARVI server you run, and detection, recognition and expression analysis happen there. Frames, embeddings and announcements are not sent to any third-party service. (The web UI loads its font from Google Fonts.) If you deploy AARVI to a cloud host, that host is where processing happens.
+- **Consent:** a profile cannot be created without explicit consent, and the consent record is stored with it.
+- **Photos:** face photos are stored outside the web root, served only through the API with `Cache-Control: private, no-store`, and encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`. **Back it up** ([docs/photo-encryption.md](docs/photo-encryption.md)).
+- **Deletion:** deleting a person removes their database rows, embeddings and photo files.
+- **Logs:** structured logs redact embeddings and image data.
+- **Access control:** an optional `API_KEY` protects the API. `ADMIN_PASSCODE` protects every action that changes or bulk-exports data ([docs/admin-access-policy.md](docs/admin-access-policy.md)). Live recognition stays open.
+- **Hardening:** same-origin API by default, a strict Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload checks and parameterised SQL.
+- **Not a surveillance tool:** AARVI does not catalogue or track unregistered people. Unknown-face grouping only suggests registration, which still needs consent.
+- **Honest output:** expression labels are estimates, not statements about how someone feels. Blink detection is not liveness detection and must not be used for anti-spoofing.
+
+### Known limitations
+
+- **History thumbnails are not yet encrypted** in the SQLite database ([#81](https://github.com/vachan18/ai-person-recognition/issues/81)).
+- **Retention purge does not run on a schedule:** it runs when `POST /api/retention/purge` is called ([#82](https://github.com/vachan18/ai-person-recognition/issues/82)).
+- **WebSocket streaming is not active:** the WebSocket server is never started, so the dashboard uses HTTP `POST /api/recognize` ([#88](https://github.com/vachan18/ai-person-recognition/issues/88)).
+- **Single process:** rate limits, the frame queue and caches are in memory, so run one Gunicorn worker.
+- **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle ([#70](https://github.com/vachan18/ai-person-recognition/issues/70)).
+- **Blink thresholds are heuristics** and have not been evaluated on representative webcam video.
+
+## 12. Deployment
 
 ### Production mode
 
-`APP_ENV=production` is set in the `Dockerfile`, `Procfile` and `render.yaml`. It is also the default whenever `HOST` is not a loopback address. In production the app **refuses to start** unless every variable below is set. It exits with one error that names each missing or weak variable, and it never prints their values.
+`APP_ENV=production` is set in the `Dockerfile`, `Procfile` and `render.yaml`. It is also the default whenever `HOST` is not a loopback address. In production AARVI **refuses to start** unless every variable below is set. It exits with one error that names each missing or weak variable, and it never prints their values.
 
 | Variable | Requirement | Generate with |
 |---|---|---|
@@ -449,87 +376,91 @@ For local use, keep `HOST=127.0.0.1`, which runs in development mode and logs an
 ### Docker
 
 ```bash
-docker build -t ai-person-recognition .
+docker build -t aarvi .
 # prod.env holds SECRET_KEY, ENCRYPTION_KEY and ADMIN_PASSCODE (see Production mode)
 docker run -d -p 5000:5000 \
   --env-file prod.env \
-  -v iris-data:/app/data \
-  --name iris ai-person-recognition
+  -v aarvi-data:/app/data \
+  --name aarvi aarvi
 ```
-Without those variables the container exits immediately and lists what is missing. The `iris-data` volume keeps photos across restarts.
+
+Without those variables the container exits immediately and lists what is missing. Keep `/app/data` on a volume: it holds registered people and photos.
+
+> **Upgrading an existing install?** Earlier instructions used a volume named `iris-data`. Keep passing that same volume name (`-v iris-data:/app/data`); a new volume name starts empty and your registered people would appear to be gone.
 
 An older container may have kept its photo key only in `data/.encryption_key`. Setting `ENCRYPTION_KEY` keeps those photos readable, because the old file becomes a decrypt-only key. Run `flask --app run photos reencrypt` to move the photos to the new key ([docs/photo-encryption.md](docs/photo-encryption.md)).
 
-The image runs Gunicorn (1 worker, 4 threads) as a non-root user. Mount `/app/data` as a volume, or registered people are lost when the container is replaced.
+The image runs Gunicorn (1 worker, 4 threads) as a non-root user.
 
 ### Render
 
-[`render.yaml`](render.yaml) defines the service. Connect the repo in Render (**New + → Blueprint**) and it uses:
+[`render.yaml`](render.yaml) defines the service (**New + → Blueprint** in Render):
 
 - **Build:** `pip install -r requirements.txt && python scripts/download_models.py`
 - **Start:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
-- Keep `SSE_MAX_SUBSCRIBERS` below `--threads` so live-event streams always leave threads for normal requests. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
+- Keep `SSE_MAX_SUBSCRIBERS` below `--threads`. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
 
-The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_KEY` and `ADMIN_PASSCODE` (see [Production mode](#production-mode)). Set them under **Environment** as secret values **before** deploying this version. Otherwise the new deploy fails to boot and Render keeps the previous one running.
+The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_KEY` and `ADMIN_PASSCODE` (see [Production mode](#production-mode)). Set them under **Environment** as secret values **before** deploying this version. Otherwise the new deploy fails to boot and Render keeps the previous one running. If the service already has an `ENCRYPTION_KEY`, keep it unchanged; to replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
 
-If the service already has an `ENCRYPTION_KEY`, keep it unchanged. To replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
-
-Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. Keep `ALLOWED_ORIGINS` empty unless another site must call the API.
+Add a persistent disk for `data/` (or set `DATA_DIR`). Keep `ALLOWED_ORIGINS` empty unless another site must call the API. Serve over HTTPS: browsers block the camera on plain HTTP outside localhost.
 
 ### Custom domain
 
-The app is served at [vachaisoftware.indevs.in](https://vachaisoftware.indevs.in). To point a domain at Render:
+AARVI is served at [vachaisoftware.indevs.in](https://vachaisoftware.indevs.in). To point a domain at Render, add a `CNAME` record to `<your-service>.onrender.com`, then add the domain under **Settings → Custom Domains** in Render.
 
-1. In your DNS provider, add a `CNAME` record: name `vachaisoftware`, target `<your-service>.onrender.com`.
-2. In Render, open **Settings → Custom Domains**, add the domain, and wait for DNS and SSL verification.
+## 13. Roadmap
 
-Use HTTPS in production: browsers block camera access on plain HTTP outside localhost.
+Planned work, tracked on the [project board](https://github.com/users/vachan18/projects/2). None of it is implemented yet.
 
----
+| Theme | Planned work |
+|---|---|
+| **Assistive experience** ([#97](https://github.com/vachan18/ai-person-recognition/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
+| **Recognition trust** ([#91](https://github.com/vachan18/ai-person-recognition/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
+| **Privacy and security** | Encrypted history thumbnails (#81), scheduled retention (#82), stronger admin sessions (#80). |
+| **Reliability and performance** ([#83](https://github.com/vachan18/ai-person-recognition/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
+| **Frontend and quality** ([#104](https://github.com/vachan18/ai-person-recognition/issues/104), [#108](https://github.com/vachan18/ai-person-recognition/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
+| **Repository** | Rename the GitHub repository to `aarvi-vision`. |
 
-## 15. Known limitations
+## 14. Contributing
 
-- **WebSocket streaming is not active.** `app/services/websocket_service.py` contains a WebSocket server (port 5001), and the dashboard tries to connect to it. But the app never starts that server, so the dashboard always falls back to HTTP `POST /api/recognize`, which works normally.
-- **Single process.** Rate limits, the frame queue and caches live in memory, so the app is meant to run as one Gunicorn worker.
-- **Expression labels** are model estimates trained on RAF-DB and can be wrong, especially in poor lighting or at an angle. (Removing the `disgust` class is tracked in [#70](https://github.com/vachan18/ai-person-recognition/issues/70).)
-- **Blink thresholds are heuristics** and have not been evaluated on representative webcam video.
-
----
-
-## 16. Contributing
-
-Rules for people and AI agents are in [CLAUDE.md](CLAUDE.md), with [AGENTS.md](AGENTS.md) and [GEMINI.md](GEMINI.md) pointing to the same rules. The short version:
+Contributions are welcome. Rules for people and AI agents are in [CLAUDE.md](CLAUDE.md); [AGENTS.md](AGENTS.md) and [GEMINI.md](GEMINI.md) point to the same rules. In short:
 
 1. Work on a branch (`feature/<ticket>-…`, `fix/<ticket>-…`), never directly on `main`.
-2. Track work on the [project board](https://github.com/users/vachan18/projects/2) and link PRs to issues with `Closes #<n>`.
-3. Run the tests and the CI checks above locally before opening a PR.
-4. Only the repository owner merges PRs, after CI passes.
+2. Link every PR to its issue and track it on the [project board](https://github.com/users/vachan18/projects/2).
+3. Run the checks below before opening a PR.
+4. Only the repository owner merges, after CI passes.
 
-The full ticket and PR lifecycle is in [.claude/skills/ai-person-recognition-workflow/SKILL.md](.claude/skills/ai-person-recognition-workflow/SKILL.md). It covers board statuses, verification, the PR description, CI, the bug-closing ritual and post-merge steps. PR descriptions follow [.github/pull_request_template.md](.github/pull_request_template.md). CI fails if a link in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or these files points to a file that does not exist (`python scripts/check_doc_references.py`).
+```bash
+python -m pytest -q                                   # tests
+ruff check .                                          # lint
+bandit -r app scripts run.py -ll                      # security scan
+pip-audit -r requirements.txt --strict                # vulnerable dependencies
+for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done   # JS syntax
+python scripts/check_doc_references.py                # agent-rule links
+```
 
----
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs lint, the agent-rule link check, JS syntax, the test suite and a Docker build on every push and PR to `main`; [`security.yml`](.github/workflows/security.yml) runs `pip-audit` and `bandit`, also weekly. The full ticket and PR lifecycle is in [.claude/skills/ai-person-recognition-workflow/SKILL.md](.claude/skills/ai-person-recognition-workflow/SKILL.md), and PR descriptions follow [.github/pull_request_template.md](.github/pull_request_template.md).
 
-## 17. Documentation
+### Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/architecture.md](docs/architecture.md) | Components, data flow, API details, diagrams |
-| [docs/adr/0001-sse-concurrency-model.md](docs/adr/0001-sse-concurrency-model.md) | Why live events use capped, time-limited streams on gthread instead of gevent |
-| [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) | Test environment, benchmarks, threshold analysis, accessibility audit |
-| [docs/admin-access-policy.md](docs/admin-access-policy.md) | Endpoints the admin passcode protects, rate limits, adding endpoints safely |
-| [docs/photo-encryption.md](docs/photo-encryption.md) | Photo encryption key: sources, backup, rotation, v1 migration |
-| [docs/eye-blink-detection.md](docs/eye-blink-detection.md) | How the optional blink detection works and its privacy rules |
-| [docs/mixpanel-modern.md](docs/mixpanel-modern.md) | Current visual design: tokens, type, spacing, components |
-| [docs/design.md](docs/design.md) / [design.md](design.md) | Accessibility and assistive-interaction design standards |
-| [docs/design-system-spec.md](docs/design-system-spec.md) | Design-system specification |
-| [docs/branding/IRIS_Brand_Guidelines.md](docs/branding/IRIS_Brand_Guidelines.md) | IRIS brand guidelines, copy and brand kit |
-| [docs/project-report-outline.md](docs/project-report-outline.md) | Academic report outline per `MINI PROJECT HCB.pdf` |
+| [docs/architecture.md](docs/architecture.md) | Components, data flow, API details |
+| [docs/adr/0001-sse-concurrency-model.md](docs/adr/0001-sse-concurrency-model.md) | Live-event stream concurrency decision |
+| [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) | Benchmarks, threshold analysis, accessibility audit |
+| [docs/admin-access-policy.md](docs/admin-access-policy.md) | Admin-protected endpoints and rate limits |
+| [docs/photo-encryption.md](docs/photo-encryption.md) | Photo key sources, backup, rotation, migration |
+| [docs/eye-blink-detection.md](docs/eye-blink-detection.md) | Optional blink detection and its privacy rules |
+| [docs/branding/AARVI_Brand_Guidelines.md](docs/branding/AARVI_Brand_Guidelines.md) | AARVI name, voice, logo, colours and accessibility rules |
+| [docs/mixpanel-modern.md](docs/mixpanel-modern.md) | Visual system: tokens, type, spacing, components |
+| [docs/design.md](docs/design.md) / [design.md](design.md) | Accessibility and assistive-interaction standards |
+| [docs/project-report-outline.md](docs/project-report-outline.md) | Academic report outline |
 
----
+## 15. License
 
-## 18. License and attribution
+AARVI was developed for educational and academic research purposes as a college mini-project. No open-source license has been chosen for the AARVI source code yet, so all rights are reserved by the author until one is added.
 
-Developed for educational and academic research purposes as a college mini-project.
+Third-party components keep their own licenses:
 
 - YuNet, SFace and MobileFaceNet FER models: [OpenCV Zoo](https://github.com/opencv/opencv_zoo), under their respective Apache 2.0 / BSD-style licenses.
 - MediaPipe Tasks Vision runtime and Face Landmarker model: Apache 2.0 (see [app/static/vendor/mediapipe/LICENSE](app/static/vendor/mediapipe/LICENSE)).

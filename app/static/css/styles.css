@@ -1,5 +1,5 @@
 /* ==========================================================================
-   IRIS — Intelligent Vision · Assistive AI Frontend Layout and Components
+   AARVI — Assistive Vision Frontend Layout and Components
    Mixpanel Modern color and typography tokens are applied by mixpanel-modern.css.
    Layout and accessible component behavior remain defined here.
    ========================================================================== */
@@ -274,51 +274,6 @@ main:focus {
   width: 100%;
   height: 100%;
   display: block;
-}
-
-.brand-logo__bg {
-  fill: var(--surface-raised);
-  stroke: var(--line-strong);
-  stroke-width: 1;
-}
-
-.brand-logo__bracket {
-  stroke: #38bdf8;
-  transition: stroke 0.2s ease;
-}
-
-.brand-logo__ring {
-  transform-origin: 18px 18px;
-  animation: logo-ring-pulse 3s ease-in-out infinite alternate;
-}
-
-.brand-logo__core {
-  animation: logo-core-glow 2s ease-in-out infinite alternate;
-}
-
-.brand-logo__scan-line {
-  opacity: 0.7;
-  animation: logo-scan-sweep 2.4s ease-in-out infinite alternate;
-}
-
-@keyframes logo-ring-pulse {
-  0% { transform: scale(0.9); opacity: 0.7; }
-  100% { transform: scale(1.1); opacity: 1; }
-}
-
-@keyframes logo-core-glow {
-  0% { fill: #0ea5e9; r: 2; }
-  100% { fill: #38bdf8; r: 2.8; filter: drop-shadow(0 0 3px #38bdf8); }
-}
-
-@keyframes logo-scan-sweep {
-  0% { transform: translateY(-5px); opacity: 0.2; }
-  50% { opacity: 0.9; }
-  100% { transform: translateY(5px); opacity: 0.2; }
-}
-
-.brand-logo:hover .brand-logo__scan-line {
-  animation-duration: 1.2s;
 }
 
 .brand-text {
@@ -6044,7 +5999,7 @@ html, body, .history-table-container, .presence-table-wrap, .shortcuts-table, .n
   inset: -1.5px;
   border-radius: inherit;
   padding: 1.5px;
-  background: linear-gradient(135deg, #a78bfa, #c956ff, #c4f1ed);
+  background: linear-gradient(135deg, #0f766e, #5fd4c7, #c4f1ed);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -6074,9 +6029,6 @@ html, body, .history-table-container, .presence-table-wrap, .shortcuts-table, .n
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .brand-logo__ring,
-  .brand-logo__core,
-  .brand-logo__scan-line,
   .empty-state__illustration,
   .empty-state__pulse,
   .empty-state__scan-line,

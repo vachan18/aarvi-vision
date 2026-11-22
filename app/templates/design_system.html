@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Design System Showcase — Mixpanel Modern{% endblock %}
+{% block title %}AARVI Design System{% endblock %}
 
 {% block content %}
 <main id="main" class="main-content" tabindex="-1">
@@ -20,155 +20,112 @@
     <header class="page-header">
       <div class="page-header__content">
         <div class="ds-cluster">
-          <h1 class="ds-page-title">Mixpanel Modern Design System</h1>
-          <span class="ds-badge ds-badge--accent">IRIS Visual System</span>
-          <span class="ds-badge ds-badge--success">Accessible Controls</span>
+          <h1 class="ds-page-title">AARVI Design System</h1>
+          <span class="ds-badge ds-badge--accent">Navy &amp; Teal</span>
+          <span class="ds-badge ds-badge--success">WCAG 2.2 AA</span>
         </div>
         <p class="ds-body">
-          An airy product interface with dark ink, violet-forward accents, soft mint highlights, compact pill controls,
-          and restrained borders. Accessibility and assistive feedback remain core to every IRIS workflow.
+          A calm, high-contrast interface for assistive vision: soft neutral surfaces, deep navy text, and a teal accent
+          that meets WCAG AA contrast in light and dark themes. Every control works by keyboard and screen reader.
         </p>
       </div>
     </header>
 
-    <!-- Section 0: IRIS Brand Identity & Logo System -->
-    <section class="section" aria-labelledby="heading-iris-brand">
-      <h2 id="heading-iris-brand" class="ds-section-title">0. IRIS Brand Identity &amp; Logo System</h2>
+    <!-- Section 0: AARVI Brand Identity & Logo -->
+    <section class="section" aria-labelledby="heading-aarvi-brand">
+      <h2 id="heading-aarvi-brand" class="ds-section-title">0. AARVI Brand Identity &amp; Logo</h2>
       <p class="ds-supporting">
-        Official product identity, brand positioning, Neural Eye logo mark, and core color tokens.
+        Product identity, positioning, the AARVI mark, and the core colours.
       </p>
 
       <div class="ds-grid ds-grid--2col">
-        <!-- Logo Assets Showcase -->
         <article class="ds-card">
           <div class="ds-card__header">
-            <h3 class="ds-card-title">Official Brand Marks</h3>
+            <h3 class="ds-card-title">Logo</h3>
             <span class="ds-badge ds-badge--accent">Identity</span>
           </div>
           <div class="ds-card__body ds-stack">
-            <div class="iris-brand-preview">
-              <img src="{{ url_for('static', filename='img/iris-logo.png') }}" alt="IRIS Intelligent Vision Logo" class="iris-brand-preview__img" />
+            <div class="brand-preview">
+              <img src="{{ url_for('static', filename='img/aarvi-logo.svg') }}" alt="AARVI logo: an open eye on a navy tile, with the tagline A smarter way to see the world." class="brand-preview__img" width="420" height="126">
             </div>
             <div>
-              <p class="ds-h4">Product Name: IRIS</p>
-              <p class="ds-meta">Brand Descriptor: INTELLIGENT VISION &bull; Tagline: AI-Powered Assistive Recognition</p>
+              <p class="ds-h4">Product name: AARVI</p>
+              <p class="ds-meta">Tagline: A smarter way to see the world. &bull; Category: AI-Powered Assistive Vision Technology</p>
               <p class="ds-text-sm">
-                <strong>Logo Concept:</strong> The Neural Eye symbol combines an abstract eye, a network-inspired iris, and four recognition-frame corners. The eye represents vision and perception; the connected nodes suggest AI intelligence; the corner brackets signify person detection and recognition.
+                <strong>Mark:</strong> an open eye on a deep navy tile. The eye stands for seeing on the user&rsquo;s behalf;
+                the plain geometry keeps it legible at 16&nbsp;px. The mark is static: AARVI uses no idle or looping logo motion.
               </p>
             </div>
           </div>
         </article>
 
-        <!-- Brand Positioning & Color Palette -->
         <article class="ds-card">
           <div class="ds-card__header">
-            <h3 class="ds-card-title">Brand Positioning &amp; Palette</h3>
+            <h3 class="ds-card-title">Positioning &amp; Palette</h3>
             <span class="ds-badge ds-badge--neutral">Guidelines</span>
           </div>
           <div class="ds-card__body ds-stack">
             <p class="ds-text-sm">
-              <strong>Positioning:</strong> A human-centered assistive vision platform that helps users understand who is nearby through AI-powered person recognition and spoken feedback.
+              <strong>Positioning:</strong> an assistive vision companion for blind and visually impaired people and older adults.
+              It recognises familiar people and announces who is nearby by voice.
             </p>
             <div>
-              <p class="ds-h4">Core Brand Colors</p>
-              <ul class="iris-swatch-list">
-                <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--ink" aria-hidden="true"></span>
-                  <span><strong>Deep Ink:</strong> #1F2023 (Primary Text &amp; Actions)</span>
+              <p class="ds-h4">Core brand colours</p>
+              <ul class="brand-swatch-list">
+                <li class="brand-swatch-item">
+                  <span class="brand-swatch-dot brand-swatch-dot--navy" aria-hidden="true"></span>
+                  <span><strong>Deep Navy:</strong> #0B1F33 (text, primary actions, logo tile)</span>
                 </li>
-                <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--violet" aria-hidden="true"></span>
-                  <span><strong>Soft Violet:</strong> #A78BFA (Accent &amp; Active States)</span>
+                <li class="brand-swatch-item">
+                  <span class="brand-swatch-dot brand-swatch-dot--teal" aria-hidden="true"></span>
+                  <span><strong>Teal:</strong> #0F766E (accent, links, focus ring; 5.5:1 on white)</span>
                 </li>
-                <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--neutral" aria-hidden="true"></span>
-                  <span><strong>Neutral:</strong> #FAFAFA (Application Canvas)</span>
+                <li class="brand-swatch-item">
+                  <span class="brand-swatch-dot brand-swatch-dot--teal-light" aria-hidden="true"></span>
+                  <span><strong>Light Teal:</strong> #5FD4C7 (logo eye, dark-theme accent)</span>
                 </li>
-                <li class="iris-swatch-item">
-                  <span class="iris-swatch-dot iris-swatch-dot--muted" aria-hidden="true"></span>
-                  <span><strong>Muted:</strong> #6E6A7A (Supporting Text)</span>
+                <li class="brand-swatch-item">
+                  <span class="brand-swatch-dot brand-swatch-dot--canvas" aria-hidden="true"></span>
+                  <span><strong>Canvas:</strong> #F6F8FA (application background)</span>
+                </li>
+                <li class="brand-swatch-item">
+                  <span class="brand-swatch-dot brand-swatch-dot--slate" aria-hidden="true"></span>
+                  <span><strong>Slate:</strong> #4A5868 (supporting text; 7.3:1 on white)</span>
                 </li>
               </ul>
             </div>
             <p class="ds-meta">
-              <strong>Usage Note:</strong> Maintain generous breathing room; do not distort or recolor; prefer white or light neutral backgrounds.
+              <strong>Usage:</strong> keep clear space around the mark; do not distort, recolour or animate it.
             </p>
           </div>
         </article>
 
-        <!-- Live Animated Neural Eye Logo Lab -->
-        <article class="ds-card" id="iris-anim-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Live Animated Neural Eye Logo</h3>
-            <span class="ds-badge ds-badge--success">180ms Natural Blink</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div class="iris-anim-lab" id="iris-live-lab">
-              {% with id_prefix='showcase-mark-', variant='mark', size='hero', animated=True %}
-                {% include "components/iris_logo.html" %}
-              {% endwith %}
-              {% with id_prefix='showcase-full-', variant='full', size='md', animated=True %}
-                {% include "components/iris_logo.html" %}
-              {% endwith %}
-            </div>
-            <div>
-              <p class="ds-h4">Natural Eye Blink &amp; Neural Luminescence</p>
-              <p class="ds-meta">Blink Duration: ~180ms &bull; Idle Interval: ~6.5s &bull; Neural Breathe: 4s ease-in-out</p>
-              <p class="ds-text-sm">
-                Smooth anatomical eyelid movement modeled with SVG clipping paths and masks.
-                Features a soft violet (#A78BFA) neural pulse, mint highlights, and responsive hover illumination.
-              </p>
-            </div>
-            <div class="iris-anim-controls">
-              <button type="button" class="btn btn--small btn--secondary ds-btn ds-btn--sm ds-btn--secondary" id="btn-toggle-logo-anim">
-                Pause Motion
-              </button>
-              <button type="button" class="btn btn--small btn--ghost ds-btn ds-btn--sm ds-btn--ghost" id="btn-trigger-blink">
-                Manual Blink Trigger
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <!-- Responsive Contexts & Static Variants -->
         <article class="ds-card">
           <div class="ds-card__header">
-            <h3 class="ds-card-title">Responsive Placements &amp; Static Fallbacks</h3>
+            <h3 class="ds-card-title">Mark at Every Size</h3>
             <span class="ds-badge ds-badge--neutral">Crisp at all scales</span>
           </div>
           <div class="ds-card__body ds-stack">
-            <div class="iris-context-grid">
-              <!-- Context 1: Website Header (36px) -->
-              <div class="iris-context-item">
-                <span class="iris-context-label">1. Website Header (36×36px)</span>
-                {% with id_prefix='ctx-hdr-', variant='mark', size='md', animated=True %}
-                  {% include "components/iris_logo.html" %}
-                {% endwith %}
+            <div class="brand-context-grid">
+              <div class="brand-context-item">
+                <span class="brand-context-label">Favicon (16&nbsp;px)</span>
+                <img src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="" width="16" height="16">
               </div>
-              <!-- Context 2: Mobile Navigation Drawer (28px) -->
-              <div class="iris-context-item">
-                <span class="iris-context-label">2. Mobile Drawer / Sidebar (28×28px)</span>
-                {% with id_prefix='ctx-drw-', variant='mark', size='sm', animated=True %}
-                  {% include "components/iris_logo.html" %}
-                {% endwith %}
+              <div class="brand-context-item">
+                <span class="brand-context-label">Header (36&nbsp;px)</span>
+                <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" width="36" height="36">
               </div>
-              <!-- Context 3: Modal / Tour Loading Splash (64px) -->
-              <div class="iris-context-item">
-                <span class="iris-context-label">3. Splash / Loading Screen (64×64px)</span>
-                {% with id_prefix='ctx-spl-', variant='mark', size='lg', animated=True %}
-                  {% include "components/iris_logo.html" %}
-                {% endwith %}
+              <div class="brand-context-item">
+                <span class="brand-context-label">App icon (64&nbsp;px)</span>
+                <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" width="64" height="64">
               </div>
-              <!-- Context 4: Static Variant (Reduced Motion) -->
-              <div class="iris-context-item">
-                <span class="iris-context-label">4. Static Mark (No Keyframes)</span>
-                {% with id_prefix='ctx-stat-', variant='mark', size='md', animated=False %}
-                  {% include "components/iris_logo.html" %}
-                {% endwith %}
+              <div class="brand-context-item brand-context-item--dark">
+                <span class="brand-context-label">On navy</span>
+                <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" width="64" height="64">
               </div>
             </div>
             <p class="ds-meta">
-              Fully compliant with WCAG 2.2 AA and <code>prefers-reduced-motion: reduce</code>. Zero layout shifts.
+              Source files: <code>app/static/img/aarvi-mark.svg</code>, <code>aarvi-logo.svg</code>, <code>aarvi-social.svg</code> and <code>app/static/icons/favicon.svg</code>.
             </p>
           </div>
         </article>
@@ -192,8 +149,8 @@
           <div class="ds-card__body ds-stack">
             <div>
               <p class="ds-h4">Application Background</p>
-              <p class="ds-meta">--ds-bg-app: #FAFAFA</p>
-              <p class="ds-text-sm">Airy neutral canvas with a restrained lavender wash.</p>
+              <p class="ds-meta">--ds-bg-app: #F6F8FA</p>
+              <p class="ds-text-sm">Soft neutral canvas with a faint teal wash.</p>
             </div>
             <div>
               <p class="ds-h4">Primary Surface</p>
@@ -202,7 +159,7 @@
             </div>
             <div>
               <p class="ds-h4">Secondary Surface</p>
-              <p class="ds-meta">--ds-surface-secondary: #FAFAFA</p>
+              <p class="ds-meta">--ds-surface-secondary: #F6F8FA</p>
               <p class="ds-text-sm">Quiet surface variation for embedded product areas.</p>
             </div>
           </div>
@@ -217,18 +174,18 @@
           <div class="ds-card__body ds-stack">
             <div>
               <p class="ds-h4">Primary Text</p>
-              <p class="ds-meta">--ds-text-primary: #1F2023</p>
-              <p class="ds-text-sm">Dark ink provides clear contrast against white surfaces.</p>
+              <p class="ds-meta">--ds-text-primary: #0B1F33</p>
+              <p class="ds-text-sm">Deep navy gives 16:1 contrast against white surfaces.</p>
             </div>
             <div>
               <p class="ds-h4">Secondary Text</p>
-              <p class="ds-meta">--ds-text-secondary: #6E6A7A</p>
-              <p class="ds-text-sm">A calm gray-violet for supporting copy.</p>
+              <p class="ds-meta">--ds-text-secondary: #4A5868</p>
+              <p class="ds-text-sm">Slate for supporting copy (7.3:1 on white).</p>
             </div>
             <div>
               <p class="ds-h4">Muted Text / Metadata</p>
-              <p class="ds-meta">--ds-text-muted: #6E6A7A</p>
-              <p class="ds-text-sm">Muted gray-violet for metadata and subdued navigation.</p>
+              <p class="ds-meta">--ds-text-muted: #4A5868</p>
+              <p class="ds-text-sm">The same slate for metadata, so muted text still meets AA.</p>
             </div>
           </div>
         </article>
@@ -241,8 +198,8 @@
           </div>
           <div class="ds-card__body ds-stack">
             <div>
-              <p class="ds-h4">Primary Accent (Soft Violet)</p>
-              <p class="ds-meta">--ds-accent: #A78BFA</p>
+              <p class="ds-h4">Primary Accent (Teal)</p>
+              <p class="ds-meta">--ds-accent: #0F766E</p>
               <span class="ds-badge ds-badge--accent">Accent Surface</span>
             </div>
             <div>
@@ -252,12 +209,12 @@
             </div>
             <div>
               <p class="ds-h4">Success (Verified Identity)</p>
-              <p class="ds-meta">--ds-success: #16845B / Ink: #0F6B48</p>
+              <p class="ds-meta">--ds-success: #287C75 / Ink: #17665B</p>
               <span class="ds-badge ds-badge--success">5.4:1 Contrast</span>
             </div>
             <div>
               <p class="ds-h4">Warning (Low Light / Review)</p>
-              <p class="ds-meta">--ds-warning: #B45309 / Ink: #92400E</p>
+              <p class="ds-meta">--ds-warning: #A85A08 / Ink: #854D0E</p>
               <span class="ds-badge ds-badge--warning">5.4:1 Contrast</span>
             </div>
             <div>
