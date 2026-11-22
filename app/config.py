@@ -94,8 +94,11 @@ class Config:
     MAX_IMAGE_SIZE_BYTES = _env_int("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
-    # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49)
-    ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "*")
+    # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49, [H3] Issue #77)
+    # Empty (default): no CORS, same-origin only. "*": any origin, never with
+    # credentials. Comma-separated exact origins: only those, with credentials.
+    # "*" mixed with other origins, or a malformed origin, fails at startup.
+    ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").strip()
     CORS_MAX_AGE = _env_int("CORS_MAX_AGE", 86400)
 
     # Remote API Key Authentication ([D7] Issue #48)

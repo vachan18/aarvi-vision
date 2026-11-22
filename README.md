@@ -285,7 +285,7 @@ Every setting has a safe default. Set any of these as environment variables or i
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). |
 | `ENCRYPTION_KEY` | unset | Encrypts stored face photos with AES-256-GCM. |
 | `DATA_RETENTION_DAYS` | `0` (keep forever) | Auto-purge history older than N days. |
-| `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | `*` / `86400` | CORS policy. Restrict this for remote deployments. |
+| `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty (default) means same-origin only. List exact origins, comma-separated, to allow them with credentials, or `*` for public access without credentials. `*` mixed with other origins, or a malformed origin (path, trailing slash, wildcard subdomain, `null`), stops the app at startup. |
 | `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits. |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
 | `WS_ENABLED` / `WS_PORT` | `1` / `5001` | WebSocket server settings (see [Known limitations](#15-known-limitations)). |
@@ -416,6 +416,7 @@ The live app only sends a frame every 1.2 s, so the CPU stays far from saturated
 - **Protected photos:** face photos live in `data/faces/` outside the web root, are served only through API endpoints with `Cache-Control: private, no-store`, and are encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`, independent of `SECRET_KEY`. **Back it up**: see [docs/photo-encryption.md](docs/photo-encryption.md).
 - **Full deletion:** deleting a person removes their database rows, embeddings and photo files.
 - **Retention:** history can be purged automatically after `DATA_RETENTION_DAYS`.
+- **Same-origin API by default:** cross-origin access to `/api/*` is off unless `ALLOWED_ORIGINS` lists exact trusted origins, and a wildcard never allows credentials (#77).
 - **Access control:** optional `API_KEY` for the API. Set `ADMIN_PASSCODE` to require it for every action that changes data or bulk-exports it: editing or deleting people, backup export and import, clearing or exporting history, presence CSV exports, benchmarks and maintenance actions. The browser asks for the passcode when it is needed. Login, logout and live recognition stay open. Leave it unset for open local use. A route-inventory test stops new endpoints from skipping the check. Full list and rules: [docs/admin-access-policy.md](docs/admin-access-policy.md).
 - **Hardening:** strict Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload type and size checks, and parameterized SQL.
 - **Honest output:** expressions are presented as probabilistic visual cues, not statements about anyone's feelings.
@@ -446,7 +447,7 @@ The image runs Gunicorn (1 worker, 4 threads) as a non-root user. Mount `/app/da
 - **Build:** `pip install -r requirements.txt && python scripts/download_models.py`
 - **Start:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
 
-Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. For any public deployment, set `SECRET_KEY`, `API_KEY` and/or `ADMIN_PASSCODE`, and restrict `ALLOWED_ORIGINS`.
+Add a persistent disk mounted at `data/` (or set `DATA_DIR`) so data survives redeploys. For any public deployment, set `SECRET_KEY`, `API_KEY` and/or `ADMIN_PASSCODE`, and keep `ALLOWED_ORIGINS` empty unless another site must call the API.
 
 ### Custom domain
 
