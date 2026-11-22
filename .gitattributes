@@ -1,0 +1,4 @@
+# The React app is formatted by Prettier with LF line endings. Keep LF in the working
+# tree on every OS, so Windows checkouts (core.autocrlf=true) do not show every file
+# as modified after `npm run format`.
+frontend/** text=auto eol=lf

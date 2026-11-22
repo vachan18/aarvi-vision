@@ -82,9 +82,9 @@ describe('AppShell', () => {
 
   it('sends a page that has not moved yet to the working classic page', async () => {
     mockFetch({ 'GET /api/auth/status': () => status(false, false) });
-    renderApp('/live');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Live Vision' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Live Vision/ })).toHaveAttribute('href', '/live');
+    renderApp('/register');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Register a person' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Register person/ })).toHaveAttribute('href', '/register');
   });
 
   it('shows an error with a retry button when the server cannot be reached', async () => {

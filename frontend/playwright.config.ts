@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -17,6 +17,12 @@ const dataDir = process.env.E2E_DATA_DIR ?? mkdtempSync(join(tmpdir(), 'aarvi-e2
 const repoRoot = resolve(import.meta.dirname, '..');
 const python = process.env.AARVI_PYTHON ?? 'python';
 
+// Chrome's fake camera plays an MJPEG file: the sample face (tests/data) repeated, so
+// Live Vision tests see a real face without a webcam.
+const fakeCamera = join(dataDir, 'fake-camera.mjpeg');
+const face = readFileSync(join(repoRoot, 'tests', 'data', 'sample_face.jpg'));
+writeFileSync(fakeCamera, Buffer.concat(Array.from({ length: 30 }, () => face)));
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -29,6 +35,14 @@ export default defineConfig({
     // Locally, set PW_CHANNEL=chrome to use the installed Chrome instead of a downloaded Chromium.
     ...(process.env.PW_CHANNEL && { channel: process.env.PW_CHANNEL }),
     trace: 'retain-on-failure',
+    permissions: ['camera'],
+    launchOptions: {
+      args: [
+        '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream',
+        `--use-file-for-fake-video-capture=${fakeCamera}`,
+      ],
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
