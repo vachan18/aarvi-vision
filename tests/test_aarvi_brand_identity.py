@@ -94,7 +94,9 @@ def test_aarvi_header_mark_is_static_and_decorative(client):
     html = client.get("/").get_data(as_text=True)
     start = html.index('class="brand-lockup"')
     lockup = html[start:html.index("</a>", start)]
-    assert 'aria-label="AARVI home"' in lockup
+    # The visible text is the accessible name (WCAG 2.5.3 Label in Name); no aria-label overrides it.
+    assert "aria-label" not in lockup.split(">", 1)[0]
+    assert "AARVI" in lockup and "Assistive vision" in lockup
     assert re.search(r'<svg class="brand-lockup__mark"[^>]*aria-hidden="true"[^>]*focusable="false"', lockup)
     assert "<animate" not in lockup
     assert "iris-" not in lockup

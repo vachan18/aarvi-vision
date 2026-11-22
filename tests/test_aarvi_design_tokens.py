@@ -93,3 +93,60 @@ def test_dark_theme_is_the_documented_palette():
     assert dark["c-raised"] == "#132235"
     assert dark["c-accent"] == "#48ddeb"
     assert dark["c-text"] == "#f4f8fc"
+
+
+# ---- Badges: tone text on its own soft tint ([O1] #140) ---------------------------------------
+# A badge draws --c-<tone> text on --c-<tone>-soft (a translucent tint) over the page or card.
+# The React app's axe audit found the light-theme success badge at 4.26:1, so check every tone.
+
+def _all_tokens(*selectors: str) -> dict:
+    merged: dict = {}
+    for selector in selectors:
+        block = re.sub(r"/\*.*?\*/", "", _block(selector), flags=re.S)  # ignore comments
+        merged.update(dict(re.findall(r"--(c-[\w-]+)\s*:\s*([^;]+);", block)))
+    return {k: v.strip() for k, v in merged.items()}
+
+
+def _resolve(tokens: dict, value: str) -> str:
+    while value.startswith("var(--"):
+        value = tokens[value[6:-1]]
+    return value
+
+
+def _rgba(value: str):
+    if value.startswith("#"):
+        return [int(value[i:i + 2], 16) for i in (1, 3, 5)], 1.0
+    parts = [float(p) for p in re.search(r"rgba?\(([^)]+)\)", value).group(1).split(",")]
+    return parts[:3], parts[3] if len(parts) > 3 else 1.0
+
+
+def _hex(rgb) -> str:
+    return "#" + "".join(f"{round(c):02x}" for c in rgb)
+
+
+THEME_VARIANTS = {
+    "dark": ('[data-theme="dark"]',),
+    "light": ('[data-theme="dark"]', '[data-theme="light"]'),
+    "dark high contrast": ('[data-theme="dark"]', '[data-contrast="high"]',
+                           ':root[data-contrast="high"]:not([data-theme="light"])'),
+    "light high contrast": ('[data-theme="dark"]', '[data-theme="light"]', '[data-contrast="high"]',
+                            '[data-theme="light"][data-contrast="high"]'),
+}
+TONES = {"success": "c-success", "teal": "c-teal", "warning": "c-warning", "danger": "c-danger",
+         "info": "c-info", "accent": "c-accent-text"}
+
+
+@pytest.mark.parametrize("variant", sorted(THEME_VARIANTS))
+def test_badge_text_meets_aa_on_its_soft_tint(variant):
+    tokens = _all_tokens(*THEME_VARIANTS[variant])
+    failures = []
+    for tone, text_token in TONES.items():
+        text = _resolve(tokens, tokens[text_token])
+        tint, alpha = _rgba(_resolve(tokens, tokens[f"c-{tone}-soft"]))
+        for bg_token in SURFACES:
+            bg, _ = _rgba(_resolve(tokens, tokens[bg_token]))
+            composite = _hex([t * alpha + b * (1 - alpha) for t, b in zip(tint, bg)])
+            ratio = _contrast(text.lower(), composite)
+            if ratio < 4.5:
+                failures.append(f"{tone} {text} on {tone}-soft over --{bg_token}: {ratio:.2f}:1")
+    assert not failures, f"{variant}:\n" + "\n".join(failures)
