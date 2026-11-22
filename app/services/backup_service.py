@@ -14,6 +14,7 @@ from typing import Any, Dict, Tuple
 from flask import current_app
 
 from app.db import get_db, close_db
+from app.services.image_encryption_service import ImageEncryptionService
 from app.validators import ValidationError
 
 
@@ -90,6 +91,8 @@ class BackupService:
                 "person_count": person_count,
                 "persons_count": person_count,
                 "image_count": image_count,
+                # Identifies (never reveals) the photo key; the key itself is not exported ([H1] #75).
+                "photo_key_id": ImageEncryptionService.get_keyring().primary.key_id_hex,
             }
             zf.writestr("manifest.json", json.dumps(manifest, indent=2))
 
@@ -165,9 +168,6 @@ class BackupService:
                 restored_person_count = test_conn.execute(
                     "SELECT COUNT(*) as cnt FROM persons"
                 ).fetchone()[0]
-                restored_image_count = test_conn.execute(
-                    "SELECT COUNT(*) as cnt FROM facial_images"
-                ).fetchone()[0]
                 test_conn.close()
 
                 # Safely extract and replace
@@ -208,13 +208,21 @@ class BackupService:
                             out_f.write(zf.read(member))
                         extracted_images += 1
 
-                return {
+                result = {
                     "status": "ok",
                     "message": "Database and reference photos restored successfully.",
                     "persons_restored": restored_person_count,
                     "images_restored": extracted_images,
                     "exported_at": manifest_data.get("exported_at"),
                 }
+                unreadable = ImageEncryptionService.scan()["unknown_key"]
+                if unreadable:
+                    result["warning"] = (
+                        f"{len(unreadable)} restored photo(s) were encrypted with a different key "
+                        f"(id {manifest_data.get('photo_key_id') or 'unknown'}). Configure the source "
+                        "instance's ENCRYPTION_KEY (or ENCRYPTION_KEY_PREVIOUS) to read them."
+                    )
+                return result
             finally:
                 if os.path.exists(temp_db_path):
                     try:

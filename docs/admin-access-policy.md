@@ -1,0 +1,62 @@
+# Admin access policy
+
+Applies when `ADMIN_PASSCODE` is set. Leave it unset for open local use, where every endpoint behaves as before and nothing is prompted.
+
+## Rule
+
+Under `/api/*`:
+
+1. **Every route that changes state** requires an admin session. That means any route accepting a method other than `GET`, `HEAD` or `OPTIONS`.
+2. **Every bulk export** requires an admin session, even though it is a `GET`.
+3. The only exceptions are the endpoints that must work without a session:
+
+| Endpoint | Why it is exempt |
+|---|---|
+| `POST /api/auth/login` | Used to obtain a session |
+| `POST /api/auth/logout` | Ends a session |
+| `POST /api/recognize` | Live camera recognition must keep working for the person using it |
+
+Without a session, a protected endpoint returns `403`:
+
+```json
+{"status": "error", "error": {"code": 403, "message": "Admin authorization required for this action. Please log in with the admin passcode."}}
+```
+
+## Protected endpoints
+
+| Area | Endpoints |
+|---|---|
+| People | `POST /api/persons`, `PUT/DELETE /api/persons/<id>`, `POST /api/persons/<id>/image(s)`, `DELETE /api/persons/<id>/images/<id>`, `POST /api/persons/batch` (also `/api/people/batch`) |
+| Backup | `GET /api/database/export`, `POST /api/database/import` |
+| History | `DELETE /api/history`, `DELETE /api/history/<id>`, `GET /api/history/export` |
+| Analytics | `GET /api/analytics/presence/export` |
+| Unknown faces | `POST /api/suggestions/unknown/<id>/enroll`, `.../dismiss`, `POST /api/suggestions/unknown/clear` |
+| Maintenance | `POST /api/diagnostics/recompute`, `/reindex-embeddings`, `/clear-cache`, `POST /api/retention/purge`, `GET/POST /api/benchmark` |
+
+### Rate limits
+
+These limits are counted per client, and only after the admin check passes, so rejected `403` calls don't use up the admin's quota:
+
+- Backup export and import: 5 per minute
+- History and presence CSV exports: 10 per minute
+- Benchmark: 3 per minute
+
+Going over a limit returns `429` with a `Retry-After` header.
+
+## Signing in
+
+- **Browser:** when an action gets a `403`, a passcode dialog opens (`app/static/js/admin_auth.js`). After a successful sign-in the action is retried automatically. Export links ask for the passcode before downloading. The session cookie (`admin_session`, HttpOnly) lasts 24 hours, or until `POST /api/auth/logout`.
+- **Scripts:** `POST /api/auth/login` with `{"passcode": "..."}`. Then send the returned `token` as `X-Admin-Token: <token>`, or reuse the cookie.
+
+## Adding a new endpoint
+
+`tests/test_admin_route_policy.py` walks `app.url_map` and fails if any route breaks the rule. When you add a route:
+
+- If it changes state, decorate it with `@admin_required`, placed directly under the route decorator and above any `@rate_limit`.
+- If it is a bulk-export `GET`, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
+- If it genuinely must stay open, decorate it with `@admin_exempt` **and** add it to `ADMIN_EXEMPT_ENDPOINTS`. Both are required, so the exemption is a reviewed decision.
+- Call it from the frontend with `AdminAuth.fetch(...)` rather than `fetch(...)`. For a download link, add the `data-admin-download` attribute.
+
+## Not covered yet
+
+Single-record reads stay open: `GET /api/persons/<id>/image(s)`, `GET /api/history`, `GET /api/analytics/presence` and `GET /api/events`. Whether reads also need protection is tracked under epic #74.

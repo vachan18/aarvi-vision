@@ -16,7 +16,6 @@ Validates:
 
 import re
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = REPO_ROOT / "app" / "static"

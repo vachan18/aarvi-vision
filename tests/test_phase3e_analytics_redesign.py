@@ -16,11 +16,9 @@ Validates:
    - Daily summary calculation, expression aggregation, latency sampling, and presence tracking
 """
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 import pytest
 
-from app.db import get_db
 from app.services.analytics_service import AnalyticsService
 from app.services.person_service import PersonService
 from app.services.recognition_log_service import RecognitionLogService
@@ -154,8 +152,6 @@ def test_phase3e_analytics_api_and_data_workflows(client, app, sample_face_bytes
             is_guest=False,
         )
         p1_id = p1["id"]
-
-        now_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
         # Log recognized sightings for Grace Hopper
         RecognitionLogService.log_recognition(person_id=p1_id, confidence=0.94, expression="happy", force=True)

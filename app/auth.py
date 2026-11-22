@@ -125,7 +125,67 @@ def admin_required(fn):
             )
         return fn(*args, **kwargs)
 
+    wrapper.__admin_required__ = True
     return wrapper
+
+
+def admin_exempt(fn):
+    """Mark a state-changing /api route as intentionally open (no admin check).
+
+    Has no runtime effect; it records the decision so the route-inventory
+    policy test ([H2] Issue #76) can tell "exempt on purpose" from "forgotten".
+    """
+    fn.__admin_exempt__ = True
+    return fn
+
+
+# ---- Admin route policy ([H2] Issue #76) --------------------------------------
+# Every /api route accepting a method outside SAFE_METHODS must carry
+# @admin_required, unless its endpoint is listed in ADMIN_EXEMPT_ENDPOINTS
+# (and decorated @admin_exempt). Bulk-export GET endpoints listed in
+# ADMIN_GUARDED_GET_ENDPOINTS must also carry @admin_required.
+# Enforced by tests/test_admin_route_policy.py.
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+ADMIN_EXEMPT_ENDPOINTS = frozenset(
+    {
+        "api.admin_login",
+        "api.admin_logout",
+        "api.recognize",
+    }
+)
+
+ADMIN_GUARDED_GET_ENDPOINTS = frozenset(
+    {
+        "api.export_database",
+        "api.export_history_csv",
+        "api.analytics_presence_export",
+        "api.run_performance_benchmark",
+    }
+)
+
+
+def find_admin_policy_violations(app: Flask) -> list:
+    """Return (rule, methods) pairs for /api routes that break the admin policy."""
+    violations = []
+    for rule in app.url_map.iter_rules():
+        if not rule.rule.startswith("/api/"):
+            continue
+        view = app.view_functions.get(rule.endpoint)
+        if view is None:
+            continue
+        unsafe = sorted((rule.methods or set()) - SAFE_METHODS)
+        needs_guard = bool(unsafe) or rule.endpoint in ADMIN_GUARDED_GET_ENDPOINTS
+        if not needs_guard:
+            continue
+        guarded = getattr(view, "__admin_required__", False)
+        exempt = (
+            getattr(view, "__admin_exempt__", False)
+            and rule.endpoint in ADMIN_EXEMPT_ENDPOINTS
+        )
+        if not (guarded or exempt):
+            violations.append((rule.rule, sorted(rule.methods or set())))
+    return violations
 
 
 def register_api_auth(app: Flask) -> None:

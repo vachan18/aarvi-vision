@@ -9,7 +9,6 @@ Covers:
 """
 import re
 from pathlib import Path
-import pytest
 from app.db import get_db
 from app.services.person_service import PersonService
 from app.services.recognition_log_service import RecognitionLogService
@@ -40,14 +39,14 @@ def test_navigation_consistency_and_active_states(client):
 
         # 1. Desktop Nav & active indicators
         assert '<nav aria-label="Main">' in html
-        assert f'class="nav__link is-active"' in html or f'class="nav__link is-active"' in html
+        assert 'class="nav__link is-active"' in html or 'class="nav__link is-active"' in html
         assert 'aria-current="page"' in html
 
         # 2. Mobile Drawer Nav & active indicators
         assert 'id="mobile-nav-drawer"' in html
         assert 'id="nav-backdrop"' in html
         assert 'id="nav-toggle"' in html
-        assert f'class="nav-drawer__link is-active"' in html
+        assert 'class="nav-drawer__link is-active"' in html
 
         # 3. All navigation destinations present
         for label in ("Dashboard", "Register Person", "Manage People", "History", "Analytics"):
@@ -73,7 +72,7 @@ def test_navigation_clear_page_titles(client):
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)
 
-        assert f"<title>" in html
+        assert "<title>" in html
         assert expected_fragment in html
         assert "<h1" in html
 

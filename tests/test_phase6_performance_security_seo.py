@@ -3,7 +3,6 @@ import os
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = REPO_ROOT / "app"

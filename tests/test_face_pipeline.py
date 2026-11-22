@@ -8,7 +8,6 @@ import pytest
 from app.db import get_db
 from app.services.face_detector import FaceDetector, ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import FaceRecognizer, get_face_recognizer
-from app.services.recognition_service import RecognitionService
 
 
 # ---- Model Initialization & Error Handling -------------------------------

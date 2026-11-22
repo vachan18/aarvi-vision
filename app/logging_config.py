@@ -10,7 +10,7 @@ import re
 import sys
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from flask import Flask, g, has_request_context, request
 

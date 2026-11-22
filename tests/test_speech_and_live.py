@@ -2,7 +2,6 @@
 import base64
 from pathlib import Path
 import re
-import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "app" / "static"
