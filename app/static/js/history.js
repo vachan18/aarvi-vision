@@ -223,7 +223,7 @@
 
     logs.forEach(function (item) {
       var tr = document.createElement('tr');
-      tr.className = 'history-row ds-table__row';
+      tr.className = 'history-row ds-table__row ' + (item.status === 'recognized' ? 'is-known' : 'is-unknown');
       tr.setAttribute('data-log-id', item.id);
 
       // 1. Thumbnail cell

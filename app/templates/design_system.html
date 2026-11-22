@@ -1,741 +1,108 @@
 {% extends "base.html" %}
-
+{% from "components/ui.html" import icon, page_header, brand_mark %}
 {% block title %}AARVI Design System{% endblock %}
+{% block crumb %}Design system{% endblock %}
+
+{% set palette = [
+  ('Deep Navy', '#080F1C', '--c-canvas', 'Canvas, dark theme'),
+  ('Elevated Surface', '#132235', '--c-raised', 'Panels and cards'),
+  ('Electric Cyan', '#48DDEB', '--c-accent', 'Primary action, focus, live state'),
+  ('Teal', '#45D6BC', '--c-teal', 'Known people, success'),
+  ('Primary Text', '#F4F8FC', '--c-text', 'Headings and body'),
+  ('Secondary Text', '#B4C3D3', '--c-text-2', 'Supporting copy'),
+  ('Amber', '#F5B94A', '--c-warning', 'Not recognized, caution'),
+  ('Coral', '#FF7A7A', '--c-danger', 'Errors, destructive actions'),
+] %}
+{% set icons = ['layout-dashboard','scan-face','user-plus','users','history','chart-column','accessibility','cpu','camera','video','upload','download','volume-2','volume-x','rotate-ccw','search','layout-grid','list','pencil','trash','shield-check','lock','circle-check','alert-triangle','info','clock','gauge','sparkles'] %}
 
 {% block content %}
-<main id="main" class="main-content" tabindex="-1">
-  <div class="container">
-    <!-- Breadcrumb Component (#21) -->
-    <nav class="ds-breadcrumbs" aria-label="Breadcrumb">
-      <ol class="ds-breadcrumb-list">
-        <li class="ds-breadcrumb-item">
-          <a href="{{ url_for('pages.dashboard') }}" class="ds-breadcrumb-link">Home</a>
-          <span class="ds-breadcrumb-separator" aria-hidden="true">/</span>
-        </li>
-        <li class="ds-breadcrumb-item" aria-current="page">Design System Showcase</li>
-      </ol>
-    </nav>
+{{ page_header('Reference', 'AARVI Design System', 'The tokens, type and components that every AARVI page is built from. Documented in design.md.', 'layout-grid') }}
 
-    <!-- Page Header & Architectural Intent -->
-    <header class="page-header">
-      <div class="page-header__content">
-        <div class="ds-cluster">
-          <h1 class="ds-page-title">AARVI Design System</h1>
-          <span class="ds-badge ds-badge--accent">Navy &amp; Teal</span>
-          <span class="ds-badge ds-badge--success">WCAG 2.2 AA</span>
-        </div>
-        <p class="ds-body">
-          A calm, high-contrast interface for assistive vision: soft neutral surfaces, deep navy text, and a teal accent
-          that meets WCAG AA contrast in light and dark themes. Every control works by keyboard and screen reader.
-        </p>
-      </div>
-    </header>
-
-    <!-- Section 0: AARVI Brand Identity & Logo -->
-    <section class="section" aria-labelledby="heading-aarvi-brand">
-      <h2 id="heading-aarvi-brand" class="ds-section-title">0. AARVI Brand Identity &amp; Logo</h2>
-      <p class="ds-supporting">
-        Product identity, positioning, the AARVI mark, and the core colours.
-      </p>
-
-      <div class="ds-grid ds-grid--2col">
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Logo</h3>
-            <span class="ds-badge ds-badge--accent">Identity</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div class="brand-preview">
-              <img src="{{ url_for('static', filename='img/aarvi-logo.svg') }}" alt="AARVI logo: an open eye on a navy tile, with the tagline A smarter way to see the world." class="brand-preview__img" width="420" height="126">
-            </div>
-            <div>
-              <p class="ds-h4">Product name: AARVI</p>
-              <p class="ds-meta">Tagline: A smarter way to see the world. &bull; Category: AI-Powered Assistive Vision Technology</p>
-              <p class="ds-text-sm">
-                <strong>Mark:</strong> an open eye on a deep navy tile. The eye stands for seeing on the user&rsquo;s behalf;
-                the plain geometry keeps it legible at 16&nbsp;px. The mark is static: AARVI uses no idle or looping logo motion.
-              </p>
-            </div>
-          </div>
-        </article>
-
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Positioning &amp; Palette</h3>
-            <span class="ds-badge ds-badge--neutral">Guidelines</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <p class="ds-text-sm">
-              <strong>Positioning:</strong> an assistive vision companion for blind and visually impaired people and older adults.
-              It recognises familiar people and announces who is nearby by voice.
-            </p>
-            <div>
-              <p class="ds-h4">Core brand colours</p>
-              <ul class="brand-swatch-list">
-                <li class="brand-swatch-item">
-                  <span class="brand-swatch-dot brand-swatch-dot--navy" aria-hidden="true"></span>
-                  <span><strong>Deep Navy:</strong> #0B1F33 (text, primary actions, logo tile)</span>
-                </li>
-                <li class="brand-swatch-item">
-                  <span class="brand-swatch-dot brand-swatch-dot--teal" aria-hidden="true"></span>
-                  <span><strong>Teal:</strong> #0F766E (accent, links, focus ring; 5.5:1 on white)</span>
-                </li>
-                <li class="brand-swatch-item">
-                  <span class="brand-swatch-dot brand-swatch-dot--teal-light" aria-hidden="true"></span>
-                  <span><strong>Light Teal:</strong> #5FD4C7 (logo eye, dark-theme accent)</span>
-                </li>
-                <li class="brand-swatch-item">
-                  <span class="brand-swatch-dot brand-swatch-dot--canvas" aria-hidden="true"></span>
-                  <span><strong>Canvas:</strong> #F6F8FA (application background)</span>
-                </li>
-                <li class="brand-swatch-item">
-                  <span class="brand-swatch-dot brand-swatch-dot--slate" aria-hidden="true"></span>
-                  <span><strong>Slate:</strong> #4A5868 (supporting text; 7.3:1 on white)</span>
-                </li>
-              </ul>
-            </div>
-            <p class="ds-meta">
-              <strong>Usage:</strong> keep clear space around the mark; do not distort, recolour or animate it.
-            </p>
-          </div>
-        </article>
-
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Mark at Every Size</h3>
-            <span class="ds-badge ds-badge--neutral">Crisp at all scales</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div class="brand-context-grid">
-              <div class="brand-context-item">
-                <span class="brand-context-label">Favicon (16&nbsp;px)</span>
-                <img src="{{ url_for('static', filename='icons/favicon.svg') }}" alt="" width="16" height="16">
-              </div>
-              <div class="brand-context-item">
-                <span class="brand-context-label">Header (36&nbsp;px)</span>
-                <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" width="36" height="36">
-              </div>
-              <div class="brand-context-item">
-                <span class="brand-context-label">App icon (64&nbsp;px)</span>
-                <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" width="64" height="64">
-              </div>
-              <div class="brand-context-item brand-context-item--dark">
-                <span class="brand-context-label">On navy</span>
-                <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" width="64" height="64">
-              </div>
-            </div>
-            <p class="ds-meta">
-              Source files: <code>app/static/img/aarvi-mark.svg</code>, <code>aarvi-logo.svg</code>, <code>aarvi-social.svg</code> and <code>app/static/icons/favicon.svg</code>.
-            </p>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Section 1: Color Tokens System -->
-    <section class="section" aria-labelledby="heading-color-tokens">
-      <h2 id="heading-color-tokens" class="ds-section-title">1. Semantic Color Tokens & Contrast Ratios</h2>
-      <p class="ds-supporting">
-        Text and semantic inks are selected for contrast; expressive accents are reserved for decorative and softly tinted surfaces.
-      </p>
-
-      <div class="ds-grid ds-grid--3col">
-        <!-- Canvas & Surfaces -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Surfaces & Canvas</h3>
-            <span class="ds-badge ds-badge--neutral">Elevation</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div>
-              <p class="ds-h4">Application Background</p>
-              <p class="ds-meta">--ds-bg-app: #F6F8FA</p>
-              <p class="ds-text-sm">Soft neutral canvas with a faint teal wash.</p>
-            </div>
-            <div>
-              <p class="ds-h4">Primary Surface</p>
-              <p class="ds-meta">--ds-surface-primary: #FFFFFF</p>
-              <p class="ds-text-sm">Elevated card background with high tactile clarity.</p>
-            </div>
-            <div>
-              <p class="ds-h4">Secondary Surface</p>
-              <p class="ds-meta">--ds-surface-secondary: #F6F8FA</p>
-              <p class="ds-text-sm">Quiet surface variation for embedded product areas.</p>
-            </div>
-          </div>
-        </article>
-
-        <!-- Typography & Ink -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Typography & Ink</h3>
-            <span class="ds-badge ds-badge--success">Contrast Verified</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div>
-              <p class="ds-h4">Primary Text</p>
-              <p class="ds-meta">--ds-text-primary: #0B1F33</p>
-              <p class="ds-text-sm">Deep navy gives 16:1 contrast against white surfaces.</p>
-            </div>
-            <div>
-              <p class="ds-h4">Secondary Text</p>
-              <p class="ds-meta">--ds-text-secondary: #4A5868</p>
-              <p class="ds-text-sm">Slate for supporting copy (7.3:1 on white).</p>
-            </div>
-            <div>
-              <p class="ds-h4">Muted Text / Metadata</p>
-              <p class="ds-meta">--ds-text-muted: #4A5868</p>
-              <p class="ds-text-sm">The same slate for metadata, so muted text still meets AA.</p>
-            </div>
-          </div>
-        </article>
-
-        <!-- Accent & Feedback States -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">Accent & Semantic States</h3>
-            <span class="ds-badge ds-badge--info">Feedback</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div>
-              <p class="ds-h4">Primary Accent (Teal)</p>
-              <p class="ds-meta">--ds-accent: #0F766E</p>
-              <span class="ds-badge ds-badge--accent">Accent Surface</span>
-            </div>
-            <div>
-              <p class="ds-h4">Secondary Accent (Mint)</p>
-              <p class="ds-meta">--accent-mint: #C4F1ED</p>
-              <span class="ds-badge ds-badge--neutral">Subtle Highlight</span>
-            </div>
-            <div>
-              <p class="ds-h4">Success (Verified Identity)</p>
-              <p class="ds-meta">--ds-success: #287C75 / Ink: #17665B</p>
-              <span class="ds-badge ds-badge--success">5.4:1 Contrast</span>
-            </div>
-            <div>
-              <p class="ds-h4">Warning (Low Light / Review)</p>
-              <p class="ds-meta">--ds-warning: #A85A08 / Ink: #854D0E</p>
-              <span class="ds-badge ds-badge--warning">5.4:1 Contrast</span>
-            </div>
-            <div>
-              <p class="ds-h4">Error (Sensor / Connection Block)</p>
-              <p class="ds-meta">--ds-error: #FF5A5F / Ink: #B4232D</p>
-              <span class="ds-badge ds-badge--error">Validation &amp; Alerts</span>
-            </div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Section 2: Typography System -->
-    <section class="section" aria-labelledby="heading-typography">
-      <h2 id="heading-typography" class="ds-section-title">2. Typographic Scale & Hierarchy</h2>
-      <p class="ds-supporting">
-        Garnett-led editorial text pairs with a neutral sans-serif UI. Garnett falls back to the available Plus Jakarta Sans stack when unavailable.
-      </p>
-
-      <div class="ds-card">
-        <div class="ds-card__body ds-stack">
-          <div>
-            <span class="ds-meta">Display (32px / Bold 700 / Tight 1.25)</span>
-            <p class="ds-display">Assistive Health-Tech Intelligence</p>
-          </div>
-          <div>
-            <span class="ds-meta">Page Heading H1 (24px / Bold 700 / Snug 1.375)</span>
-            <h1 class="ds-h1">Real-Time Facial Recognition Console</h1>
-          </div>
-          <div>
-            <span class="ds-meta">Section Heading H2 (20px / Semi-bold 600 / Snug 1.375)</span>
-            <h2 class="ds-h2">Identity Roster & Environmental Sensors</h2>
-          </div>
-          <div>
-            <span class="ds-meta">Card Heading H3 (16px / Semi-bold 600 / Normal 1.5)</span>
-            <h3 class="ds-h3">YuNet Face Detection & SFace Recognition</h3>
-          </div>
-          <div>
-            <span class="ds-meta">Body Text (16px / Regular 400 / Relaxed 1.625 / Max-width 68ch)</span>
-            <p class="ds-body">
-              Facial expression indicators represent probabilistic surface geometric features and are never treated as
-              definitive proofs of a person's inner emotional state. Visual results are harmonized with spatial audio.
-            </p>
-          </div>
-          <div>
-            <span class="ds-meta">Supporting Text (14px / Regular 400)</span>
-            <p class="ds-supporting">Last calibrated 4 minutes ago via local ONNX runtime pipeline.</p>
-          </div>
-          <div>
-            <span class="ds-meta">Numeric Metric (36px / Bold 700 / Tabular figures)</span>
-            <p class="ds-metric-value">99.4%</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section 3: Spacing System -->
-    <section class="section" aria-labelledby="heading-spacing">
-      <h2 id="heading-spacing" class="ds-section-title">3. Spacing System (4px-Based Scale)</h2>
-      <p class="ds-supporting">
-        Predictable spatial progression ensuring rhythmic optical balance across all viewport breakpoints.
-      </p>
-
-      <div class="ds-table-container">
-        <table class="ds-table">
-          <thead>
-            <tr>
-              <th class="ds-table__th">Token</th>
-              <th class="ds-table__th">Pixels</th>
-              <th class="ds-table__th">Rem</th>
-              <th class="ds-table__th">Design Purpose & Application</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-1</code></td>
-              <td class="ds-table__td">4 px</td>
-              <td class="ds-table__td">0.25 rem</td>
-              <td class="ds-table__td">Micro spacing, badge padding, dot offsets</td>
-            </tr>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-2</code></td>
-              <td class="ds-table__td">8 px</td>
-              <td class="ds-table__td">0.50 rem</td>
-              <td class="ds-table__td">Component internal gap, icon-to-text spacing</td>
-            </tr>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-3</code></td>
-              <td class="ds-table__td">12 px</td>
-              <td class="ds-table__td">0.75 rem</td>
-              <td class="ds-table__td">Button vertical padding, compact form spacing</td>
-            </tr>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-4</code></td>
-              <td class="ds-table__td">16 px</td>
-              <td class="ds-table__td">1.00 rem</td>
-              <td class="ds-table__td">Standard container padding, form row spacing</td>
-            </tr>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-6</code></td>
-              <td class="ds-table__td">24 px</td>
-              <td class="ds-table__td">1.50 rem</td>
-              <td class="ds-table__td">Standard card padding, column grid gap, gutters</td>
-            </tr>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-8</code></td>
-              <td class="ds-table__td">32 px</td>
-              <td class="ds-table__td">2.00 rem</td>
-              <td class="ds-table__td">Major section dividers, module separations</td>
-            </tr>
-            <tr>
-              <td class="ds-table__td"><code class="ds-meta">--ds-space-12</code></td>
-              <td class="ds-table__td">48 px</td>
-              <td class="ds-table__td">3.00 rem</td>
-              <td class="ds-table__td">Accessible touch target minimum floor, hero margins</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Section 4: Component Inventory & Interaction Gallery -->
-    <section class="section" aria-labelledby="heading-components">
-      <h2 id="heading-components" class="ds-section-title">4. Complete Component Inventory & Interaction States</h2>
-      <p class="ds-supporting">
-        Every interactive control supports default, hover, focus-visible, active, disabled, loading, and error states.
-      </p>
-
-      <div class="ds-stack">
-        <!-- 1 & 2: Buttons & Icon Buttons -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">1 &amp; 2. Buttons &amp; Icon Buttons</h3>
-            <span class="ds-badge ds-badge--neutral">48px Touch Targets</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div class="ds-cluster">
-              <button type="button" class="ds-btn ds-btn--primary">Primary Action</button>
-              <button type="button" class="ds-btn ds-btn--secondary">Secondary Action</button>
-              <button type="button" class="ds-btn ds-btn--tertiary">Tertiary Action</button>
-              <button type="button" class="ds-btn ds-btn--danger">Danger Action</button>
-              <button type="button" class="ds-btn ds-btn--ghost">Ghost Action</button>
-              <button type="button" class="ds-btn ds-btn--primary ds-btn--loading" aria-label="Loading action">Loading</button>
-              <button type="button" class="ds-btn ds-btn--primary" disabled>Disabled</button>
-            </div>
-            <div class="ds-cluster">
-              <button type="button" class="ds-btn-icon" aria-label="Search identities">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              </button>
-              <button type="button" class="ds-btn-icon" aria-label="Audio feedback settings">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-              </button>
-              <button type="button" class="ds-btn-icon" aria-label="Download backup archive">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              </button>
-              <button type="button" class="ds-btn-icon" disabled aria-label="Disabled action">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
-              </button>
-            </div>
-          </div>
-        </article>
-
-        <!-- 3, 4 & 5: Inputs, Selects & Search Fields -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">3, 4 &amp; 5. Inputs, Select Controls &amp; Search Fields</h3>
-            <span class="ds-badge ds-badge--neutral">Forms &amp; Filters</span>
-          </div>
-          <div class="ds-card__body">
-            <div class="ds-grid ds-grid--3col">
-              <div class="ds-input-group">
-                <label for="demo-input-name" class="ds-label">Full Name</label>
-                <input type="text" id="demo-input-name" class="ds-input" placeholder="e.g. Astrid Lindgren">
-              </div>
-
-              <div class="ds-input-group">
-                <label for="demo-select-role" class="ds-label">Profile Category</label>
-                <select id="demo-select-role" class="ds-select">
-                  <option value="standard">Standard Member</option>
-                  <option value="guest">Guest / Visitor</option>
-                  <option value="caregiver">Caregiver / Nurse</option>
-                </select>
-              </div>
-
-              <div class="ds-input-group">
-                <label for="demo-search-field" class="ds-label">Search Identity Catalog</label>
-                <div class="ds-search">
-                  <svg class="ds-search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                  <input type="search" id="demo-search-field" class="ds-search__input" placeholder="Search by name...">
-                  <button type="button" class="ds-search__clear" aria-label="Clear search input">&times;</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Error State Example -->
-            <div class="ds-input-group">
-              <label for="demo-input-error" class="ds-label">Identity ID (Validation Error State)</label>
-              <input type="text" id="demo-input-error" class="ds-input ds-input--error" value="INVALID_CHAR#$@" aria-invalid="true" aria-describedby="demo-error-desc">
-              <span id="demo-error-desc" class="ds-inline-error">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                Identifier may only contain alphanumeric characters and hyphens.
-              </span>
-            </div>
-          </div>
-        </article>
-
-        <!-- 6 & 7: Cards & Metric Cards -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">6 &amp; 7. Cards &amp; Metric Telemetry Cards</h3>
-            <span class="ds-badge ds-badge--neutral">Surface Layouts</span>
-          </div>
-          <div class="ds-card__body">
-            <div class="ds-grid ds-grid--4col">
-              <div class="ds-metric-card">
-                <p class="ds-metric-card__label">Active Persons</p>
-                <p class="ds-metric-card__value">14</p>
-                <span class="ds-metric-card__trend ds-metric-card__trend--up">+2 this week</span>
-                <p class="ds-metric-card__desc">Enrolled facial profiles in biometric database.</p>
-              </div>
-
-              <div class="ds-metric-card">
-                <p class="ds-metric-card__label">Model Latency</p>
-                <p class="ds-metric-card__value">42 ms</p>
-                <span class="ds-metric-card__trend ds-metric-card__trend--up">Optimal</span>
-                <p class="ds-metric-card__desc">YuNet detector + SFace recognizer runtime.</p>
-              </div>
-
-              <div class="ds-metric-card">
-                <p class="ds-metric-card__label">Recognized Today</p>
-                <p class="ds-metric-card__value">88.5%</p>
-                <span class="ds-metric-card__trend ds-metric-card__trend--up">+4.1%</span>
-                <p class="ds-metric-card__desc">Percentage of frames matched to known identities.</p>
-              </div>
-
-              <div class="ds-metric-card">
-                <p class="ds-metric-card__label">Audit Events</p>
-                <p class="ds-metric-card__value">128</p>
-                <span class="ds-metric-card__trend ds-metric-card__trend--down">Logged</span>
-                <p class="ds-metric-card__desc">Verifiable privacy compliance audit entries.</p>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- 8: Tables -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">8. Data Tables</h3>
-            <span class="ds-badge ds-badge--neutral">Structured Telemetry</span>
-          </div>
-          <div class="ds-card__body">
-            <div class="ds-table-container">
-              <table class="ds-table ds-table--striped ds-table--hoverable">
-                <thead>
-                  <tr>
-                    <th class="ds-table__th">Identity</th>
-                    <th class="ds-table__th">Profile Type</th>
-                    <th class="ds-table__th">Status</th>
-                    <th class="ds-table__th">Observed Expression Estimate</th>
-                    <th class="ds-table__th ds-table__cell--numeric">Certainty</th>
-                    <th class="ds-table__th ds-table__cell--numeric">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="ds-table__td"><strong>Alice Smith</strong></td>
-                    <td class="ds-table__td">Standard</td>
-                    <td class="ds-table__td">
-                      <span class="ds-status-indicator ds-status-indicator--online">
-                        <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-                        Active
-                      </span>
-                    </td>
-                    <td class="ds-table__td"><span class="ds-badge ds-badge--success">Warm smile</span></td>
-                    <td class="ds-table__td ds-table__cell--numeric">94.2%</td>
-                    <td class="ds-table__td ds-table__cell--numeric">
-                      <button type="button" class="ds-btn ds-btn--sm ds-btn--secondary">View Dossier</button>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="ds-table__td"><strong>Bjorn Einar</strong></td>
-                    <td class="ds-table__td">Visitor</td>
-                    <td class="ds-table__td">
-                      <span class="ds-status-indicator ds-status-indicator--offline">
-                        <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-                        Offline
-                      </span>
-                    </td>
-                    <td class="ds-table__td"><span class="ds-badge ds-badge--neutral">Neutral</span></td>
-                    <td class="ds-table__td ds-table__cell--numeric">88.0%</td>
-                    <td class="ds-table__td ds-table__cell--numeric">
-                      <button type="button" class="ds-btn ds-btn--sm ds-btn--secondary">View Dossier</button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </article>
-
-        <!-- 9 & 10: Badges & Status Indicators -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">9 &amp; 10. Badges &amp; Status Indicators</h3>
-            <span class="ds-badge ds-badge--neutral">Pastel Badges</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div class="ds-cluster">
-              <span class="ds-badge ds-badge--neutral">Neutral Slate</span>
-              <span class="ds-badge ds-badge--success">Verified Match</span>
-              <span class="ds-badge ds-badge--warning">Low Lighting</span>
-              <span class="ds-badge ds-badge--error">Recognition Blocked</span>
-              <span class="ds-badge ds-badge--info">Audit Record</span>
-              <span class="ds-badge ds-badge--accent">Caregiver Admin</span>
-            </div>
-            <div class="ds-cluster">
-              <span class="ds-status-indicator ds-status-indicator--online">
-                <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-                Camera Live
-              </span>
-              <span class="ds-status-indicator ds-status-indicator--busy">
-                <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-                Processing Frame
-              </span>
-              <span class="ds-status-indicator ds-status-indicator--warning">
-                <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-                Attention Required
-              </span>
-              <span class="ds-status-indicator ds-status-indicator--offline">
-                <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-                Camera Standby
-              </span>
-            </div>
-          </div>
-        </article>
-
-        <!-- 11, 12 & 13: Tabs, Dropdowns & Tooltips -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">11, 12 &amp; 13. Tabs, Dropdowns &amp; Tooltips</h3>
-            <span class="ds-badge ds-badge--neutral">Navigation &amp; Overlays</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <!-- Tabs Component -->
-            <div class="ds-tabs">
-              <div class="ds-tablist" role="tablist" aria-label="Showcase feature tabs">
-                <button type="button" class="ds-tab" role="tab" aria-selected="true" id="tab-overview">Overview</button>
-                <button type="button" class="ds-tab" role="tab" aria-selected="false" id="tab-biometrics">Biometrics</button>
-                <button type="button" class="ds-tab" role="tab" aria-selected="false" id="tab-audio">Spatial Audio</button>
-              </div>
-              <div class="ds-tabpanel" role="tabpanel" aria-labelledby="tab-overview">
-                <p class="ds-body">Overview panel content demonstrating clean accessible tab switching with WAI-ARIA roles.</p>
-              </div>
-            </div>
-
-            <div class="ds-cluster">
-              <!-- Dropdown Component -->
-              <div class="ds-dropdown">
-                <button type="button" class="ds-btn ds-btn--secondary" aria-haspopup="true" aria-expanded="false">
-                  Filter Profiles
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                </button>
-              </div>
-
-              <!-- Tooltip Component -->
-              <div class="ds-tooltip">
-                <button type="button" class="ds-btn ds-btn--ghost" data-ds-tooltip="Privacy encrypted via AES-GCM">
-                  Hover for Privacy Spec
-                </button>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- 14 & 15: Modal & Confirmation Dialog -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">14 &amp; 15. Modals &amp; Confirmation Dialogs</h3>
-            <span class="ds-badge ds-badge--neutral">Accessible Dialogs</span>
-          </div>
-          <div class="ds-card__body">
-            <!-- Inline rendered modal anatomy -->
-            <div class="ds-modal ds-dialog ds-dialog--danger">
-              <div class="ds-modal__header">
-                <div>
-                  <div class="ds-dialog__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                  </div>
-                  <h3 class="ds-card-title">Delete Identity Dossier?</h3>
-                </div>
-              </div>
-              <div class="ds-modal__body">
-                <p class="ds-body">
-                  Are you sure you want to permanently delete this enrolled facial profile? All associated reference embeddings
-                  will be irrecoverably purged.
-                </p>
-              </div>
-              <div class="ds-modal__footer">
-                <button type="button" class="ds-btn ds-btn--secondary">Cancel (Default)</button>
-                <button type="button" class="ds-btn ds-btn--danger">Delete Permanently</button>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- 16: Toast Notifications -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">16. Toast Notifications</h3>
-            <span class="ds-badge ds-badge--neutral">Live Feedback</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <div class="ds-toast ds-toast--success" role="status">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--ds-success)" stroke-width="2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              <div>
-                <strong>Identity Registered:</strong> Reference photos encrypted and saved successfully.
-              </div>
-              <button type="button" class="ds-toast__close" aria-label="Dismiss toast">&times;</button>
-            </div>
-
-            <div class="ds-toast ds-toast--warning" role="status">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--ds-warning)" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-              <div>
-                <strong>Low Illumination:</strong> Ambient lighting is below threshold for optimal recognition.
-              </div>
-              <button type="button" class="ds-toast__close" aria-label="Dismiss toast">&times;</button>
-            </div>
-          </div>
-        </article>
-
-        <!-- 17 & 18: Empty States & Loading States -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">17 &amp; 18. Empty States &amp; Loading States</h3>
-            <span class="ds-badge ds-badge--neutral">State Placeholders</span>
-          </div>
-          <div class="ds-card__body">
-            <div class="ds-grid ds-grid--2col">
-              <!-- Empty State -->
-              <div class="ds-empty-state">
-                <div class="ds-empty-state__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                </div>
-                <h3 class="ds-empty-state__title">No Matches Found</h3>
-                <p class="ds-empty-state__desc">
-                  No registered identity matches your query. Try broadening your filter or enroll a new person.
-                </p>
-                <button type="button" class="ds-btn ds-btn--primary">Enroll Person</button>
-              </div>
-
-              <!-- Loading Skeleton -->
-              <div class="ds-card ds-card--flat">
-                <div class="ds-card__body ds-stack">
-                  <div class="ds-cluster">
-                    <div class="ds-skeleton ds-skeleton--circle" aria-hidden="true"></div>
-                    <div class="ds-stack ds-flex-1">
-                      <div class="ds-skeleton ds-skeleton--text ds-w-60" aria-hidden="true"></div>
-                      <div class="ds-skeleton ds-skeleton--text ds-w-40" aria-hidden="true"></div>
-                    </div>
-                  </div>
-                  <div class="ds-skeleton ds-skeleton--rect" aria-hidden="true"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <!-- 19, 20 & 21: Error States, Pagination & Breadcrumbs -->
-        <article class="ds-card">
-          <div class="ds-card__header">
-            <h3 class="ds-card-title">19, 20 &amp; 21. Error Banners, Pagination &amp; Breadcrumbs</h3>
-            <span class="ds-badge ds-badge--neutral">System Navigation</span>
-          </div>
-          <div class="ds-card__body ds-stack">
-            <!-- Error Banner (#19) -->
-            <div class="ds-alert-banner" role="alert">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-              <div>
-                <strong>Camera Access Blocked:</strong> Video stream permission was denied by the browser. Check your site permissions in the URL bar to enable face recognition.
-              </div>
-            </div>
-
-            <!-- Pagination (#20) -->
-            <nav class="ds-pagination" aria-label="Pagination Navigation">
-              <span class="ds-pagination__info">Showing 1 to 10 of 42 audit records</span>
-              <ul class="ds-pagination__list">
-                <li><button type="button" class="ds-btn ds-btn--sm ds-btn--secondary" disabled aria-label="Previous page">Prev</button></li>
-                <li><button type="button" class="ds-pagination__page" aria-current="page" aria-label="Page 1">1</button></li>
-                <li><button type="button" class="ds-pagination__page" aria-label="Page 2">2</button></li>
-                <li><button type="button" class="ds-pagination__page" aria-label="Page 3">3</button></li>
-                <li><button type="button" class="ds-btn ds-btn--sm ds-btn--secondary" aria-label="Next page">Next</button></li>
-              </ul>
-            </nav>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Section 5: Accessibility Specifications -->
-    <section class="section" aria-labelledby="heading-a11y-specs">
-      <h2 id="heading-a11y-specs" class="ds-section-title">5. Universal Accessibility Specifications</h2>
-      <div class="ds-card">
-        <div class="ds-card__body">
-          <div class="ds-grid ds-grid--3col">
-            <div>
-              <p class="ds-h4">WCAG 2.2 SC 2.5.8 (Touch Targets)</p>
-              <p class="ds-body">All interactive elements have a strict minimum bounding box of <strong>48 x 48 px</strong>.</p>
-            </div>
-            <div>
-              <p class="ds-h4">WCAG 2.2 SC 2.4.11 &amp; 2.4.13 (Focus)</p>
-              <p class="ds-body">Dual-contour focus ring with 2px solid accent and 4px semi-transparent outer halo.</p>
-            </div>
-            <div>
-              <p class="ds-h4">Windows High Contrast Mode</p>
-              <p class="ds-body">Full <code>@media (forced-colors: active)</code> system color bindings (CanvasText, ButtonText, Highlight).</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+<section class="ds-section" aria-labelledby="brand-title">
+  <h2 id="brand-title">AARVI Brand Identity</h2>
+  <div class="panel ds-demo">
+    {{ brand_mark('ds-brand-mark') }}
+    <div class="stack stack--sm">
+      <p class="welcome__title"><span class="brand-product-title">AARVI</span></p>
+      <p class="text-2">A smarter way to see the world.</p>
+      <p class="muted text-sm">Logo files: <code>img/aarvi-logo.svg</code>, <code>img/aarvi-mark.svg</code></p>
+      <img src="{{ url_for('static', filename='img/aarvi-logo.svg') }}" alt="AARVI logo" class="ds-logo-file" width="220" height="64" />
+    </div>
   </div>
-</main>
+</section>
+
+<section class="ds-section" aria-labelledby="colour-title">
+  <h2 id="colour-title">Colour</h2>
+  <ul class="swatch-grid" role="list">
+    {% for name, hex, token, use in palette %}
+    <li class="swatch">
+      <div class="swatch__chip swatch__chip--{{ loop.index }}" aria-hidden="true"></div>
+      <div class="swatch__meta"><span><strong>{{ name }}:</strong> {{ hex }}</span><code>{{ token }}</code><span class="muted">{{ use }}</span></div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted text-sm ds-note">Dark theme values shown. Light and high-contrast themes redefine the same tokens; see design.md.</p>
+</section>
+
+<section class="ds-section" aria-labelledby="type-title">
+  <h2 id="type-title">Typography</h2>
+  <div class="panel panel__body">
+    <div class="type-row"><span class="ds-type ds-type--4xl">Display 48</span><code>--text-4xl · 650</code></div>
+    <div class="type-row"><span class="ds-type ds-type--3xl">Page title 36</span><code>--text-3xl · 600</code></div>
+    <div class="type-row"><span class="ds-type ds-type--xl">Section 22</span><code>--text-xl · 600</code></div>
+    <div class="type-row"><span class="ds-type ds-type--md">Reading body 16. Clear, calm sentences.</span><code>--text-md · 400</code></div>
+    <div class="type-row"><span>UI body 15. Labels, controls and tables.</span><code>--text-base · 400</code></div>
+    <div class="type-row"><span class="eyebrow">Eyebrow · Geist Mono 12</span><code>--font-mono</code></div>
+  </div>
+</section>
+
+<section class="ds-section" aria-labelledby="components-title">
+  <h2 id="components-title">Components</h2>
+  <div class="panel">
+    <div class="ds-demo">
+      <button type="button" class="btn btn--primary">{{ icon('scan-line') }}Primary</button>
+      <button type="button" class="btn btn--secondary">Secondary</button>
+      <button type="button" class="btn btn--ghost">Ghost</button>
+      <button type="button" class="btn btn--danger">{{ icon('trash') }}Danger</button>
+      <button type="button" class="btn btn--primary" disabled>Disabled</button>
+      <button type="button" class="icon-btn icon-btn--bordered" aria-label="Icon button">{{ icon('search') }}</button>
+    </div>
+    <hr class="divider" />
+    <div class="ds-demo">
+      <span class="badge badge--success">Known</span>
+      <span class="badge badge--warning">Unknown</span>
+      <span class="badge badge--danger">Error</span>
+      <span class="badge badge--accent">Live</span>
+      <span class="badge badge--neutral">Neutral</span>
+    </div>
+    <hr class="divider" />
+    <div class="ds-demo">
+      <div class="field">
+        <label class="field__label" for="ds-input">Text input</label>
+        <input class="input" id="ds-input" placeholder="Placeholder" />
+      </div>
+      <div class="field">
+        <label class="field__label" for="ds-select">Select</label>
+        <select class="select" id="ds-select"><option>Option</option></select>
+      </div>
+      <label class="switch" for="ds-switch"><input type="checkbox" id="ds-switch" role="switch" checked /><span>Switch</span></label>
+      <div class="segmented" role="radiogroup" aria-label="Segmented example">
+        <label><input type="radio" name="ds-seg" checked><span>One</span></label>
+        <label><input type="radio" name="ds-seg"><span>Two</span></label>
+      </div>
+    </div>
+    <hr class="divider" />
+    <div class="ds-demo stack">
+      <p class="alert alert--success">{{ icon('circle-check') }}<span>Success alert with an icon, never colour alone.</span></p>
+      <p class="alert alert--danger">{{ icon('alert-triangle') }}<span>Error alert that says what went wrong and how to fix it.</span></p>
+    </div>
+  </div>
+</section>
+
+<section class="ds-section" aria-labelledby="icons-title">
+  <h2 id="icons-title">Icons (Lucide)</h2>
+  <div class="panel icon-grid">
+    {% for name in icons %}<div>{{ icon(name, 'icon--lg') }}<span>{{ name }}</span></div>{% endfor %}
+  </div>
+</section>
 {% endblock %}

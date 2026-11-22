@@ -1,114 +1,65 @@
 {% extends "base.html" %}
-{% block title %}Recognition History &bull; Activity Log{% endblock %}
+{% from "components/ui.html" import icon, page_header %}
+{% block title %}Recognition History{% endblock %}
+{% block crumb %}Recognition history{% endblock %}
 
 {% block content %}
-<div class="page recognition-history">
-  <!-- 1. Command Header & Actions -->
-  <header class="command-header ds-card ds-card--flat">
-    <div class="command-header__intro">
-      <div class="ds-cluster">
-        <h1 id="page-title" class="ds-page-title">Recognition History</h1>
-        <span class="ds-badge ds-badge--accent">
-          <span class="ds-status-indicator__dot" aria-hidden="true"></span>
-          Biometric Activity Log
-        </span>
-      </div>
-      <p class="lead ds-body">
-        Audit trail of recognized acquaintances and detected individuals over time with confidence metrics, expressions, and face thumbnails.
-      </p>
-    </div>
-    <div class="command-header__meta">
-      <div class="history-header-actions ds-cluster">
-        <a href="{{ url_for('api.export_history_csv') }}" id="export-csv-btn" class="btn btn--secondary ds-btn ds-btn--sm ds-btn--secondary" download>
-          <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span id="export-btn-label">Export CSV</span>
-        </a>
-        <button type="button" id="clear-logs-btn" class="btn btn--danger ds-btn ds-btn--sm ds-btn--danger">
-          <svg class="btn-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Clear History
-        </button>
-      </div>
-    </div>
-  </header>
+{% call page_header('Activity', 'Recognition history', 'Every sighting AARVI has recorded, with the match score, estimated expression and a small face thumbnail. Stored locally.', 'history') %}
+  <a href="{{ url_for('api.export_history_csv') }}" id="export-csv-btn" class="btn btn--secondary" download>{{ icon('download') }}<span id="export-btn-label">Export CSV</span></a>
+  <button type="button" id="clear-logs-btn" class="btn btn--danger">{{ icon('trash') }}Clear history</button>
+{% endcall %}
 
-  <!-- 2. Compact Telemetry Metrics Summary Grid -->
-  <section class="section history-stats-grid ds-grid ds-grid--4col" aria-label="Recognition statistics">
-    <div class="card stat-card ds-metric-card">
-      <span class="stat-card__label ds-metric-card__label">Total Recognitions</span>
-      <span id="stat-total-logs" class="stat-card__value ds-metric-card__value ds-metric-value">0</span>
-      <span class="stat-card__hint ds-metric-card__desc">Lifetime audit events</span>
-    </div>
-    <div class="card stat-card ds-metric-card">
-      <span class="stat-card__label ds-metric-card__label">Recognized Matches</span>
-      <span id="stat-recognized-count" class="stat-card__value text-success ds-metric-card__value ds-metric-value">0</span>
-      <span class="stat-card__hint ds-metric-card__desc">Known identity matches</span>
-    </div>
-    <div class="card stat-card ds-metric-card">
-      <span class="stat-card__label ds-metric-card__label">Unknown Faces</span>
-      <span id="stat-unknown-count" class="stat-card__value text-warning ds-metric-card__value ds-metric-value">0</span>
-      <span class="stat-card__hint ds-metric-card__desc">Unregistered detections</span>
-    </div>
-    <div class="card stat-card ds-metric-card">
-      <span class="stat-card__label ds-metric-card__label">Unique Persons</span>
-      <span id="stat-unique-persons" class="stat-card__value text-primary ds-metric-card__value ds-metric-value">0</span>
-      <span class="stat-card__hint ds-metric-card__desc">Distinct identities seen</span>
-    </div>
-  </section>
-
-  <!-- 3. Live Feedback Region -->
-  <div id="history-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
-    <div id="history-error" class="banner banner--error ds-alert ds-alert--danger" role="alert" hidden>
-      <span class="banner__icon" aria-hidden="true">&#9888;</span>
-      <span id="history-error-text"></span>
-    </div>
-    <div id="history-success" class="banner banner--success ds-alert ds-alert--success" role="status" hidden>
-      <span class="banner__icon" aria-hidden="true">&#10003;</span>
-      <span id="history-success-text"></span>
-    </div>
+<section class="panel metric-grid history-metrics" aria-label="Recognition summary">
+  <div class="metric">
+    <span class="metric__label">{{ icon('activity') }}Total sightings</span>
+    <span id="stat-total-logs" class="metric__value">0</span>
+    <span class="metric__meta">All recorded events</span>
   </div>
+  <div class="metric">
+    <span class="metric__label metric__label--known">{{ icon('user-check') }}Recognized</span>
+    <span id="stat-recognized-count" class="metric__value">0</span>
+    <span class="metric__meta">Matched a registered person</span>
+  </div>
+  <div class="metric">
+    <span class="metric__label metric__label--unknown">{{ icon('user-x') }}Not recognized</span>
+    <span id="stat-unknown-count" class="metric__value">0</span>
+    <span class="metric__meta">Faces with no registered match</span>
+  </div>
+  <div class="metric">
+    <span class="metric__label">{{ icon('users') }}Different people</span>
+    <span id="stat-unique-persons" class="metric__value">0</span>
+    <span class="metric__meta">Distinct registered people seen</span>
+  </div>
+</section>
 
-  <!-- 4. Search & Filter Controls Bar -->
-  <section class="card controls-bar history-controls ds-card ds-card--flat" aria-labelledby="filter-heading">
-    <h2 id="filter-heading" class="visually-hidden">Search and filter history</h2>
+<div id="history-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
+  <div id="history-error" class="alert alert--danger" role="alert" hidden>{{ icon('alert-triangle') }}<span id="history-error-text"></span></div>
+  <div id="history-success" class="alert alert--success" role="status" hidden>{{ icon('circle-check') }}<span id="history-success-text"></span></div>
+</div>
 
-    <div class="history-controls__group ds-cluster">
-      <!-- Search Input -->
-      <div class="search-box">
-        <label for="history-search" class="visually-hidden">Search by person name or visible expression</label>
-        <div class="search-input-wrapper">
-          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
-            <path d="M21 21l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-          <input
-            type="search"
-            id="history-search"
-            class="form-input search-input ds-input"
-            placeholder="Search by name or expression..."
-            autocomplete="off"
-          />
+<section class="panel panel--flush history-panel" aria-labelledby="table-heading">
+  <div class="history-filters">
+    <h2 id="table-heading" class="visually-hidden">Recognition events</h2>
+    <div class="toolbar">
+      <div class="toolbar__grow">
+        <label for="history-search" class="visually-hidden">Search by person name or expression</label>
+        <div class="input-group">
+          {{ icon('search', 'icon--sm') }}
+          <input type="search" id="history-search" class="input search-input" placeholder="Search name or expression…" autocomplete="off" />
         </div>
       </div>
-
-      <!-- Identity Filter Dropdown -->
-      <div class="filter-select-wrapper">
-        <label for="person-filter" class="visually-hidden">Filter by identity</label>
-        <select id="person-filter" class="form-input filter-select ds-select">
-          <option value="">All Identities</option>
-          <option value="recognized">Recognized Only</option>
-          <option value="unknown">Unknown Faces Only</option>
+      <div>
+        <label for="person-filter" class="visually-hidden">Filter by recognition result</label>
+        <select id="person-filter" class="select filter-select">
+          <option value="">Known and unknown</option>
+          <option value="recognized">Recognized only</option>
+          <option value="unknown">Not recognized only</option>
         </select>
       </div>
-
-      <!-- Expression Filter Dropdown -->
-      <div class="filter-select-wrapper">
+      <div>
         <label for="expression-filter" class="visually-hidden">Filter by estimated expression</label>
-        <select id="expression-filter" class="form-input filter-select ds-select">
-          <option value="">All Expressions</option>
+        <select id="expression-filter" class="select filter-select">
+          <option value="">All expressions</option>
           <option value="neutral">Neutral</option>
           <option value="happy">Happy</option>
           <option value="sad">Sad</option>
@@ -118,115 +69,82 @@
           <option value="anger">Anger</option>
         </select>
       </div>
-    </div>
-
-    <!-- Date Range & Quick Preset Filters -->
-    <div class="history-controls__dates ds-cluster">
-      <div class="date-input-group ds-input-group">
-        <label for="start-date" class="date-label ds-label">From</label>
-        <input type="date" id="start-date" class="form-input date-input ds-input" />
+      <div class="segmented segmented--buttons" role="group" aria-label="Layout" data-view-switch data-target="history-table" data-storage="ai_person_history_view" data-default="timeline">
+        <button type="button" data-view="timeline" aria-pressed="true" title="Timeline view">{{ icon('history', 'icon--sm') }}<span class="hide-sm">Timeline</span></button>
+        <button type="button" data-view="table" aria-pressed="false" title="Table view">{{ icon('list', 'icon--sm') }}<span class="hide-sm">Table</span></button>
       </div>
-      <div class="date-input-group ds-input-group">
-        <label for="end-date" class="date-label ds-label">To</label>
-        <input type="date" id="end-date" class="form-input date-input ds-input" />
+    </div>
+    <div class="toolbar toolbar--dates">
+      <div class="field field--inline">
+        <label for="start-date" class="field__label">From</label>
+        <input type="date" id="start-date" class="input date-input" />
       </div>
-
-      <!-- Quick Date Preset Buttons -->
-      <div class="quick-dates-group ds-cluster" role="group" aria-label="Quick date filters">
-        <button type="button" class="btn btn--sm btn--ghost ds-btn ds-btn--sm ds-btn--ghost is-active" data-quick-date="all">All</button>
-        <button type="button" class="btn btn--sm btn--ghost ds-btn ds-btn--sm ds-btn--ghost" data-quick-date="today">Today</button>
-        <button type="button" class="btn btn--sm btn--ghost ds-btn ds-btn--sm ds-btn--ghost" data-quick-date="week">Last 7d</button>
+      <div class="field field--inline">
+        <label for="end-date" class="field__label">To</label>
+        <input type="date" id="end-date" class="input date-input" />
       </div>
-
-      <button type="button" id="reset-filters-btn" class="btn btn--sm btn--ghost ds-btn ds-btn--sm ds-btn--secondary" title="Reset all search and date filters">
-        Reset
-      </button>
-    </div>
-  </section>
-
-  <!-- 5. History Log Table & Feed Card -->
-  <section class="card history-table-card ds-card ds-card--flat" aria-labelledby="table-heading">
-    <h2 id="table-heading" class="visually-hidden">Recognition events list</h2>
-
-    <!-- Loading State Indicator -->
-    <div id="history-loading" class="history-loading ds-empty-state" hidden>
-      <div class="ds-spinner" aria-hidden="true"></div>
-      <p class="ds-text-supporting">Loading historical recognition events...</p>
-    </div>
-
-    <!-- Responsive Table Container -->
-    <div class="table-responsive ds-table-container">
-      <table class="history-table ds-table ds-table--hoverable" id="history-table" aria-describedby="history-table-caption">
-        <caption id="history-table-caption" class="visually-hidden">Historical facial recognition occurrences</caption>
-        <thead>
-          <tr>
-            <th scope="col" class="th-thumb ds-table__th">Thumbnail</th>
-            <th scope="col" class="th-person ds-table__th">Person / Identity</th>
-            <th scope="col" class="th-time ds-table__th">Timestamp</th>
-            <th scope="col" class="th-conf ds-table__th">Confidence</th>
-            <th scope="col" class="th-expr ds-table__th">Observed Expression Estimate</th>
-            <th scope="col" class="th-actions ds-table__th ds-table__cell--numeric">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="history-table-body">
-          <!-- Dynamically populated via history.js -->
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Neutral Expression Terminology Disclaimer -->
-    <p class="hint hint--neutral ds-meta" id="expression-disclaimer">
-      Observed expressions are probabilistic visual estimates based on surface facial features and do not prove or represent an individual's actual emotional state.
-    </p>
-
-    <!-- Empty State (Shown when no logs match or 0 lifetime records) -->
-    <div id="history-empty-state" class="empty-state ds-empty-state" hidden>
-      <div class="empty-state__icon-wrap ds-empty-state__icon">
-        <svg class="empty-state__icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-          <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M24 14v10l6 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+      <div class="segmented segmented--buttons quick-dates-group" role="group" aria-label="Quick date filters">
+        <button type="button" class="is-active" data-quick-date="all">All time</button>
+        <button type="button" data-quick-date="today">Today</button>
+        <button type="button" data-quick-date="week">Last 7 days</button>
       </div>
-      <h3 id="empty-state-title" class="empty-state__title ds-empty-state__title">No Recognition Events Found</h3>
-      <p id="empty-state-desc" class="empty-state__desc ds-empty-state__desc">
-        No recognition occurrences match your current filters. Start recognition on the Dashboard to build up your local activity log.
-      </p>
-      <button type="button" id="empty-state-action-btn" class="ds-btn ds-btn--sm ds-btn--secondary" hidden>
-        Reset Filters
-      </button>
+      <button type="button" id="reset-filters-btn" class="btn btn--ghost btn--sm" title="Reset all filters">{{ icon('rotate-ccw', 'icon--sm') }}Reset</button>
     </div>
+  </div>
 
-    <!-- Table Pagination Controls -->
-    <footer class="history-pagination ds-pagination" id="history-pagination">
-      <span id="page-info" class="page-info ds-pagination__info" aria-live="polite">Showing 0 of 0 records</span>
-      <div class="pagination-buttons ds-cluster">
-        <button type="button" id="prev-page-btn" class="btn btn--sm btn--secondary ds-btn ds-btn--sm ds-btn--secondary" disabled>
-          &larr; Previous
-        </button>
-        <button type="button" id="next-page-btn" class="btn btn--sm btn--secondary ds-btn ds-btn--sm ds-btn--secondary" disabled>
-          Next &rarr;
-        </button>
-      </div>
-    </footer>
-  </section>
-</div>
+  <div id="history-loading" class="empty history-loading" hidden>
+    <span class="spinner" aria-hidden="true"></span>
+    <p class="muted">Loading recognition events…</p>
+  </div>
 
-<!-- Clear History Confirmation Modal -->
-<div id="clear-modal" class="modal-overlay ds-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title" hidden>
-  <div class="modal-card modal-card--danger ds-modal ds-modal--danger">
-    <div class="modal-header ds-modal__header">
-      <h3 id="clear-modal-title" class="ds-modal__title">Clear Recognition History</h3>
-      <button type="button" class="modal-close-btn ds-icon-btn ds-icon-btn--ghost" data-close-modal aria-label="Close dialog">&times;</button>
+  <div class="table-wrap">
+    <table class="table history-table is-view-timeline" id="history-table" aria-describedby="history-table-caption">
+      <caption id="history-table-caption" class="visually-hidden">Recognition events, newest first</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="th-thumb">Face</th>
+          <th scope="col" class="th-person">Person</th>
+          <th scope="col" class="th-time">Time</th>
+          <th scope="col" class="th-conf num">Match score</th>
+          <th scope="col" class="th-expr">Expression estimate</th>
+          <th scope="col" class="th-actions num">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="history-table-body"></tbody>
+    </table>
+  </div>
+
+  <div id="history-empty-state" class="empty" hidden>
+    <div class="empty__icon">{{ icon('history', 'icon--lg') }}</div>
+    <h3 id="empty-state-title" class="empty__title">No recognition events found</h3>
+    <p id="empty-state-desc" class="empty__text">No sightings match your filters. Start recognition in Live Vision to build your activity log.</p>
+    <button type="button" id="empty-state-action-btn" class="btn btn--secondary" hidden>Reset filters</button>
+  </div>
+
+  <footer class="history-pagination" id="history-pagination">
+    <span id="page-info" class="muted text-sm" aria-live="polite">Showing 0 of 0 records</span>
+    <div class="cluster">
+      <button type="button" id="prev-page-btn" class="btn btn--secondary btn--sm" disabled>{{ icon('chevron-left', 'icon--sm') }}Previous</button>
+      <button type="button" id="next-page-btn" class="btn btn--secondary btn--sm" disabled>Next{{ icon('chevron-right', 'icon--sm') }}</button>
     </div>
-    <div class="modal-body ds-modal__body">
-      <p class="ds-body">Are you sure you want to clear the entire recognition activity log?</p>
-      <p class="danger-warning ds-alert ds-alert--danger">
-        This will permanently remove all historical recognition events, confidence records, and captured thumbnails. Registered person profiles will remain intact.
-      </p>
+  </footer>
+</section>
+
+<p class="muted text-sm history-note" id="expression-disclaimer">Expression estimates are probabilistic readings of visible facial features. They don’t show how someone actually feels.</p>
+
+<div id="clear-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title" hidden>
+  <div class="modal-card modal-card--danger">
+    <div class="modal-header">
+      <h2 id="clear-modal-title" class="cluster">{{ icon('alert-triangle') }}Clear recognition history</h2>
+      <button type="button" class="modal-close-btn" data-close-modal aria-label="Close dialog">&times;</button>
     </div>
-    <div class="modal-actions ds-modal__footer">
-      <button type="button" class="btn btn--ghost ds-btn ds-btn--secondary" data-close-modal>Cancel</button>
-      <button type="button" id="confirm-clear-btn" class="btn btn--danger ds-btn ds-btn--danger">Clear All History</button>
+    <div class="modal-body stack">
+      <p>Clear the entire recognition log?</p>
+      <p class="alert alert--danger">{{ icon('trash') }}<span>This permanently removes every recorded sighting, its match score and thumbnail. Registered people are kept.</span></p>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn--ghost" data-close-modal>Cancel</button>
+      <button type="button" id="confirm-clear-btn" class="btn btn--danger">Clear all history</button>
     </div>
   </div>
 </div>
@@ -234,4 +152,5 @@
 
 {% block scripts %}
 <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/history.js') }}" defer></script>
+<script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/view_switch.js') }}" defer></script>
 {% endblock %}

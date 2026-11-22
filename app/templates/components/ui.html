@@ -1,0 +1,35 @@
+{#- AARVI UI macros. Import with: {% from "components/ui.html" import icon, page_header %} -#}
+
+{% macro icon(name, cls='') -%}
+<svg class="icon{% if cls %} {{ cls }}{% endif %}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons/lucide-sprite.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand_mark(cls='brand-lockup__mark') -%}
+<svg class="{{ cls }}" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+  <rect width="512" height="512" rx="128" fill="#0B1A2C"/>
+  <rect x="8" y="8" width="496" height="496" rx="120" fill="none" stroke="#48DDEB" stroke-opacity=".28" stroke-width="16"/>
+  <path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#48DDEB" stroke-width="30" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="58" fill="#45D6BC"/>
+  <circle cx="278" cy="234" r="16" fill="#0B1A2C"/>
+</svg>
+{%- endmacro %}
+
+{#- Page header: eyebrow + h1 + lead, with optional actions passed via {% call %}. -#}
+{% macro page_header(eyebrow, title, lead='', eyebrow_icon='', title_id='page-title') -%}
+<header class="page-header">
+  <div class="page-header__text">
+    <p class="page-header__eyebrow">{% if eyebrow_icon %}{{ icon(eyebrow_icon, 'icon--sm') }}{% endif %}{{ eyebrow }}</p>
+    <h1 id="{{ title_id }}" class="page-header__title">{{ title }}</h1>
+    {% if lead %}<p class="page-header__lead">{{ lead }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="page-header__actions">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+{% macro nav_item(endpoint, key, label, icon_name, active) -%}
+<li>
+  <a href="{{ url_for(endpoint) }}" class="nav-link{% if active == key %} is-active{% endif %}"{% if active == key %} aria-current="page"{% endif %} title="{{ label }}">
+    {{ icon(icon_name) }}<span class="nav-link__label">{{ label }}</span>
+  </a>
+</li>
+{%- endmacro %}

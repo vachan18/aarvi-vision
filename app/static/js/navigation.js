@@ -1,125 +1,114 @@
 /**
- * Mobile Navigation Drawer & Hamburger Toggle Module ([A8] Issue #10)
- * Provides animated mobile hamburger menu, slide-out drawer, overlay backdrop,
- * keyboard accessibility (ESC to close, focus trapping), and background scroll lock.
+ * navigation.js - AARVI application shell navigation.
+ *
+ * Desktop (>= 1024px): the sidebar is a persistent rail that collapses to
+ * icons; the choice is stored in localStorage (ai_person_sidebar_collapsed)
+ * and applied before first paint by theme.js.
+ * Below 1024px: the same sidebar is an off-canvas drawer opened from the
+ * topbar menu button, with Escape to close, focus containment, scroll lock
+ * and focus restore.
  * Strict CSP compliant.
  */
 (function () {
   'use strict';
 
+  var COLLAPSE_KEY = 'ai_person_sidebar_collapsed';
+  var DESKTOP = window.matchMedia ? window.matchMedia('(min-width: 1024px)') : null;
+
+  function isDesktop() { return DESKTOP ? DESKTOP.matches : window.innerWidth >= 1024; }
+
   function initNavigation() {
+    var root = document.documentElement;
+    var sidebar = document.getElementById('app-sidebar');
     var toggleBtn = document.getElementById('nav-toggle');
-    var drawer = document.getElementById('mobile-nav-drawer');
-    var backdrop = document.getElementById('nav-backdrop');
+    var collapseBtn = document.getElementById('sidebar-collapse-btn');
     var closeBtn = document.getElementById('close-nav-drawer-btn');
+    var backdrop = document.getElementById('nav-backdrop');
+    if (!sidebar) return;
 
-    if (!toggleBtn || !drawer || !backdrop) {
-      return;
+    // ---- Desktop collapse ---------------------------------------------------
+    function syncCollapseButton() {
+      if (!collapseBtn) return;
+      var collapsed = root.getAttribute('data-sidebar') === 'collapsed';
+      var label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+      collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      collapseBtn.setAttribute('aria-label', label);
+      collapseBtn.setAttribute('title', label);
     }
 
-    var focusableSelectors = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
-
-    function isDrawerOpen() {
-      return toggleBtn.getAttribute('aria-expanded') === 'true';
+    function setCollapsed(collapsed) {
+      if (collapsed) root.setAttribute('data-sidebar', 'collapsed');
+      else root.removeAttribute('data-sidebar');
+      try { localStorage.setItem(COLLAPSE_KEY, collapsed ? 'true' : 'false'); } catch (e) { /* storage blocked */ }
+      syncCollapseButton();
     }
+
+    if (collapseBtn) {
+      collapseBtn.addEventListener('click', function () {
+        setCollapsed(root.getAttribute('data-sidebar') !== 'collapsed');
+      });
+    }
+    syncCollapseButton();
+
+    // ---- Mobile / tablet drawer ----------------------------------------------
+    var focusable = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]';
+
+    function isOpen() { return sidebar.classList.contains('is-open'); }
 
     function openDrawer() {
-      toggleBtn.setAttribute('aria-expanded', 'true');
-      toggleBtn.classList.add('is-active');
-      drawer.removeAttribute('hidden');
-      drawer.classList.add('is-open');
-      backdrop.classList.add('is-visible');
-      backdrop.removeAttribute('aria-hidden');
+      sidebar.classList.add('is-open');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+      if (backdrop) { backdrop.classList.add('is-visible'); backdrop.removeAttribute('aria-hidden'); }
       document.body.classList.add('nav-drawer-open');
-
-      // Focus first interactive element in drawer
-      var focusable = drawer.querySelectorAll(focusableSelectors);
-      if (focusable.length > 0) {
-        focusable[0].focus();
-      }
+      var first = sidebar.querySelector('.nav-link.is-active') || sidebar.querySelector(focusable);
+      if (first) first.focus();
     }
 
     function closeDrawer(restoreFocus) {
-      toggleBtn.setAttribute('aria-expanded', 'false');
-      toggleBtn.classList.remove('is-active');
-      drawer.classList.remove('is-open');
-      drawer.setAttribute('hidden', '');
-      backdrop.classList.remove('is-visible');
-      backdrop.setAttribute('aria-hidden', 'true');
+      if (!isOpen()) return;
+      sidebar.classList.remove('is-open');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+      if (backdrop) { backdrop.classList.remove('is-visible'); backdrop.setAttribute('aria-hidden', 'true'); }
       document.body.classList.remove('nav-drawer-open');
-
-      if (restoreFocus !== false) {
-        toggleBtn.focus();
-      }
+      if (restoreFocus !== false && toggleBtn) toggleBtn.focus();
     }
 
+    // Kept for onboarding.js / shortcuts.js, which close the drawer before opening dialogs.
     window.closeMobileNavDrawer = closeDrawer;
 
-    toggleBtn.addEventListener('click', function (e) {
-      e.preventDefault();
-      if (isDrawerOpen()) {
-        closeDrawer();
-      } else {
-        openDrawer();
-      }
-    });
-
-    if (closeBtn) {
-      closeBtn.addEventListener('click', function (e) {
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function (e) {
         e.preventDefault();
-        closeDrawer();
+        if (isOpen()) closeDrawer(); else openDrawer();
       });
     }
+    if (closeBtn) closeBtn.addEventListener('click', function () { closeDrawer(); });
+    if (backdrop) backdrop.addEventListener('click', function () { closeDrawer(); });
 
-    backdrop.addEventListener('click', function () {
-      closeDrawer();
-    });
-
-    // Keyboard support: ESC to close and Focus Trapping
     document.addEventListener('keydown', function (e) {
-      if (!isDrawerOpen()) return;
-
-      if (e.key === 'Escape' || e.keyCode === 27) {
+      if (!isOpen() || isDesktop()) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         closeDrawer();
         return;
       }
-
-      if (e.key === 'Tab' || e.keyCode === 9) {
-        var focusables = drawer.querySelectorAll(focusableSelectors);
-        if (focusables.length === 0) return;
-
-        var firstEl = focusables[0];
-        var lastEl = focusables[focusables.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === firstEl) {
-            e.preventDefault();
-            lastEl.focus();
-          }
-        } else {
-          if (document.activeElement === lastEl) {
-            e.preventDefault();
-            firstEl.focus();
-          }
-        }
+      if (e.key === 'Tab') {
+        var items = sidebar.querySelectorAll(focusable);
+        if (!items.length) return;
+        var firstEl = items[0], lastEl = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+        else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
       }
     });
 
-    // Close on navigation link click
-    var drawerLinks = drawer.querySelectorAll('.nav-drawer__link');
-    for (var i = 0; i < drawerLinks.length; i++) {
-      drawerLinks[i].addEventListener('click', function () {
-        closeDrawer(false);
-      });
+    var links = sidebar.querySelectorAll('.nav-link');
+    for (var i = 0; i < links.length; i++) {
+      links[i].addEventListener('click', function () { if (!isDesktop()) closeDrawer(false); });
     }
 
-    // Auto close on viewport resize to desktop
-    window.addEventListener('resize', function () {
-      if (window.innerWidth >= 768 && isDrawerOpen()) {
-        closeDrawer(false);
-      }
-    });
+    function onBreakpoint() { if (isDesktop()) closeDrawer(false); }
+    if (DESKTOP && DESKTOP.addEventListener) DESKTOP.addEventListener('change', onBreakpoint);
+    else window.addEventListener('resize', onBreakpoint);
   }
 
   if (document.readyState === 'loading') {
@@ -128,4 +117,3 @@
     initNavigation();
   }
 })();
-

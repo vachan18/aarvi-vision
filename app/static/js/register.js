@@ -188,14 +188,14 @@
         if (stepStatus1) stepStatus1.textContent = 'Completed';
         if (step1Badge) {
           step1Badge.className = 'badge badge--success';
-          step1Badge.textContent = 'Step 1: Complete';
+          step1Badge.textContent = 'Step 1 of 3: complete';
         }
       } else {
         stepNav1.classList.remove('is-completed');
         if (stepStatus1) stepStatus1.textContent = !hasName ? 'Enter full name' : 'Consent confirmation required';
         if (step1Badge) {
           step1Badge.className = 'badge badge--neutral';
-          step1Badge.textContent = 'Step 1 of 2';
+          step1Badge.textContent = 'Step 1 of 3';
         }
       }
     }

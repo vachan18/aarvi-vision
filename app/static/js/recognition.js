@@ -106,6 +106,22 @@
     }
   }
 
+  // Speech speed and repeat cooldown are shared with the Voice & Accessibility page.
+  [[speechRateSelect, 'ai_person_speech_rate'], [speechCooldownSelect, 'ai_person_speech_cooldown']].forEach(function (pair) {
+    const select = pair[0];
+    const key = pair[1];
+    if (!select) return;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved && Array.prototype.some.call(select.options, function (o) { return o.value === saved; })) {
+        select.value = saved;
+      }
+    } catch (e) {}
+    select.addEventListener('change', function () {
+      try { localStorage.setItem(key, select.value); } catch (e) {}
+    });
+  });
+
   if (audioModeSelect) {
     audioModeSelect.value = audioMode;
     audioModeSelect.addEventListener('change', function () {

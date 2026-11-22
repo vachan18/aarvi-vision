@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import icon %}
 {% block title %}Error {{ code }}{% endblock %}
+{% block crumb %}Error {{ code }}{% endblock %}
 
 {% block content %}
-<div class="page page--narrow">
-  <h1>{{ name }}</h1>
-  <section class="card">
-    <p>{{ message }}</p>
-    <p><a class="btn btn--primary" href="{{ url_for('pages.dashboard') }}">Back to dashboard</a></p>
-  </section>
+<div class="panel empty state-page">
+  <div class="empty__icon">{{ icon('alert-triangle', 'icon--lg') }}</div>
+  <p class="eyebrow">Error {{ code }}</p>
+  <h1 class="empty__title">{{ name }}</h1>
+  <p class="empty__text">{{ message }}</p>
+  <a class="btn btn--primary" href="{{ url_for('pages.dashboard') }}">Back to dashboard</a>
 </div>
 {% endblock %}
