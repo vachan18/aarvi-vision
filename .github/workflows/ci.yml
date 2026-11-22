@@ -17,8 +17,8 @@ concurrency:
 env:
   # Same as the Dockerfile (python:3.15-slim) and render.yaml (PYTHON_VERSION 3.15.x), #164
   PYTHON_VERSION: "3.15"
-  # Matches the Dockerfile's frontend build stage (node:22-alpine)
-  NODE_VERSION: "22"
+  # Same as the Dockerfile's frontend build stage (node:26-alpine, Active LTS), #164
+  NODE_VERSION: "26"
 
 jobs:
   lint:

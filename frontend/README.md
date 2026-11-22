@@ -4,7 +4,7 @@ The new AARVI interface, built page by page under epic #138. Flask serves the pr
 
 ## Develop
 
-Requires Node `^20.19` or `>=22.12` (CI and Docker use 22).
+Requires Node `^20.19` or `>=22.12` (CI and Docker use 26, the Active LTS).
 
 ```bash
 # Terminal 1: the Flask app (API + classic pages), from the repository root
