@@ -147,7 +147,10 @@
   function isAdminDenied(resp) {
     if (resp.status !== 403) return Promise.resolve(false);
     return resp.clone().json()
-      .then(function (body) { return !!(body && body.error && body.error.code === 403); })
+      // A cross-site rejection ([H10] #146) is also a 403, but a passcode cannot fix it.
+      .then(function (body) {
+        return !!(body && body.error && body.error.code === 403 && body.error.reason !== 'csrf_failed');
+      })
       .catch(function () { return false; });
   }
 
