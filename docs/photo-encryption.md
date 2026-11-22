@@ -1,0 +1,73 @@
+# Face Photo Encryption Key
+
+Stored face photos in `data/faces/` are encrypted at rest with AES-256-GCM. This page explains where the key comes from, how to back it up, and how to rotate it.
+
+> **Back up the key.** Without it, no stored face photo can be decrypted. Embeddings in the database still work for recognition, but the photos cannot be viewed and *Recompute embeddings* cannot use them.
+
+## Where the key comes from
+
+The app checks these sources in order when it starts:
+
+| Order | Source | When it is used |
+|---|---|---|
+| 1 | `ENCRYPTION_KEY` environment variable | If it is set. Any string works; a random value is recommended. |
+| 2 | Startup fails | If `APP_ENV=production` and `ENCRYPTION_KEY` is unset. |
+| 3 | `DATA_DIR/.encryption_key` (default `data/.encryption_key`) | Otherwise. The file is generated once on first start, with permissions `0600`, and reused after that. |
+
+`SECRET_KEY` only signs sessions. Changing it, or leaving it unset so that it is random on every start, has no effect on photos.
+
+Generate an `ENCRYPTION_KEY`:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+The key file is git-ignored and docker-ignored, and the app refuses to create it inside `app/static/`. Backups exported from **Diagnostics** never contain the key; the manifest records only a non-secret `photo_key_id`.
+
+## Deployments
+
+- **Docker:** mount a volume on `/app/data` (`docker run -v iris-data:/app/data ...`). The photos and the generated key file then survive container restarts and image rebuilds. Alternatively, set `ENCRYPTION_KEY` with `-e`.
+- **Render and other hosts with ephemeral disks:** set `APP_ENV=production` and `ENCRYPTION_KEY` as secret environment variables, and attach a persistent disk at `data/`.
+- **Restoring a backup on another machine:** give the target instance the same `ENCRYPTION_KEY`, or copy the source's `data/.encryption_key`. If the keys differ, the restore succeeds but returns a `warning` naming the key id the photos need.
+
+## Commands
+
+Run these from the project root with the app **stopped**. A running server still holds the old key in memory and would keep writing photos with it.
+
+| Command | What it does |
+|---|---|
+| `flask --app run photos reencrypt` | Re-encrypts every photo that uses an older format or key to the current key. Safe to run repeatedly. Exits non-zero and lists any photo it cannot decrypt. |
+| `flask --app run photos rotate-key` (alias `flask --app run rotate-encryption-key`) | File-based key only: generates a new key, re-encrypts every photo, then removes the old key. Back up the new key file afterwards. |
+
+### Rotating an `ENCRYPTION_KEY` set in the environment
+
+1. Set `ENCRYPTION_KEY_PREVIOUS` to the current value and `ENCRYPTION_KEY` to a new value.
+2. Restart. Old photos stay readable through the previous key.
+3. Run `flask --app run photos reencrypt`.
+4. Remove `ENCRYPTION_KEY_PREVIOUS` and restart.
+
+Switching from the generated key file to `ENCRYPTION_KEY` needs no extra step. While the old key file exists it is used as a decrypt-only key, so run `photos reencrypt` once and then you can archive the file.
+
+If a file-based rotation is interrupted, `data/.encryption_key.previous` keeps the remaining photos readable. Run `photos reencrypt` to finish; it deletes the previous key file once every photo uses the new key.
+
+## Upgrading from the v1 format (before #75)
+
+Earlier versions derived the photo key from `ENCRYPTION_KEY`, or failing that `SECRET_KEY`, with plain SHA-256. Those files (header `AERGCM1`) are still readable while that same secret is configured. To convert them to the current format:
+
+```bash
+flask --app run photos reencrypt
+# If the old secret is no longer configured, pass it via the environment (keeps it out of shell history):
+LEGACY_ENCRYPTION_SECRET='<old SECRET_KEY or ENCRYPTION_KEY>' flask --app run photos reencrypt
+```
+
+Photos encrypted under a `SECRET_KEY` that was never set (random on each start) cannot be recovered. Re-register those people.
+
+On every start the app checks stored photos. It logs an **error** with a fix hint if the configured key cannot decrypt them, and a **warning** that suggests `photos reencrypt` when some photos still use an older format or key.
+
+## Format (v2)
+
+```
+"AERGCM2\0" (8 bytes) | key id (8) | nonce (12) | ciphertext + GCM tag (16)
+```
+
+The AES key and the key id are both derived from the secret with HKDF-SHA256, using different `info` labels. The header and key id are authenticated as associated data.

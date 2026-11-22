@@ -14,6 +14,8 @@ env/
 .env
 .env.*
 !.env.example
+# Persistent face-photo encryption key ([H1] #75): back it up, never commit it
+.encryption_key*
 
 # Privacy-sensitive data: never commit biometric data (used in later phases)
 instance/

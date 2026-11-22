@@ -413,7 +413,7 @@ The live app only sends a frame every 1.2 s, so the CPU stays far from saturated
 
 - **Local processing:** detection, recognition and expression analysis happen on the server you run. No frames, embeddings or speech go to third parties.
 - **Consent required:** a profile cannot be created without explicit consent, and the consent record is stored with it.
-- **Protected photos:** face photos live in `data/faces/` outside the web root, are served only through API endpoints with `Cache-Control: private, no-store`, and can be encrypted at rest (`ENCRYPTION_KEY`).
+- **Protected photos:** face photos live in `data/faces/` outside the web root, are served only through API endpoints with `Cache-Control: private, no-store`, and are encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`, independent of `SECRET_KEY`. **Back it up**: see [docs/photo-encryption.md](docs/photo-encryption.md).
 - **Full deletion:** deleting a person removes their database rows, embeddings and photo files.
 - **Retention:** history can be purged automatically after `DATA_RETENTION_DAYS`.
 - **Access control:** optional `API_KEY` for the API and `ADMIN_PASSCODE` for admin actions.
@@ -435,6 +435,7 @@ docker run -d -p 5000:5000 \
   -v iris-data:/app/data \
   --name iris ai-person-recognition
 ```
+The `iris-data` volume keeps photos and the photo encryption key across restarts. For public deployments set `APP_ENV=production` and `ENCRYPTION_KEY` ([docs/photo-encryption.md](docs/photo-encryption.md)).
 
 The image runs Gunicorn (1 worker, 4 threads) as a non-root user. Mount `/app/data` as a volume, or registered people are lost when the container is replaced.
 
@@ -484,6 +485,7 @@ Rules for people and AI agents are in [CLAUDE.md](CLAUDE.md), with [AGENTS.md](A
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, API details, diagrams |
 | [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) | Test environment, benchmarks, threshold analysis, accessibility audit |
+| [docs/photo-encryption.md](docs/photo-encryption.md) | Photo encryption key: sources, backup, rotation, v1 migration |
 | [docs/eye-blink-detection.md](docs/eye-blink-detection.md) | How the optional blink detection works and its privacy rules |
 | [docs/mixpanel-modern.md](docs/mixpanel-modern.md) | Current visual design: tokens, type, spacing, components |
 | [docs/design.md](docs/design.md) / [design.md](design.md) | Accessibility and assistive-interaction design standards |
