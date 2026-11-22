@@ -15,6 +15,7 @@ Verifies:
 import io
 from app import create_app
 from app.config import TestingConfig
+import re
 
 
 def test_scenario_1_empty_directory(client):
@@ -26,12 +27,11 @@ def test_scenario_1_empty_directory(client):
     assert data["count"] == 0
     assert data["persons"] == []
 
-    # Check HTML contains Identity Library empty state and controls
     html_resp = client.get("/manage")
     assert html_resp.status_code == 200
     html = html_resp.get_data(as_text=True)
-    assert "Your directory starts here." in html
-    assert "Biometric Identity Library" in html
+    assert "Your people directory starts here" in html
+    assert re.search(r'<h1 id="page-title"[^>]*>Manage people</h1>', html)
     assert 'id="empty-state"' in html
     assert 'id="no-results-state"' in html
     assert 'id="loading-state"' in html

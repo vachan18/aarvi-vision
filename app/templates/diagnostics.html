@@ -7,7 +7,6 @@
 {% call page_header('Settings', 'System health', 'Model status, the server environment, stored data and maintenance tools. Processing happens in AARVI itself.', 'cpu') %}
   <span class="badge badge--neutral" id="overall-health-badge" role="status">Checking…</span>
 {% endcall %}
-<span class="visually-hidden">System Diagnostics</span>
 
 <div id="diagnostics-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
   <div id="diag-error" class="alert alert--danger" role="alert" hidden>{{ icon('alert-triangle') }}<span id="diag-error-text"></span></div>

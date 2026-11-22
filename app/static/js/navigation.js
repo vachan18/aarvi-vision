@@ -96,7 +96,10 @@
         var items = sidebar.querySelectorAll(focusable);
         if (!items.length) return;
         var firstEl = items[0], lastEl = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
+        // Focus can start outside the drawer (e.g. still on the menu button);
+        // pull it in instead of letting Tab reach the page behind the backdrop.
+        if (!sidebar.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? lastEl : firstEl).focus(); }
+        else if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
         else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
       }
     });

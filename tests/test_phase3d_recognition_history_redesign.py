@@ -44,25 +44,21 @@ def test_phase3d_history_page_composition_elements(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # 1. Header & Lead
-    assert "Recognition History" in html
-    assert 'id="page-title"' in html
-    assert "Biometric Activity Log" in html
+    # Header and actions
+    assert re.search(r'<h1 id="page-title"[^>]*>Recognition history</h1>', html)
     assert 'id="export-csv-btn"' in html
     assert 'id="export-btn-label"' in html
     assert 'id="clear-logs-btn"' in html
 
-    # 2. Summary Metric Cards
+    # Summary cards
     assert 'id="stat-total-logs"' in html
     assert 'id="stat-recognized-count"' in html
     assert 'id="stat-unknown-count"' in html
     assert 'id="stat-unique-persons"' in html
-    assert "Total Recognitions" in html
-    assert "Recognized Matches" in html
-    assert "Unknown Faces" in html
-    assert "Unique Persons" in html
+    for label in ("Total sightings", "Recognized", "Not recognized", "Different people"):
+        assert label in html
 
-    # 3. Filter Controls
+    # Filters
     assert 'id="history-search"' in html
     assert 'id="person-filter"' in html
     assert 'id="expression-filter"' in html
@@ -73,12 +69,14 @@ def test_phase3d_history_page_composition_elements(client):
     assert 'data-quick-date="all"' in html
     assert 'id="reset-filters-btn"' in html
 
-    # 4. History Table & Feedback
+    # Table with neutral expression wording
     assert 'id="history-table"' in html
     assert 'id="history-table-body"' in html
-    assert "Observed Expression Estimate" in html
-    assert "Observed expressions are probabilistic visual estimates based on surface facial features" in html
+    assert "Expression estimate" in html
     assert 'id="expression-disclaimer"' in html
+    assert "They don’t show how someone actually feels" in html
+
+    # Loading, empty and pagination states
     assert 'id="history-loading"' in html
     assert 'id="history-empty-state"' in html
     assert 'id="empty-state-title"' in html
@@ -89,7 +87,7 @@ def test_phase3d_history_page_composition_elements(client):
     assert 'id="prev-page-btn"' in html
     assert 'id="next-page-btn"' in html
 
-    # 5. Clear History Modal
+    # Clear-all confirmation dialog
     assert 'id="clear-modal"' in html
     assert 'id="clear-modal-title"' in html
     assert 'id="confirm-clear-btn"' in html

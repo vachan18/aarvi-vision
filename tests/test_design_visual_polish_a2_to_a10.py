@@ -20,17 +20,13 @@ def test_a2_favicon_svg_served(client):
 
 def test_a2_logo_in_all_templates(client):
     """All main views must render the AARVI brand mark and favicon tags."""
-    for path in ("/", "/register", "/manage", "/history", "/analytics"):
+    for path in ("/", "/live", "/register", "/manage", "/history", "/analytics"):
         html = client.get(path).get_data(as_text=True)
-
-        # Favicon and Touch Icon
         assert 'href="/static/icons/favicon.svg"' in html
         assert 'href="/static/icons/icon-192.png"' in html
-
-        # Brand Logo SVG elements
-        assert 'class="brand-logo"' in html
-        assert 'brand-logo__svg' in html
-        assert '<strong class="brand__name">AARVI</strong>' in html
+        assert 'class="brand-lockup"' in html
+        assert 'class="brand-lockup__mark"' in html
+        assert 'class="brand-lockup__name brand__name">AARVI</span>' in html
 
 
 def test_a2_logo_has_no_looping_animation():
@@ -110,9 +106,13 @@ def test_a5_manage_page_renders_skeleton_loading_container(client):
     """The /manage view must contain the skeleton loading container."""
     html = client.get("/manage").get_data(as_text=True)
     assert 'id="loading-state"' in html
-    assert 'loading-skeleton-container' in html
-    assert 'skeleton-grid' in html
-    assert 'skeleton-avatar' in html
+    assert 'class="person-skeleton"' in html
+    assert "person-skeleton__avatar" in html
+    assert "Loading registered profiles" in html
+
+    css = (STATIC / "css" / "aarvi.css").read_text(encoding="utf-8") + (STATIC / "css" / "aarvi-pages.css").read_text(encoding="utf-8")
+    assert ".skeleton" in css
+    assert ".person-skeleton" in css
 
 
 # ==============================================================================
@@ -121,20 +121,16 @@ def test_a5_manage_page_renders_skeleton_loading_container(client):
 
 def test_a6_empty_state_illustrations_markup_and_css(client):
     """styles.css and templates must render futuristic empty state SVG illustrations."""
-    css = (STATIC / "css" / "styles.css").read_text(encoding="utf-8")
-    assert ".empty-state--futuristic" in css
-    assert ".empty-state__illustration" in css
-    assert "@keyframes empty-state-float" in css
-    assert "@keyframes empty-pulse-anim" in css
-    assert "@keyframes empty-scan-beam" in css
+    css = (STATIC / "css" / "aarvi.css").read_text(encoding="utf-8")
+    assert ".empty {" in css
+    assert ".empty__icon" in css
+    assert ".empty__title" in css
 
     html = client.get("/manage").get_data(as_text=True)
-    assert 'empty-state--futuristic' in html
-    assert 'empty-state__illustration' in html
-    assert 'empty-state__svg' in html
-    assert 'empty-state__pulse' in html
-    assert 'empty-state__scan-line' in html
-    assert 'Register First Person' in html
+    assert 'id="empty-state" class="panel empty"' in html
+    assert 'class="empty__icon"' in html
+    assert "Your people directory starts here" in html
+    assert "Register first person" in html
 
 
 # ==============================================================================
@@ -168,21 +164,16 @@ def test_a7_recognition_js_uses_dynamic_expression_badge_class():
 
 def test_a8_navigation_drawer_markup(client):
     """All main views must include the hamburger button and mobile navigation drawer."""
-    for path in ("/", "/register", "/manage", "/history", "/analytics"):
+    # Below 1024px the sidebar itself becomes the off-canvas drawer.
+    for path in ("/", "/live", "/register", "/manage", "/history", "/analytics"):
         html = client.get(path).get_data(as_text=True)
-
-        # Hamburger toggle button
         assert 'id="nav-toggle"' in html
-        assert 'class="nav-toggle"' in html
-        assert 'aria-controls="mobile-nav-drawer"' in html
+        assert 'aria-controls="app-sidebar"' in html
         assert 'aria-expanded="false"' in html
-
-        # Drawer and Backdrop
         assert 'id="nav-backdrop"' in html
-        assert 'id="mobile-nav-drawer"' in html
-        assert 'class="nav-drawer"' in html
+        assert 'id="app-sidebar"' in html
         assert 'id="close-nav-drawer-btn"' in html
-        assert 'nav-drawer__link' in html
+        assert 'class="nav-link' in html
 
 
 def test_a8_navigation_js_script_and_features(client):
@@ -212,13 +203,11 @@ def test_a9_google_fonts_in_templates_and_csp(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    # Google fonts preconnect & stylesheet
     assert 'rel="preconnect" href="https://fonts.googleapis.com"' in html
     assert 'rel="preconnect" href="https://fonts.gstatic.com"' in html
-    assert "family=Plus+Jakarta+Sans" in html
+    assert "family=Geist:" in html
+    assert "family=Geist+Mono" in html
 
-    # CSP headers allow Google Fonts
     csp = resp.headers.get("Content-Security-Policy", "")
     assert "https://fonts.googleapis.com" in csp
     assert "https://fonts.gstatic.com" in csp

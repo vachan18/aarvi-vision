@@ -1110,12 +1110,18 @@ input[type="range"] { width: 100%; accent-color: var(--c-accent); }
 }
 .divider { height: 1px; background: var(--c-border); border: 0; margin: 0; }
 
-/* 5. Motion preferences ------------------------------------------------------ */
+/* 5. Motion preferences ------------------------------------------------------
+   Reduced motion turns transitions off rather than shortening them. Forcing
+   `transition-duration` on every element also gives elements that had no
+   transition an implicit `transition: all`, so descendants of the mobile drawer
+   kept a stale inherited `visibility: hidden` and could not take focus when it
+   opened. No script waits for `transitionend`; animations still end, so
+   `animationend` listeners keep working. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-property: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -1124,7 +1130,7 @@ html[data-motion="reduce"] *::before,
 html[data-motion="reduce"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition-property: none !important;
   scroll-behavior: auto !important;
 }
 

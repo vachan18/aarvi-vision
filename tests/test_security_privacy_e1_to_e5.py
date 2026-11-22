@@ -337,10 +337,10 @@ def test_e4_profile_page_displays_privacy_governance(client, dummy_face_jpeg, ap
     resp = client.get(f"/person/{pid}")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Privacy &amp; Data Governance" in html or "Privacy & Data Governance" in html
-    assert "Biometric Consent" in html
-    assert "Guest / Visitor" in html
-    assert "Export Consent Certificate" in html
+    assert "Privacy &amp; retention" in html
+    assert "<dt>Consent</dt>" in html
+    assert "Guest profile" in html
+    assert f'href="/api/persons/{pid}/consent"' in html and "Consent certificate" in html
 
 
 # ==============================================================================

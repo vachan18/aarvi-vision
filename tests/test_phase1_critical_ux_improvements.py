@@ -25,56 +25,53 @@ TEMPLATES_DIR = REPO_ROOT / "app" / "templates"
 def test_navigation_consistency_and_active_states(client):
     """All main views must render desktop and mobile navigation with consistent active states."""
     routes = [
-        ("/", "dashboard"),
-        ("/register", "register"),
-        ("/manage", "manage"),
-        ("/history", "history"),
-        ("/analytics", "analytics"),
+        ("/", "Dashboard"),
+        ("/live", "Live Vision"),
+        ("/register", "Register person"),
+        ("/manage", "Manage people"),
+        ("/history", "Recognition history"),
+        ("/analytics", "Analytics"),
     ]
-
-    for path, active_key in routes:
+    for path, active_label in routes:
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)
 
-        # 1. Desktop Nav & active indicators
-        assert '<nav aria-label="Main">' in html
-        assert 'class="nav__link is-active"' in html or 'class="nav__link is-active"' in html
-        assert 'aria-current="page"' in html
+        assert '<nav class="sidebar__nav" aria-label="Main">' in html
+        # Exactly one active link, and it is the current page.
+        active = re.findall(r'class="nav-link is-active" aria-current="page"[^>]*>.*?<span class="nav-link__label">([^<]+)</span>', html, re.S)
+        assert active == [active_label], (path, active)
 
-        # 2. Mobile Drawer Nav & active indicators
-        assert 'id="mobile-nav-drawer"' in html
+        # The sidebar doubles as the mobile drawer.
+        assert 'id="app-sidebar"' in html
         assert 'id="nav-backdrop"' in html
         assert 'id="nav-toggle"' in html
-        assert 'class="nav-drawer__link is-active"' in html
 
-        # 3. All navigation destinations present
-        for label in ("Dashboard", "Register Person", "Manage People", "History", "Analytics"):
+        for label in ("Dashboard", "Live Vision", "Register person", "Manage people", "Recognition history", "Analytics"):
             assert label in html
 
-        # 4. Skip link and main landmark
         assert 'class="skip-link"' in html
         assert 'id="main"' in html
 
 
 def test_navigation_clear_page_titles(client):
     """Every view must provide a clear, descriptive document title and page heading."""
-    routes_and_expected_titles = [
-        ("/", "AARVI Dashboard"),
-        ("/register", "Register Person"),
-        ("/manage", "Manage People"),
-        ("/history", "Recognition History"),
-        ("/analytics", "Analytics &amp; Insights Dashboard"),
+    routes = [
+        ("/", "AARVI Dashboard", None),
+        ("/live", "Live Vision", "Live Vision"),
+        ("/register", "Register Person", "Register a person"),
+        ("/manage", "Manage People", "Manage people"),
+        ("/history", "Recognition History", "Recognition history"),
+        ("/analytics", "AARVI Analytics", "Analytics"),
     ]
-
-    for path, expected_fragment in routes_and_expected_titles:
+    for path, title, h1 in routes:
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)
-
-        assert "<title>" in html
-        assert expected_fragment in html
+        assert f"<title>{title} | A smarter way to see the world</title>" in html
         assert "<h1" in html
+        if h1:
+            assert re.search(rf'<h1 id="page-title"[^>]*>{re.escape(h1)}</h1>', html), path
 
 
 # ==============================================================================
@@ -83,48 +80,47 @@ def test_navigation_clear_page_titles(client):
 
 def test_dashboard_operational_clarity_three_core_questions(client):
     """Dashboard must explicitly address the 3 core user questions: camera active, recognized identity, speech communicated."""
-    resp = client.get("/")
+    # The live camera workspace moved from the dashboard to /live.
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # Question 1: Is the camera active?
+    # Q1: Is the camera working?
     assert 'id="camera-status"' in html
     assert 'id="camera-placeholder"' in html
-    assert "Camera is offline" in html
+    assert "Camera is off" in html
     assert 'id="start-camera"' in html
     assert 'id="stop-camera"' in html
     assert 'id="camera-error"' in html
 
-    # Question 2: What has been recognized?
-    assert 'id="results-heading"' in html
-    assert "Recognition results" in html
+    # Q2: Who is in front of the camera?
+    assert re.search(r'<h2 id="results-heading"[^>]*>Recognition</h2>', html)
     assert 'id="result-person"' in html
     assert 'id="result-expression"' in html
     assert 'id="recognize-btn"' in html
     assert 'id="confidence-dial-container"' in html
 
-    # Question 3: Has the system communicated the result?
-    assert 'id="speech-heading"' in html
-    assert "Speech feedback" in html
+    # Q3: What is being announced?
+    assert re.search(r'<h2 id="speech-heading"[^>]*>Voice feedback</h2>', html)
     assert 'id="speech-status-badge"' in html
     assert 'id="latest-announcement-text"' in html
     assert 'id="repeat-speech-btn"' in html
     assert 'id="mute-speech-btn"' in html
 
+    # The dashboard links to Live Vision.
+    assert 'href="/live"' in client.get("/").get_data(as_text=True)
+
 
 def test_dashboard_neutral_expression_terminology_and_secondary_diagnostics(client):
     """Facial expressions must be phrased neutrally as estimates, and advanced diagnostics must be collapsible."""
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    # Neutral phrasing
-    assert "Observed Facial Expression" in html or "Facial Expression" in html
+    assert "Visible expression estimate" in html
     assert "Spoken announcements describe visible facial cues as probabilistic estimates" in html
-
-    # Advanced diagnostics must be secondary in collapsible <details>
-    assert '<details class="diagnostics-panel" id="diagnostics-details">' in html
-    assert "Technical Diagnostics" in html
+    assert "not proof of how someone feels" in html
+    assert '<details class="disclosure" id="diagnostics-details">' in html
+    assert "Technical details" in html
     assert 'id="result-similarity"' in html
     assert 'id="result-latency"' in html
 
@@ -139,25 +135,19 @@ def test_registration_progression_stepper_and_duplicate_warning(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # 2-Step Stepper
-    assert 'class="registration-stepper"' in html
-    assert 'id="step-nav-1"' in html
+    assert '<nav class="stepper" aria-label="Registration steps">' in html
+    assert 'id="step-nav-1"' in html and 'aria-current="step"' in html
     assert 'id="step-nav-2"' in html
-    assert "Step 1: Person Details &amp; Consent" in html
+    assert 'id="step-nav-3"' in html
+    assert "Details &amp; consent" in html
 
-    # Form Fields & Duplicate Warning
     assert 'id="person-name"' in html
     assert 'id="duplicate-warning-banner"' in html
     assert 'id="consent-checkbox"' in html
-    assert "Biometric Data &amp; Privacy Notice" in html
+    assert "Biometric data &amp; privacy" in html
 
-    # Multi-angle photo guidance slots
-    assert 'id="slot-card-0"' in html  # Frontal (0°)
-    assert 'id="slot-card-1"' in html  # Slight Left
-    assert 'id="slot-card-2"' in html  # Slight Right
-    assert 'id="slot-card-3"' in html  # Smile / Expression
-
-    # Camera Studio Modal & Viewfinder
+    for n in range(4):
+        assert f'id="slot-card-{n}"' in html
     assert 'id="camera-studio-modal"' in html
     assert 'id="snap-photo-btn"' in html
 
@@ -227,9 +217,8 @@ def test_history_neutral_expression_and_export_feedback(client):
     resp = client.get("/history")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    assert "Observed Expression Estimate" in html
-    assert "Observed expressions are probabilistic visual estimates based on surface facial features" in html
+    assert '<th scope="col" class="th-expr">Expression estimate</th>' in html
+    assert "Expression estimates are probabilistic readings of visible facial features" in html
     assert 'id="export-csv-btn"' in html
     assert 'id="history-table"' in html
     assert 'id="history-pagination"' in html
@@ -240,13 +229,13 @@ def test_analytics_neutral_terminology_and_metric_descriptions(client):
     resp = client.get("/analytics")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    assert "Observed Facial Expression Breakdown" in html
-    assert "facial-expression estimates" in html
-    assert "Observed expressions are probabilistic visual estimates based on surface facial features" in html
-    assert "Total facial scans processed today" in html
-    assert "Distinct individuals recognized in front of camera" in html
-    assert "Mean SFace cosine certainty across identified faces" in html
+    assert "Observed facial expression estimates" in html
+    assert "They don’t establish how a person feels" in html
+    assert "Recognition events today" in html
+    assert "People recognized today" in html
+    # The score label is honest about what is averaged.
+    assert "Average recorded score" in html
+    assert "match similarity or face-detection confidence" in html
     assert 'id="export-all-presence-btn"' in html
 
 

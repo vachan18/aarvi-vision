@@ -92,36 +92,37 @@ def test_dashboard_renders(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "<h1" in html and "AARVI" in html
-    assert '<html lang="en">' in html
+    assert re.search(r'<html lang="en"[\s>]', html)
     assert 'id="main"' in html and 'class="skip-link"' in html
 
 
-def test_dashboard_has_camera_controls_and_status_region(client):
-    html = client.get("/").get_data(as_text=True)
+def test_live_vision_has_camera_controls_and_status_region(client):
+    # The camera workspace moved from the dashboard to the dedicated /live page.
+    html = client.get("/live").get_data(as_text=True)
     assert 'id="start-camera"' in html and "Start camera" in html
     assert 'id="stop-camera"' in html and "Stop camera" in html
-    assert 'id="recognize-btn"' in html and "Recognize Face" in html
+    assert 'id="recognize-btn"' in html and "Recognize faces" in html
     assert 'id="camera-overlay"' in html
     assert re.search(r'id="camera-status"[^>]*role="status"', html)
     assert re.search(r'id="camera-error"[^>]*role="alert"', html)
     assert "<video" in html and 'aria-label="Live camera preview"' in html
     assert 'id="eye-blink-toggle"' in html
     assert re.search(r'id="eye-blink-status"[^>]*role="status"', html)
-    assert "blink counts remain in memory and are not saved" in html
+    assert "Blink counts stay in memory and are not saved" in html
     assert "js/eye_blink.js" in html
 
 
 def test_dashboard_navigation(client):
     html = client.get("/").get_data(as_text=True)
-    assert '<nav aria-label="Main">' in html
-    for label in ("Dashboard", "Register Person", "Manage People"):
+    assert re.search(r'<nav[^>]*aria-label="Main"', html)
+    for label in ("Dashboard", "Live Vision", "Register person", "Manage people"):
         assert label in html
     assert 'aria-current="page"' in html
 
 
-def test_dashboard_renders_active_modules(client):
-    html = client.get("/").get_data(as_text=True)
-    assert "Speech feedback" in html and "Recognition results" in html
+def test_live_vision_renders_active_modules(client):
+    html = client.get("/live").get_data(as_text=True)
+    assert "Voice feedback" in html and 'id="results-heading"' in html
     assert "mute-speech-btn" in html and "repeat-speech-btn" in html
 
 
@@ -129,12 +130,12 @@ def test_register_page_renders(client):
     resp = client.get("/register")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Register Person" in html
+    assert "Register a person" in html
     assert 'id="register-form"' in html
     assert 'id="person-name"' in html
     assert 'id="person-image"' in html
     assert 'id="consent-checkbox"' in html
-    assert "Biometric Data &amp; Privacy Notice" in html
+    assert "Biometric data &amp; privacy" in html
 
 
 def test_manage_page_renders(client):

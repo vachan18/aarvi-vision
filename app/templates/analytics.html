@@ -8,7 +8,6 @@
   <button type="button" class="btn btn--secondary" id="refresh-analytics-btn">{{ icon('refresh-cw') }}<span>Refresh</span></button>
   <a href="{{ url_for('api.analytics_presence_export') }}" class="btn btn--primary" id="export-all-presence-btn">{{ icon('download') }}<span>Export presence log</span></a>
 {% endcall %}
-<span class="visually-hidden">Analytics &amp; Insights Dashboard</span>
 
 <div id="analytics-feedback" class="feedback-region" aria-live="polite" aria-atomic="true">
   <div id="analytics-error" class="alert alert--danger" role="alert" hidden>{{ icon('alert-triangle') }}<span id="analytics-error-text"></span></div>
@@ -86,7 +85,7 @@
     <div class="panel__head">
       <div>
         <h2 id="expression-chart-heading" class="panel__title">Expression estimates</h2>
-        <p class="panel__subtitle">Observed facial expression estimates <span class="visually-hidden">Observed Expression Distribution Observed Facial Expression Breakdown</span></p>
+        <p class="panel__subtitle">Observed facial expression estimates</p>
       </div>
       <div class="segmented segmented--buttons range-selector-group" role="group" aria-label="Date range for expression estimates">
         <button type="button" class="range-btn" data-range="today" aria-pressed="false">Today</button>
@@ -108,13 +107,13 @@
       </div>
       <div class="expression-breakdown-list" id="expression-breakdown-list"></div>
     </div>
-    <p class="muted text-sm chart-panel__note" id="analytics-expression-disclaimer">Estimates of visible facial expressions from image features. They don’t establish how a person feels. <span class="visually-hidden">Observed expressions are probabilistic visual estimates based on surface facial features</span></p>
+    <p class="muted text-sm chart-panel__note" id="analytics-expression-disclaimer">Estimates of visible facial expressions from image features. They don’t establish how a person feels.</p>
   </section>
 
   <section class="panel chart-panel" aria-labelledby="latency-chart-heading">
     <div class="panel__head">
       <div>
-        <h2 id="latency-chart-heading" class="panel__title">Processing speed <span class="visually-hidden">Recognition Activity Trends System Latency Trends</span></h2>
+        <h2 id="latency-chart-heading" class="panel__title">Processing speed</h2>
         <p class="panel__subtitle">Time per recent scan, in milliseconds</p>
       </div>
       <div class="cluster">
@@ -157,7 +156,7 @@
 <section class="panel panel--flush presence-panel" aria-labelledby="presence-heading">
   <div class="panel__head">
     <div>
-      <h2 id="presence-heading" class="panel__title">Registered-person activity <span class="visually-hidden">Presence records by person Person Interaction Timeline &amp; Presence</span></h2>
+      <h2 id="presence-heading" class="panel__title">Registered-person activity</h2>
       <p class="panel__subtitle">Sightings per person, with last seen time and hourly pattern</p>
     </div>
     <div class="cluster">

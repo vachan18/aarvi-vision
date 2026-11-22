@@ -105,7 +105,10 @@
     });
     host.appendChild(chart);
 
-    var table = el('table', 'visually-hidden');
+    // Tables ignore width:1px, so a visually hidden <table> still widens the page on
+    // phones. Hide a wrapper instead; the table keeps its semantics for screen readers.
+    var tableWrap = el('div', 'visually-hidden');
+    var table = el('table');
     var cap = el('caption', null, 'Sightings per day, last 14 days');
     table.appendChild(cap);
     var head = el('tr');
@@ -122,7 +125,8 @@
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
-    host.appendChild(table);
+    tableWrap.appendChild(table);
+    host.appendChild(tableWrap);
 
     if (total > shown) {
       var note = $('trend-note');

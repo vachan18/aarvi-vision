@@ -248,17 +248,15 @@ def test_phase2_isolated_showcase_page_renders_and_respects_csp(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # Invariants: No inline styles, no un-nonced scripts, no inline event handlers
+    # Strict CSP
     assert "style=" not in html, "Strict CSP: zero inline style attributes permitted"
     assert not re.search(r"<script(?![^>]*\bsrc=)", html), "Strict CSP: zero inline un-nonced scripts"
     assert not re.search(r"\son\w+=", html), "Strict CSP: zero inline event handlers"
 
-    # Must contain sections for Colors, Typography, Spacing, and Components
+    # Sections of the showcase
     assert "AARVI Design System" in html
-    assert "Semantic Color Tokens &amp; Contrast Ratios" in html or "Semantic Color Tokens" in html
-    assert "Typographic Scale &amp; Hierarchy" in html or "Typographic Scale" in html
-    assert "Spacing System" in html
-    assert "Complete Component Inventory" in html
+    for heading in ("AARVI Brand Identity", "Colour", "Typography", "Components", "Icons (Lucide)"):
+        assert re.search(rf'<h2 id="[\w-]+">{re.escape(heading)}</h2>', html), heading
 
 
 # ==============================================================================

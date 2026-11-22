@@ -335,7 +335,7 @@ def test_analytics_html_page_rendering_and_csp(client):
     html = resp.get_data(as_text=True)
 
     # Core UI components
-    assert "Analytics &amp; Insights Dashboard" in html or "Analytics & Insights Dashboard" in html
+    assert re.search(r'<h1 id="page-title"[^>]*>Analytics</h1>', html)
     assert 'id="metric-total-recognitions"' in html
     assert 'id="metric-unique-people"' in html
     assert 'id="metric-avg-confidence"' in html
@@ -344,16 +344,13 @@ def test_analytics_html_page_rendering_and_csp(client):
     assert 'id="latency-trend-svg"' in html
     assert 'id="presence-table"' in html
 
-    # Script tag contains dynamic CSP nonce
+    # Strict CSP
     csp = resp.headers.get("Content-Security-Policy", "")
     nonce_match = re.search(r"'nonce-([A-Za-z0-9_\-]+)'", csp)
     assert nonce_match is not None
     nonce = nonce_match.group(1)
-
     assert f'nonce="{nonce}"' in html
     assert re.search(r'<script[^>]*src="/static/js/analytics\.js"[^>]*defer', html)
-
-    # Strict CSP: no inline script execution or style attributes
     assert not re.search(r"<script(?![^>]*\bsrc=)", html)
     assert "style=" not in html
     assert not re.search(r"\son\w+=", html)

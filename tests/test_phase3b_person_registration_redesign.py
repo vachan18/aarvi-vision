@@ -22,27 +22,22 @@ def test_phase3b_register_page_step1_personal_info_ui(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # Stepper Nav Step 1
     assert 'id="step-nav-1"' in html
-    assert "Step 1: Person Details &amp; Consent" in html or "Step 1: Person Details" in html
+    assert "Details &amp; consent" in html
+    assert '<h2 id="identity-heading" class="panel__title" tabindex="-1">Person details</h2>' in html
 
-    # Name input with required indicator
     assert 'id="person-name"' in html
     assert 'name="name"' in html
     assert 'required' in html
-    assert '<span class="required"' in html
-
-    # Duplicate warning banner
+    assert '<span class="field__required" aria-hidden="true">*</span>' in html
     assert 'id="duplicate-warning-banner"' in html
     assert 'id="duplicate-warning-text"' in html
 
-    # Biometric consent confirmation
     assert 'id="consent-checkbox"' in html
     assert 'name="consent"' in html
-    assert "Consent confirmation" in html
-    assert "Biometric Data &amp; Privacy Notice" in html
+    assert 'id="consent-error"' in html
+    assert "Biometric data &amp; privacy" in html
 
-    # Guest / Visitor retention policy
     assert 'id="guest-checkbox"' in html
     assert 'id="retention-days-container"' in html
     assert 'id="expires-in-days"' in html
@@ -54,27 +49,19 @@ def test_phase3b_register_page_step2_photo_enrollment_ui(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
-    # Stepper Nav Step 2
     assert 'id="step-nav-2"' in html
-    assert "Step 2: Reference Photos" in html
-
-    # Progress and coverage
+    assert '<h2 id="photo-heading" class="panel__title" tabindex="-1">Reference photos</h2>' in html
     assert 'id="coverage-badge"' in html
     assert 'id="enrollment-progress"' in html
     assert 'id="enrollment-progress-fill"' in html
-
-    # Multi-file batch dropzone
     assert 'id="upload-dropzone"' in html
     assert 'id="batch-upload-input"' in html
     assert 'id="chosen-filename"' in html
 
-    # 4 Guided Slots (Frontal, Left, Right, Expression)
-    assert 'id="slot-card-0"' in html and 'id="person-image"' in html and "Frontal (0°)" in html
-    assert 'id="slot-card-1"' in html and 'id="person-image-left"' in html and "Slight Left (~15°)" in html
-    assert 'id="slot-card-2"' in html and 'id="person-image-right"' in html and "Slight Right (~15°)" in html
-    assert 'id="slot-card-3"' in html and 'id="person-image-smile"' in html and "Smile / Expression" in html
+    for n, input_id, pose in ((0, "person-image", "Frontal"), (1, "person-image-left", "Slight left"),
+                              (2, "person-image-right", "Slight right"), (3, "person-image-smile", "Smile")):
+        assert f'id="slot-card-{n}"' in html and f'id="{input_id}"' in html and pose in html
 
-    # Webcam studio modal
     assert 'id="camera-studio-modal"' in html
     assert 'id="studio-camera-video"' in html
     assert 'id="cam-modal-title"' in html

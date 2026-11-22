@@ -25,23 +25,15 @@ def test_health_reports_all_phase5_capabilities_true(client):
 
 
 def test_dashboard_renders_phase5_speech_controls(client):
-    html = client.get("/").get_data(as_text=True)
-
-    # Core elements
+    html = client.get("/live").get_data(as_text=True)
     assert 'id="speech-heading"' in html
     assert 'id="speech-status-badge"' in html
     assert 'id="latest-announcement-text"' in html
-
-    # Action buttons
     assert 'id="mute-speech-btn"' in html
     assert 'aria-pressed="false"' in html
     assert 'id="repeat-speech-btn"' in html
-
-    # Settings selects
     assert 'id="speech-rate-select"' in html
     assert 'id="speech-cooldown-select"' in html
-
-    # Accessible aria attributes
     assert 'aria-labelledby="speech-heading"' in html
     assert "Spoken announcements describe visible facial cues as probabilistic estimates" in html
 

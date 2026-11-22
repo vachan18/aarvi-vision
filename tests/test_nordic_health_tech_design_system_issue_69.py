@@ -88,14 +88,12 @@ def test_phase1_windows_high_contrast_support():
 
 def test_phase1_theme_js_defaults_to_light_mode():
     """Verify theme.js uses light mode as the no-preference default."""
+    # Superseded by the AARVI redesign (#139): the app is dark-first, light is opt-in.
     js_file = STATIC_DIR / "js" / "theme.js"
     assert js_file.exists()
     code = js_file.read_text(encoding="utf-8")
-
-    # In getPreferredTheme, return 'light' as fallback
-    assert "return 'light';" in code
-    # __theme.get defaults to 'light'
-    assert "getAttribute('data-theme') || 'light'" in code
+    assert "return 'dark';" in code
+    assert "saved === 'system'" in code
 
 
 def test_phase1_mixpanel_palette_text_contrast():
@@ -189,14 +187,13 @@ def test_phase3_spatial_audio_directionality():
 
 def test_phase3_audio_mode_arbitration_in_dashboard(client):
     """Verify #audio-mode-select exists on the dashboard with Web Speech and ARIA options."""
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
     assert 'id="audio-mode-select"' in html
     assert 'value="webspeech"' in html
     assert 'value="aria"' in html
-    assert "Screen Reader Native (ARIA)" in html
+    assert "Screen reader announcements" in html
 
 
 def test_phase3_audio_arbitration_in_recognition_js():
@@ -266,14 +263,13 @@ def test_phase4_person_detail_dossier_test_audio(client):
     html = resp.get_data(as_text=True)
     assert 'id="people-grid"' in html
 
-    # Check person_detail.html template markup
     template_file = TEMPLATES_DIR / "person_detail.html"
     assert template_file.exists()
     tmpl = template_file.read_text(encoding="utf-8")
     assert 'id="test-pronounce-btn"' in tmpl
-    assert "Test Audio" in tmpl
+    assert "Hear name" in tmpl
+    assert 'aria-label="Test audio pronunciation for {{ person.name }}"' in tmpl
 
-    # Check person_detail.js script handler
     js_file = STATIC_DIR / "js" / "person_detail.js"
     assert js_file.exists()
     js_code = js_file.read_text(encoding="utf-8")

@@ -10,9 +10,9 @@
   var THEME_KEY = 'theme-preference';
 
   /**
-   * Determine preferred theme.
-   * Checks localStorage first, then the system preference, defaulting to light.
-   * @returns {'light' | 'dark'}
+   * Read the saved theme preference ('light', 'dark' or 'system').
+   * getPreferredTheme() is dark-first: with no saved choice it is defaulting to dark.
+   * @returns {'light' | 'dark' | 'system' | null}
    */
   function getSavedPreference() {
     try {
@@ -77,9 +77,11 @@
       var btn = toggles[i];
       var nextTheme = (theme === 'dark') ? 'light' : 'dark';
       var label = 'Switch to ' + nextTheme + ' theme';
+      // The label names the action, so the button must not also expose a pressed
+      // state ("Switch to light theme, not pressed" contradicts itself).
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
-      btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+      btn.removeAttribute('aria-pressed');
     }
   }
 

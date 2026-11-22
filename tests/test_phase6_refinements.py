@@ -19,15 +19,11 @@ def test_phase6_health_endpoint(client):
 
 def test_dashboard_contains_phase6_ui_elements(client):
     """Dashboard HTML renders all Phase 6 accessibility and reliability elements."""
-    resp = client.get("/")
+    resp = client.get("/live")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    # 1. Mode badge & processing indicator
     assert 'id="recognition-mode-badge"' in html
     assert 'id="processing-indicator"' in html
-
-    # 2. Multi-face breakdown container
     assert 'id="faces-detail-container"' in html
     assert 'id="faces-detail-list"' in html
 
