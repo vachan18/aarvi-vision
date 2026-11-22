@@ -30,7 +30,6 @@ Validates:
 """
 from pathlib import Path
 import re
-import pytest
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 

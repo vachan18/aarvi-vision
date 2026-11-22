@@ -2,11 +2,9 @@
 import base64
 import io
 import os
-import pytest
 
 from app.db import get_db
 from app.services.person_service import PersonService
-from app.services.recognition_service import RecognitionService
 
 
 def test_multi_photo_registration_multipart(client, sample_face_bytes, app):

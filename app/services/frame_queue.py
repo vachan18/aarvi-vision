@@ -3,7 +3,7 @@
 Implements bounded worker queue with latest-frame priority (conflation)
 that drops unstarted stale frames to keep recognition latency bounded.
 """
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import threading
 import time

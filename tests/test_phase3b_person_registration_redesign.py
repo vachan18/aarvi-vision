@@ -11,7 +11,6 @@ Validates:
 import io
 import re
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SAMPLE_FACE = REPO_ROOT / "tests" / "data" / "sample_face.jpg"

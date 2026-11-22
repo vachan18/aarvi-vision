@@ -1,7 +1,6 @@
 """Tests for Phase 6: UI/UX Refinement, Accessibility, and Reliability."""
 import re
 from pathlib import Path
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATIC = REPO_ROOT / "app" / "static"

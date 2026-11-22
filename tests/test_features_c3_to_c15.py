@@ -18,13 +18,10 @@ Covers:
 
 import io
 import json
-import os
 import zipfile
 import numpy as np
-import pytest
 
 from app.services.unknown_face_service import get_unknown_tracker
-from app.services.person_service import PersonService
 
 
 # ==============================================================================

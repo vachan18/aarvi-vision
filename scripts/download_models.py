@@ -30,8 +30,8 @@ def ensure_models() -> None:
                 url,
                 headers={"User-Agent": "Mozilla/5.0 (AI-Person-Recognition-Deployment)"},
             )
-            with urllib.request.urlopen(req, timeout=120) as resp, open(target_path, "wb") as out_f:
-                total = int(resp.headers.get("content-length", 0))
+            # URLs are hardcoded https:// OpenCV Zoo links, so no file:// or custom schemes.
+            with urllib.request.urlopen(req, timeout=120) as resp, open(target_path, "wb") as out_f:  # nosec B310
                 downloaded = 0
                 chunk_size = 64 * 1024
                 while True:

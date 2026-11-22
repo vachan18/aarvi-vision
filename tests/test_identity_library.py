@@ -13,8 +13,6 @@ Verifies:
 10. Template layout, accessibility attributes, and strict CSP compliance.
 """
 import io
-import os
-import pytest
 from app import create_app
 from app.config import TestingConfig
 
