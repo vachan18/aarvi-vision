@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/vachan18/aarvi-vision/actions/workflows/ci.yml"><img src="https://github.com/vachan18/aarvi-vision/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/vachan18/aarvi-vision/actions/workflows/security.yml"><img src="https://github.com/vachan18/aarvi-vision/actions/workflows/security.yml/badge.svg?branch=main" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
+  <img src="https://img.shields.io/badge/Python-3.15-blue.svg?logo=python&logoColor=white" alt="Python 3.15" />
   <img src="https://img.shields.io/badge/Flask-3.x-black.svg?logo=flask&logoColor=white" alt="Flask 3" />
   <img src="https://img.shields.io/badge/OpenCV-ONNX%20models-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
   <img src="https://img.shields.io/badge/Accessibility-WCAG%202.2%20AA-0F766E.svg" alt="WCAG 2.2 AA" />
@@ -145,7 +145,7 @@ More detail: [docs/architecture.md](docs/architecture.md) and [ADR 0001](docs/ad
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.12, Flask 3, SQLite, Gunicorn |
+| Backend | Python 3.15, Flask 3, SQLite, Gunicorn |
 | Computer vision | OpenCV (`opencv-python-headless`) with ONNX models, NumPy, Pillow |
 | Security | `cryptography` (AES-256-GCM), Flask-CORS |
 | Frontend (current) | Server-rendered Jinja templates, vanilla JavaScript, CSS design tokens |
@@ -159,7 +159,7 @@ Runtime minimums are in [requirements.txt](requirements.txt); dev tools are pinn
 
 ## 6. Installation
 
-**You need:** Python 3.12 (3.13 also works), a webcam for live use, and a current Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
+**You need:** Python 3.15 (the version CI, Docker and Render use; 3.13 also works), a webcam for live use, and a current Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
 
 ```bash
 git clone https://github.com/vachan18/aarvi-vision.git
