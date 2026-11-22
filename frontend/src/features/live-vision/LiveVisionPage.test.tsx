@@ -1,0 +1,142 @@
+import { QueryClient } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AppProviders } from '@/app/providers/AppProviders';
+import { routes } from '@/app/router/router';
+import { setAdminPrompt } from '@/services/api/client';
+import { setVoiceServiceForTests } from '@/services/voice/voiceService';
+import { json, mockFetch } from '@/test/fetchMock';
+
+const SUGGESTION = {
+  cluster_id: 'c1',
+  sightings_count: 4,
+  first_seen: '2026-11-22 10:00:00',
+  last_seen: '2026-11-22 10:05:00',
+  thumbnail: null,
+};
+
+function renderLive() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(routes, { initialEntries: ['/live'] });
+  const utils = render(
+    <AppProviders queryClient={queryClient}>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  );
+  return { ...utils, user: userEvent.setup() };
+}
+
+function installCamera() {
+  const track = { stop: vi.fn(), onended: null, kind: 'video' };
+  const stream = { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: vi.fn(() => Promise.resolve(stream)),
+      enumerateDevices: vi.fn(() => Promise.resolve([])),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    },
+  });
+  HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
+  return track;
+}
+
+afterEach(() => {
+  setAdminPrompt(null);
+  setVoiceServiceForTests(null);
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+});
+
+describe('Live Vision page', () => {
+  it('renders the camera, results and voice areas with no axe violations', async () => {
+    mockFetch({
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
+      'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
+    });
+    const { container } = renderLive();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Live Vision' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Recognition' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Voice feedback' })).toBeInTheDocument();
+    expect(screen.getByText('Camera is off', { selector: 'p[role="status"]' })).toBeInTheDocument();
+    // Scanning needs a running camera.
+    expect(screen.getByRole('button', { name: 'Recognize faces' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Recognize continuously' })).toBeDisabled();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('starts the camera and enables scanning; Stop releases it', async () => {
+    mockFetch({
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
+      'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
+    });
+    const track = installCamera();
+    const { user } = renderLive();
+    await user.click(await screen.findByRole('button', { name: 'Start camera' }));
+    expect(await screen.findByText('Camera is on', { selector: 'p[role="status"]' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recognize faces' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Stop camera' }));
+    expect(track.stop).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Recognize faces' })).toBeDisabled();
+  });
+
+  it('only registers a frequent visitor after their consent is confirmed', async () => {
+    const { calls } = mockFetch({
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
+      'GET /api/suggestions/unknown': [
+        () => json({ status: 'ok', suggestions: [SUGGESTION] }),
+        () => json({ status: 'ok', suggestions: [] }),
+      ],
+      'POST /api/suggestions/unknown/c1/enroll': () =>
+        json({ status: 'ok', message: 'Successfully enrolled Dana.', person: { id: 9, name: 'Dana' } }, 201),
+    });
+    const { user } = renderLive();
+    const banner = await screen.findByRole('complementary', { name: 'Registration suggestion' });
+    expect(within(banner).getByText(/Seen 4 times recently/)).toBeInTheDocument();
+
+    await user.type(within(banner).getByLabelText('Person’s name'), 'Dana');
+    await user.click(within(banner).getByRole('button', { name: 'Register' }));
+    expect(await within(banner).findByRole('alert')).toHaveTextContent(/agreed to be registered/);
+    expect(calls.some((c) => c.path.endsWith('/enroll'))).toBe(false);
+
+    await user.click(within(banner).getByLabelText(/has agreed to have their face stored/));
+    await user.click(within(banner).getByRole('button', { name: 'Register' }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === '/api/suggestions/unknown/c1/enroll')).toBe(true);
+    });
+    expect(calls.find((c) => c.path.endsWith('/enroll'))?.body).toEqual({ name: 'Dana' });
+    // Confirmed twice on purpose: a toast, and the voice panel's latest update.
+    expect(await screen.findAllByText('Registered Dana.')).toHaveLength(2);
+  });
+
+  it('keeps the classic voice settings keys and uses a fixed-label mute toggle', async () => {
+    vi.stubGlobal('speechSynthesis', {
+      speak: vi.fn(),
+      cancel: vi.fn(),
+      getVoices: () => [],
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal('SpeechSynthesisUtterance', vi.fn());
+    mockFetch({
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
+      'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
+    });
+    const { user } = renderLive();
+    const mute = await screen.findByRole('button', { name: 'Mute voice' });
+    expect(mute).toHaveAttribute('aria-pressed', 'false');
+    await user.click(mute);
+    expect(screen.getByRole('button', { name: 'Mute voice' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.selectOptions(screen.getByLabelText('Feedback mode'), 'aria');
+    expect(localStorage.getItem('ai_person_audio_mode')).toBe('aria');
+    await user.selectOptions(screen.getByLabelText('Repeat cooldown'), '10000');
+    expect(localStorage.getItem('ai_person_speech_cooldown')).toBe('10000');
+  });
+});
