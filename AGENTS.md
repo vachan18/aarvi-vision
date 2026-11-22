@@ -1,8 +1,8 @@
-# ai-person-recognition Agent Instructions
+# AARVI (aarvi-vision) Agent Instructions
 
 Follow [CLAUDE.md](./CLAUDE.md) exactly as the canonical repository-wide engineering, testing, Git, GitHub, PR, and ticket-lifecycle rules.
 
-These rules apply to every person and agent working in ai-person-recognition, including maintainers, reviewers, Copilot, Claude, Codex, Cursor, and other coding tools.
+These rules apply to every person and agent working in aarvi-vision, including maintainers, reviewers, Copilot, Claude, Codex, Cursor, and other coding tools.
 
 Do not create a second, conflicting rule set. If instructions in another file differ from [CLAUDE.md](./CLAUDE.md), stop and follow the canonical file unless the user gives a task-specific override.
 

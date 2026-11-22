@@ -46,6 +46,8 @@ KEY_FILE_NAME = ".encryption_key"
 PREVIOUS_KEY_FILE_NAME = ".encryption_key.previous"
 KEYRING_EXTENSION = "photo_keyring"
 
+# Pre-AARVI project name. Part of the key derivation and v1 format: changing it makes
+# every stored photo undecryptable, so it must not follow product or repo renames.
 _HKDF_SALT = b"ai-person-recognition"
 _HKDF_INFO_AES = b"photo-at-rest:v2:aes"
 _HKDF_INFO_KEY_ID = b"photo-at-rest:v2:kid"

@@ -22,7 +22,7 @@ These rules must be followed at all times. Do not begin the next phase until the
 
 ## GitHub Project & Issue Hierarchy Rules (Project #2)
 
-- **Mandatory GitHub Project Board Synchronization:** Every newly created parent ticket (Epic), sub-issue ticket, and Pull Request must be properly updated and tracked in the official GitHub Project board: [Project #2 — AI Person Recognition Roadmap](https://github.com/users/vachan18/projects/2).
+- **Mandatory GitHub Project Board Synchronization:** Every newly created parent ticket (Epic), sub-issue ticket, and Pull Request must be properly updated and tracked in the official GitHub Project board: [Project #2 — AARVI Roadmap](https://github.com/users/vachan18/projects/2).
 - **Strict Parent-Child Issue Nesting:** When a parent ticket (Epic) is created:
   - Only its direct sub-issue tickets must be listed under it (using GitHub markdown tasklists e.g. `- [ ] #<sub-issue-id> — Title`).
   - Each sub-issue ticket must explicitly reference its parent ticket at the top (`**Parent Issue**: #<parent-id>`).

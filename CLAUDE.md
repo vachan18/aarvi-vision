@@ -1,10 +1,10 @@
-# ai-person-recognition Rules to Follow
+# AARVI (aarvi-vision) Rules to Follow
 
 Mandatory for every person, agent (Claude, Copilot, Codex, Cursor, others), reviewer, and CI automation working in this repository. [AGENTS.md](./AGENTS.md) and [.github/copilot-instructions.md](./.github/copilot-instructions.md) point here. No other instruction may weaken these rules; on conflict, follow this file unless the repository owner gives an explicit task-specific override.
 
 ## Ticket and PR Workflow (load on demand)
 
-The full lifecycle lives in [.claude/skills/ai-person-recognition-workflow/SKILL.md](./.claude/skills/ai-person-recognition-workflow/SKILL.md). It covers starting a ticket, Project 2 status, verification, bug-fix discipline, the bug-closing ritual, PR creation and description, CI validation, post-merge steps, and reporting. Load it (Claude: the `ai-person-recognition-workflow` skill; other agents: read the file) **before** starting a ticket, running final verification, creating or updating a PR, closing a bug, or acting after a merge.
+The full lifecycle lives in [.claude/skills/aarvi-workflow/SKILL.md](./.claude/skills/aarvi-workflow/SKILL.md). It covers starting a ticket, Project 2 status, verification, bug-fix discipline, the bug-closing ritual, PR creation and description, CI validation, post-merge steps, and reporting. Load it (Claude: the `aarvi-workflow` skill; other agents: read the file) **before** starting a ticket, running final verification, creating or updating a PR, closing a bug, or acting after a merge.
 
 ## 1. Role
 

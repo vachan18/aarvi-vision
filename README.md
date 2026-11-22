@@ -5,8 +5,8 @@
 <p align="center"><strong>A smarter way to see the world.</strong><br />AI-Powered Assistive Vision Technology</p>
 
 <p align="center">
-  <a href="https://github.com/vachan18/ai-person-recognition/actions/workflows/ci.yml"><img src="https://github.com/vachan18/ai-person-recognition/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/vachan18/ai-person-recognition/actions/workflows/security.yml"><img src="https://github.com/vachan18/ai-person-recognition/actions/workflows/security.yml/badge.svg?branch=main" alt="Security" /></a>
+  <a href="https://github.com/vachan18/aarvi-vision/actions/workflows/ci.yml"><img src="https://github.com/vachan18/aarvi-vision/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/vachan18/aarvi-vision/actions/workflows/security.yml"><img src="https://github.com/vachan18/aarvi-vision/actions/workflows/security.yml/badge.svg?branch=main" alt="Security" /></a>
   <img src="https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/Flask-3.x-black.svg?logo=flask&logoColor=white" alt="Flask 3" />
   <img src="https://img.shields.io/badge/OpenCV-ONNX%20models-red.svg?logo=opencv&logoColor=white" alt="OpenCV" />
@@ -21,7 +21,7 @@ You register the people who matter to you (with their consent). AARVI detects fa
 
 **Live deployment:** [vachaisoftware.indevs.in](https://vachaisoftware.indevs.in) · App version `1.0.0`
 
-> AARVI started as an academic mini-project (specification: `MINI PROJECT HCB.pdf`) under the working names "AI Person Recognition" and "IRIS". The code, database and API are unchanged by the rename.
+> AARVI started as an academic mini-project (specification: `MINI PROJECT HCB.pdf`) under the working names "AI Person Recognition" and "IRIS" (repository `ai-person-recognition`, now [`aarvi-vision`](https://github.com/vachan18/aarvi-vision); old links redirect). The code, database and API are unchanged by the rename.
 
 ---
 
@@ -161,8 +161,8 @@ Runtime minimums are in [requirements.txt](requirements.txt); dev tools are pinn
 **You need:** Python 3.12 (3.13 also works), a webcam for live use, and a current Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
 
 ```bash
-git clone https://github.com/vachan18/ai-person-recognition.git aarvi
-cd aarvi
+git clone https://github.com/vachan18/aarvi-vision.git
+cd aarvi-vision
 ```
 
 Create a virtual environment.
@@ -349,11 +349,11 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 
 ### Known limitations
 
-- **History thumbnails are not yet encrypted** in the SQLite database ([#81](https://github.com/vachan18/ai-person-recognition/issues/81)).
-- **Retention purge does not run on a schedule:** it runs when `POST /api/retention/purge` is called ([#82](https://github.com/vachan18/ai-person-recognition/issues/82)).
-- **WebSocket streaming is not active:** the WebSocket server is never started, so the dashboard uses HTTP `POST /api/recognize` ([#88](https://github.com/vachan18/ai-person-recognition/issues/88)).
+- **History thumbnails are not yet encrypted** in the SQLite database ([#81](https://github.com/vachan18/aarvi-vision/issues/81)).
+- **Retention purge does not run on a schedule:** it runs when `POST /api/retention/purge` is called ([#82](https://github.com/vachan18/aarvi-vision/issues/82)).
+- **WebSocket streaming is not active:** the WebSocket server is never started, so the dashboard uses HTTP `POST /api/recognize` ([#88](https://github.com/vachan18/aarvi-vision/issues/88)).
 - **Single process:** rate limits, the frame queue and caches are in memory, so run one Gunicorn worker.
-- **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle ([#70](https://github.com/vachan18/ai-person-recognition/issues/70)).
+- **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle ([#70](https://github.com/vachan18/aarvi-vision/issues/70)).
 - **Blink thresholds are heuristics** and have not been evaluated on representative webcam video.
 
 ## 12. Deployment
@@ -414,12 +414,11 @@ Planned work, tracked on the [project board](https://github.com/users/vachan18/p
 
 | Theme | Planned work |
 |---|---|
-| **Assistive experience** ([#97](https://github.com/vachan18/ai-person-recognition/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
-| **Recognition trust** ([#91](https://github.com/vachan18/ai-person-recognition/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
+| **Assistive experience** ([#97](https://github.com/vachan18/aarvi-vision/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
+| **Recognition trust** ([#91](https://github.com/vachan18/aarvi-vision/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
 | **Privacy and security** | Encrypted history thumbnails (#81), scheduled retention (#82), stronger admin sessions (#80). |
-| **Reliability and performance** ([#83](https://github.com/vachan18/ai-person-recognition/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
-| **Frontend and quality** ([#104](https://github.com/vachan18/ai-person-recognition/issues/104), [#108](https://github.com/vachan18/ai-person-recognition/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
-| **Repository** | Rename the GitHub repository to `aarvi-vision`. |
+| **Reliability and performance** ([#83](https://github.com/vachan18/aarvi-vision/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
+| **Frontend and quality** ([#104](https://github.com/vachan18/aarvi-vision/issues/104), [#108](https://github.com/vachan18/aarvi-vision/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
 
 ## 14. Contributing
 
@@ -439,7 +438,7 @@ for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done   # JS 
 python scripts/check_doc_references.py                # agent-rule links
 ```
 
-CI ([`ci.yml`](.github/workflows/ci.yml)) runs lint, the agent-rule link check, JS syntax, the test suite and a Docker build on every push and PR to `main`; [`security.yml`](.github/workflows/security.yml) runs `pip-audit` and `bandit`, also weekly. The full ticket and PR lifecycle is in [.claude/skills/ai-person-recognition-workflow/SKILL.md](.claude/skills/ai-person-recognition-workflow/SKILL.md), and PR descriptions follow [.github/pull_request_template.md](.github/pull_request_template.md).
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs lint, the agent-rule link check, JS syntax, the test suite and a Docker build on every push and PR to `main`; [`security.yml`](.github/workflows/security.yml) runs `pip-audit` and `bandit`, also weekly. The full ticket and PR lifecycle is in [.claude/skills/aarvi-workflow/SKILL.md](.claude/skills/aarvi-workflow/SKILL.md), and PR descriptions follow [.github/pull_request_template.md](.github/pull_request_template.md).
 
 ### Documentation
 

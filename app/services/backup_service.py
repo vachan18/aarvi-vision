@@ -32,7 +32,7 @@ class BackupService:
 
         zip_buffer = io.BytesIO()
         now_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        archive_name = f"person_recognition_backup_{now_str}.zip"
+        archive_name = f"aarvi_backup_{now_str}.zip"
 
         with zipfile.ZipFile(
             zip_buffer, mode="w", compression=zipfile.ZIP_DEFLATED
@@ -84,6 +84,7 @@ class BackupService:
 
             manifest = {
                 "format_version": 1,
+                # Stable backup-format identifier; kept across the AARVI rename.
                 "app": "ai-person-recognition",
                 "exported_at": datetime.now(timezone.utc).isoformat(),
                 "db_sha256": sha256_hash,

@@ -1,6 +1,6 @@
 <!--
 Title: <type>(<scope>): <summary> (#N)
-Full workflow: .claude/skills/ai-person-recognition-workflow/SKILL.md
+Full workflow: .claude/skills/aarvi-workflow/SKILL.md
 Write plain facts. State what was not tested. Delete sections that do not apply.
 -->
 

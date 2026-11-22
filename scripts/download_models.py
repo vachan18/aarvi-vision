@@ -28,7 +28,7 @@ def ensure_models() -> None:
         try:
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": "Mozilla/5.0 (AI-Person-Recognition-Deployment)"},
+                headers={"User-Agent": "Mozilla/5.0 (AARVI-model-download)"},
             )
             # URLs are hardcoded https:// OpenCV Zoo links, so no file:// or custom schemes.
             with urllib.request.urlopen(req, timeout=120) as resp, open(target_path, "wb") as out_f:  # nosec B310
