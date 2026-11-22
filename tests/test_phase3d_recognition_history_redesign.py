@@ -48,7 +48,6 @@ def test_phase3d_history_page_composition_elements(client):
     assert "Recognition History" in html
     assert 'id="page-title"' in html
     assert "Biometric Activity Log" in html
-    assert "Phase 7 Archive" in html
     assert 'id="export-csv-btn"' in html
     assert 'id="export-btn-label"' in html
     assert 'id="clear-logs-btn"' in html

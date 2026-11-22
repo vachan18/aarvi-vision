@@ -21,11 +21,11 @@ def test_mixpanel_modern_tokens_and_components():
     css = (STATIC / "css" / "mixpanel-modern.css").read_text(encoding="utf-8")
 
     for token in (
-        "--bg-canvas: #fafafa",
+        "--bg-canvas: #f6f8fa",
         "--bg-surface: #ffffff",
-        "--text-primary: #1f2023",
-        "--text-muted: #6e6a7a",
-        "--accent: #a78bfa",
+        "--text-primary: #0b1f33",
+        "--text-muted: #4a5868",
+        "--accent: #0f766e",
         "--accent-mint: #c4f1ed",
         "--state-error-bg",
         "--font-display:",

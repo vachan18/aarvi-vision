@@ -1,7 +1,7 @@
 /**
  * sw.js - Service Worker for Progressive Web App (PWA) Offline & Install Support ([C11] Issue #36).
  */
-const CACHE_NAME = 'vision-ai-cache-v2';
+const CACHE_NAME = 'aarvi-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/offline',

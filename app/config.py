@@ -34,13 +34,15 @@ def _env_float(name: str, default: float) -> float:
 
 
 class Config:
+    # Legacy identifier kept stable for API clients (``/api/health`` ``app``).
+    # User-facing text uses PRODUCT_NAME.
     APP_NAME = "AI Person Recognition"
-    PRODUCT_NAME = "IRIS"
-    BRAND_DESCRIPTOR = "Intelligent Vision"
-    BRAND_TAGLINE = "AI-Powered Assistive Recognition"
+    PRODUCT_NAME = "AARVI"
+    BRAND_DESCRIPTOR = "AI-Powered Assistive Vision Technology"
+    BRAND_TAGLINE = "A smarter way to see the world."
     BRAND_DESCRIPTION = (
-        "IRIS is an AI-powered assistive vision and person-recognition product designed to "
-        "help users identify registered individuals and receive spoken feedback."
+        "AARVI is an assistive vision companion for blind and visually impaired people "
+        "and older adults. It recognises familiar people and announces who is nearby by voice."
     )
     APP_VERSION = "1.0.0"
     PHASE = 7

@@ -240,7 +240,7 @@
     snapCtx.font = 'bold 12px sans-serif';
     snapCtx.fillStyle = '#ffffff';
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    snapCtx.fillText(`IRIS • ${nowStr}`, 18, snapCanvas.height - 18);
+    snapCtx.fillText(`AARVI • ${nowStr}`, 18, snapCanvas.height - 18);
 
     const dataUrl = snapCanvas.toDataURL('image/png');
     const a = document.createElement('a');
@@ -972,7 +972,7 @@
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
-        if (announcement) announcement.textContent = `IRIS is busy. Please wait ${retrySec} seconds, then try again.`;
+        if (announcement) announcement.textContent = `AARVI is busy. Please wait ${retrySec} seconds, then try again.`;
         if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Please try again shortly';
         return;
       }
@@ -999,7 +999,7 @@
         return; // Normal cancellation
       }
       if (reqId === activeRequestId) {
-        if (announcement) announcement.textContent = 'IRIS couldn’t complete the scan. Check your connection and try again.';
+        if (announcement) announcement.textContent = 'AARVI couldn’t complete the scan. Check your connection and try again.';
         if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Scan could not complete';
         if (resultPerson && !liveToggle.checked) {
           resultPerson.innerHTML = '<span class="badge badge--danger">Scan failed. Try again.</span>';
@@ -1200,7 +1200,7 @@
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
-        if (announcement) announcement.textContent = `IRIS is busy. Please wait ${retrySec} seconds, then try again.`;
+        if (announcement) announcement.textContent = `AARVI is busy. Please wait ${retrySec} seconds, then try again.`;
         return;
       }
 
@@ -1245,7 +1245,7 @@
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);
-        if (announcement) announcement.textContent = `IRIS is busy. Please wait ${retrySec} seconds, then try again.`;
+        if (announcement) announcement.textContent = `AARVI is busy. Please wait ${retrySec} seconds, then try again.`;
         return;
       }
 

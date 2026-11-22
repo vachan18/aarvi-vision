@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}IRIS{% endblock %} | INTELLIGENT VISION</title>
-  <meta name="description" content="{% block description %}IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback with 100% private local processing.{% endblock %}">
+  <title>{% block title %}AARVI{% endblock %} | A smarter way to see the world</title>
+  <meta name="description" content="{% block description %}AARVI is an assistive vision companion for blind and visually impaired people and older adults. It recognises familiar people and announces who is nearby by voice.{% endblock %}">
   {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
   <link rel="canonical" href="{{ request.base_url }}">
 
   <!-- Social Graph & Open Graph Metadata -->
-  <meta property="og:site_name" content="IRIS — Intelligent Vision">
+  <meta property="og:site_name" content="AARVI">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{% block og_title %}IRIS | Intelligent Vision &amp; Assistive Recognition{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}IRIS is an AI-powered assistive vision and person-recognition product designed to help users identify registered individuals and receive spoken feedback.{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}AARVI | A smarter way to see the world{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}AARVI is an assistive vision companion for blind and visually impaired people and older adults. It recognises familiar people and announces who is nearby by voice.{% endblock %}">
   <meta property="og:url" content="{{ request.base_url }}">
-  <meta property="og:image" content="{{ url_for('static', filename='img/iris-logo-white.png') }}">
+  <meta property="og:image" content="{{ url_for('static', filename='img/aarvi-social.png') }}">
 
   <!-- Twitter Card Metadata -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{% block twitter_title %}IRIS — Intelligent Vision{% endblock %}">
-  <meta name="twitter:description" content="{% block twitter_description %}AI-powered assistive vision and person-recognition with spoken voice feedback.{% endblock %}">
-  <meta name="twitter:image" content="{{ url_for('static', filename='img/iris-logo-white.png') }}">
+  <meta name="twitter:title" content="{% block twitter_title %}AARVI — A smarter way to see the world{% endblock %}">
+  <meta name="twitter:description" content="{% block twitter_description %}AI-powered assistive vision technology that recognises familiar people and announces them by voice.{% endblock %}">
+  <meta name="twitter:image" content="{{ url_for('static', filename='img/aarvi-social.png') }}">
 
-  <meta name="theme-color" content="#FAFAFA">
+  <meta name="theme-color" content="#F6F8FA">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/favicon.svg') }}">
   <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
@@ -35,7 +35,6 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/iris-animation.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/mixpanel-modern.css') }}">
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
@@ -45,14 +44,13 @@
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/pwa.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/onboarding.js') }}" defer></script>
   <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/audio_feedback.js') }}" defer></script>
-  <script nonce="{{ csp_nonce }}" src="{{ url_for('static', filename='js/iris-animation.js') }}" defer></script>
 </head>
 <body>
   <!-- PWA Install Banner ([C11] Issue #36) -->
   <aside id="pwa-install-banner" class="pwa-banner" hidden aria-label="Install App Prompt">
     <div class="pwa-banner__content">
       <span class="pwa-banner__icon" aria-hidden="true">&#128241;</span>
-      <span class="pwa-banner__text">Install {{ config.APP_NAME }} on your device for offline, fullscreen access.</span>
+      <span class="pwa-banner__text">Install {{ config.PRODUCT_NAME }} on your device for offline, fullscreen access.</span>
     </div>
     <div class="pwa-banner__actions">
       <button type="button" id="pwa-install-btn" class="btn btn--small btn--primary">Install App</button>
@@ -70,21 +68,16 @@
     <div class="site-header__inner">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
-          <svg class="brand-logo__img brand-logo__svg iris-animated-logo" viewBox="0 0 640 640" role="img" aria-label="IRIS Neural Eye">
-            <defs>
-              <linearGradient id="iris-lid-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A78BFA"/><stop offset=".52" stop-color="#7C5AC7"/><stop offset="1" stop-color="#51417E"/></linearGradient>
-              <radialGradient id="iris-glow-fill"><stop stop-color="#C956FF" stop-opacity=".8"/><stop offset="1" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
-            </defs>
-            <image href="{{ url_for('static', filename='img/iris-mark.png') }}" width="640" height="640"/>
-            <path class="iris-lid iris-lid--top brand-logo__ring" fill="url(#iris-lid-fill)" d="M44 320 Q320 70 596 320 Q320 190 44 320Z" aria-hidden="true"/>
-            <path class="iris-lid iris-lid--bottom brand-logo__bracket" fill="url(#iris-lid-fill)" d="M72 320 Q320 570 568 320 Q320 450 72 320Z" aria-hidden="true"/>
-            <path class="iris-closed-line brand-logo__scan-line" d="M65 320 Q320 314 575 320" fill="none" stroke="#C4F1ED" stroke-width="7" stroke-linecap="round" aria-hidden="true"/>
-            <circle class="iris-pulse brand-logo__core" cx="320" cy="356" r="104" fill="url(#iris-glow-fill)" aria-hidden="true"/>
+          <svg class="brand-logo__img brand-logo__svg" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+            <rect width="512" height="512" rx="112" fill="#0B1F33"/>
+            <path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#5FD4C7" stroke-width="28" stroke-linejoin="round"/>
+            <circle cx="256" cy="256" r="58" fill="#5FD4C7"/>
+            <circle cx="278" cy="234" r="16" fill="#0B1F33"/>
           </svg>
         </div>
         <div class="brand-text">
-          <span class="brand-badge" aria-hidden="true">INTELLIGENT VISION</span>
-          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| AI-Powered Assistive Recognition</span></p>
+          <span class="brand-badge" aria-hidden="true">ASSISTIVE VISION</span>
+          <p class="brand"><strong class="brand__name">AARVI</strong> <span class="brand__sub">A smarter way to see the world</span></p>
         </div>
       </div>
       <nav aria-label="Main">
@@ -112,9 +105,9 @@
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <div class="system-status-indicator" role="status" aria-label="System status: On-device models active">
+        <div class="system-status-indicator" role="status" aria-label="Processing status: faces are processed by AARVI, not a third-party service">
           <span class="status-dot status-dot--ready" aria-hidden="true"></span>
-          <span class="status-label">Local Processing</span>
+          <span class="status-label">Private Processing</span>
         </div>
         <button type="button" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer">
           <span class="nav-toggle__bar" aria-hidden="true"></span>
@@ -131,11 +124,11 @@
     <div class="nav-drawer__header">
       <div class="brand-group">
         <div class="brand-logo" aria-hidden="true">
-          <img src="{{ url_for('static', filename='img/iris-mark.png') }}" alt="" class="brand-logo__img" width="32" height="32">
+          <img src="{{ url_for('static', filename='img/aarvi-mark.svg') }}" alt="" class="brand-logo__img" width="32" height="32">
         </div>
         <div class="brand-text">
-          <span class="brand-badge">INTELLIGENT VISION</span>
-          <p class="brand"><strong class="brand__name">IRIS</strong> <span class="brand__sub">| AI-Powered Assistive Recognition</span></p>
+          <span class="brand-badge" aria-hidden="true">ASSISTIVE VISION</span>
+          <p class="brand"><strong class="brand__name">AARVI</strong> <span class="brand__sub">A smarter way to see the world</span></p>
         </div>
       </div>
       <button type="button" id="close-nav-drawer-btn" class="nav-drawer__close" aria-label="Close navigation menu">&times;</button>
@@ -164,7 +157,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>IRIS · INTELLIGENT VISION · AI-Powered Assistive Recognition · Version {{ config.APP_VERSION }}. Runs locally on this computer.</p>
+    <p>AARVI · AI-Powered Assistive Vision Technology · Version {{ config.APP_VERSION }}. Faces are processed by AARVI itself and never sent to a third-party service.</p>
   </footer>
 
   <!-- Admin Passcode Prompt ([H2] Issue #76) -->
@@ -264,8 +257,8 @@
       </div>
       <div class="modal-body onboarding-modal-body">
         <div id="onboarding-step-icon" class="onboarding-icon" aria-hidden="true">&#128247;</div>
-        <h3 id="onboarding-step-title" class="onboarding-title">Local &amp; Offline Vision</h3>
-        <p id="onboarding-step-desc" class="onboarding-desc">Select "Start camera" on the dashboard to activate your webcam. Camera frames are processed 100% locally on this computer using deep learning on CPU. No data is ever sent to cloud services.</p>
+        <h3 id="onboarding-step-title" class="onboarding-title">Private Recognition</h3>
+        <p id="onboarding-step-desc" class="onboarding-desc">Select "Start camera" on the dashboard to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.</p>
         <div class="onboarding-dots-container" role="tablist" aria-label="Tour progress">
           <span class="onboarding-dot onboarding-dot--active" aria-current="step"></span>
           <span class="onboarding-dot"></span>

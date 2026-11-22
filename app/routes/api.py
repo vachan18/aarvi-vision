@@ -51,9 +51,11 @@ def health():
         {
             "status": "ok",
             "app": current_app.config["APP_NAME"],
-            "product": current_app.config.get("PRODUCT_NAME", "IRIS"),
-            "brand_descriptor": current_app.config.get("BRAND_DESCRIPTOR", "Intelligent Vision"),
-            "tagline": current_app.config.get("BRAND_TAGLINE", "AI-Powered Assistive Recognition"),
+            "product": current_app.config.get("PRODUCT_NAME", "AARVI"),
+            "brand_descriptor": current_app.config.get(
+                "BRAND_DESCRIPTOR", "AI-Powered Assistive Vision Technology"
+            ),
+            "tagline": current_app.config.get("BRAND_TAGLINE", "A smarter way to see the world."),
             "version": current_app.config["APP_VERSION"],
             "phase": current_app.config["PHASE"],
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),

@@ -60,7 +60,7 @@ def test_navigation_consistency_and_active_states(client):
 def test_navigation_clear_page_titles(client):
     """Every view must provide a clear, descriptive document title and page heading."""
     routes_and_expected_titles = [
-        ("/", "Vision Command Center"),
+        ("/", "AARVI Dashboard"),
         ("/register", "Register Person"),
         ("/manage", "Manage People"),
         ("/history", "Recognition History"),

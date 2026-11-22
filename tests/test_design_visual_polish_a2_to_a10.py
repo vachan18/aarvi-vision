@@ -5,7 +5,7 @@ STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 
 
 # ==============================================================================
-# [A2] Issue #4: Animated Logo / Branding Icon
+# [A2] Issue #4: Logo / Branding Icon (static AARVI mark since #134)
 # ==============================================================================
 
 def test_a2_favicon_svg_served(client):
@@ -15,11 +15,11 @@ def test_a2_favicon_svg_served(client):
     assert "svg" in resp.mimetype
     svg_content = resp.get_data(as_text=True)
     assert "<svg" in svg_content
-    assert "favGrad" in svg_content
+    assert "#0B1F33" in svg_content
 
 
-def test_a2_animated_logo_in_all_templates(client):
-    """All main views must render the animated biometric scanner logo and favicon tags."""
+def test_a2_logo_in_all_templates(client):
+    """All main views must render the AARVI brand mark and favicon tags."""
     for path in ("/", "/register", "/manage", "/history", "/analytics"):
         html = client.get(path).get_data(as_text=True)
 
@@ -30,20 +30,15 @@ def test_a2_animated_logo_in_all_templates(client):
         # Brand Logo SVG elements
         assert 'class="brand-logo"' in html
         assert 'brand-logo__svg' in html
-        assert 'brand-logo__bracket' in html
-        assert 'brand-logo__ring' in html
-        assert 'brand-logo__core' in html
-        assert 'brand-logo__scan-line' in html
+        assert '<strong class="brand__name">AARVI</strong>' in html
 
 
-def test_a2_animated_logo_keyframes_in_css():
-    """styles.css must include animation keyframes for the brand logo."""
+def test_a2_logo_has_no_looping_animation():
+    """The AARVI mark is static: no idle or looping logo keyframes (low-vision friendly)."""
     css = (STATIC / "css" / "styles.css").read_text(encoding="utf-8")
-    assert "@keyframes logo-ring-pulse" in css
-    assert "@keyframes logo-core-glow" in css
-    assert "@keyframes logo-scan-sweep" in css
-    assert ".brand-logo__ring" in css
-    assert ".brand-logo__core" in css
+    assert "@keyframes logo-ring-pulse" not in css
+    assert "@keyframes logo-core-glow" not in css
+    assert "@keyframes logo-scan-sweep" not in css
 
 
 # ==============================================================================
@@ -249,6 +244,6 @@ def test_a10_gradient_accent_borders_in_css():
 
     assert ".card--active" in css
     assert ".card--glow-border" in css
-    assert "linear-gradient(135deg, #a78bfa, #c956ff, #c4f1ed)" in css
+    assert "linear-gradient(135deg, #0f766e, #5fd4c7, #c4f1ed)" in css
     assert "prefers-reduced-motion: reduce" in css
 

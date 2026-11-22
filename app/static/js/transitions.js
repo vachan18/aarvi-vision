@@ -514,31 +514,6 @@
       }
     });
 
-    initIrisLogoControls();
-  }
-
-  // IRIS Animated Logo Showcase Interactive Controls
-  function initIrisLogoControls() {
-    var toggleBtn = document.getElementById('btn-toggle-logo-anim');
-    var triggerBtn = document.getElementById('btn-trigger-blink');
-    var lab = document.getElementById('iris-live-lab');
-    if (!toggleBtn || !lab) return;
-
-    toggleBtn.addEventListener('click', function () {
-      var isPaused = lab.classList.toggle('iris-paused');
-      toggleBtn.textContent = isPaused ? 'Resume Motion' : 'Pause Motion';
-    });
-
-    if (triggerBtn) {
-      triggerBtn.addEventListener('click', function () {
-        var eyelids = lab.querySelectorAll('.iris-eyelid--upper, .iris-eyelid--lower');
-        eyelids.forEach(function (el) {
-          el.style.animation = 'none';
-          void el.offsetHeight; /* trigger reflow */
-          el.style.animation = '';
-        });
-      });
-    }
   }
 
   if (document.readyState === 'loading') {

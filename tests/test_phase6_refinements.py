@@ -31,8 +31,6 @@ def test_dashboard_contains_phase6_ui_elements(client):
     assert 'id="faces-detail-container"' in html
     assert 'id="faces-detail-list"' in html
 
-    # 3. Active banner announcement
-    assert ("Phase 6" in html or "Phase 7" in html)
 
 
 def test_base_template_footer_updated_to_phase6(client):
@@ -40,7 +38,7 @@ def test_base_template_footer_updated_to_phase6(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "100% locally" in html
+    assert "Faces are processed by AARVI itself and never sent to a third-party service." in html
 
 
 def test_css_includes_phase6_styles():

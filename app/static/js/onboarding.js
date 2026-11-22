@@ -24,8 +24,8 @@
   const STEPS = [
     {
       badge: 'Step 1 of 3: Camera & Privacy',
-      title: 'Local & Offline Vision',
-      desc: 'Select "Start camera" on the dashboard to activate your webcam. Camera frames are processed 100% locally on this computer using deep learning on CPU. No data is ever sent to cloud services.',
+      title: 'Private Recognition',
+      desc: 'Select "Start camera" on the dashboard to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.',
       icon: '&#128247;'
     },
     {

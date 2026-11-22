@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="aarvi-social-title">
+  <title id="aarvi-social-title">AARVI — A smarter way to see the world. AI-Powered Assistive Vision Technology.</title>
+  <rect width="1200" height="630" fill="#0B1F33"/>
+  <g transform="translate(96 175) scale(0.546875)">
+    <rect width="512" height="512" rx="112" fill="#12304D"/>
+    <path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#5FD4C7" stroke-width="28" stroke-linejoin="round"/>
+    <circle cx="256" cy="256" r="58" fill="#5FD4C7"/>
+    <circle cx="278" cy="234" r="16" fill="#12304D"/>
+  </g>
+  <text x="430" y="300" font-family="'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif" font-size="136" font-weight="700" letter-spacing="6" fill="#FFFFFF">AARVI</text>
+  <text x="434" y="370" font-family="'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif" font-size="42" font-weight="500" fill="#5FD4C7">A smarter way to see the world.</text>
+  <text x="434" y="430" font-family="'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif" font-size="30" font-weight="400" fill="#C5D0DB">AI-Powered Assistive Vision Technology</text>
+</svg>
