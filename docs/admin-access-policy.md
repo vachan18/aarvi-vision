@@ -1,6 +1,14 @@
 # Admin access policy
 
-Applies when `ADMIN_PASSCODE` is set. Leave it unset for open local use, where every endpoint behaves as before and nothing is prompted.
+Applies when `ADMIN_PASSCODE` is set. Leave it unset for open local use, where every endpoint behaves as before and nothing is prompted. The server logs an open-mode warning at startup.
+
+In production `ADMIN_PASSCODE` is **required** and must be a Werkzeug password hash; otherwise the app refuses to start ([H4] #78). Production means `APP_ENV=production`, which is the default when `HOST` is not loopback. Make a hash with:
+
+```bash
+python -c "import getpass; from werkzeug.security import generate_password_hash as h; print(h(getpass.getpass()))"
+```
+
+When the value is a hash, only the matching passcode logs in; the hash string itself is never accepted. A plaintext value is still accepted in development.
 
 ## Rule
 

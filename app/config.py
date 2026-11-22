@@ -3,8 +3,8 @@
 Values come from environment variables (optionally loaded from a local .env
 file). Defaults are safe: debug off, bound to localhost only, random secret key.
 """
+import ipaddress
 import os
-import secrets
 
 # Load a local .env file (if present) before any setting is read.
 try:
@@ -33,6 +33,29 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def is_loopback_host(host: str) -> bool:
+    """True only for addresses reachable from this machine alone.
+
+    Anything else (0.0.0.0, ::, a LAN or public IP, a hostname, an empty or
+    unparsable value) counts as public, so the secure default wins.
+    """
+    host = (host or "").strip().lower().strip("[]")
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _resolve_app_env(raw: str, host: str) -> str:
+    """Explicit APP_ENV wins; otherwise production unless bound to loopback ([H4] #78)."""
+    value = (raw or "").strip().lower()
+    if value:
+        return value
+    return "development" if is_loopback_host(host) else "production"
+
+
 class Config:
     APP_NAME = "AI Person Recognition"
     PRODUCT_NAME = "IRIS"
@@ -45,16 +68,18 @@ class Config:
     APP_VERSION = "1.0.0"
     PHASE = 7
 
-    # Flask session signing only. A missing SECRET_KEY must never fall back to a
-    # hardcoded value; a random one resets sessions on restart. It is NOT used to
-    # encrypt face photos (see ENCRYPTION_KEY below).
-    SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-
-    # "development" or "production". Production refuses to start without the
-    # secrets that must survive restarts ([H1] Issue #75; extended by [H4] Issue #78).
-    APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+    # Flask session signing only. Never a hardcoded fallback: when unset, development
+    # gets a random key at startup (sessions reset on restart) and production refuses
+    # to start ([H4] #78). It is NOT used to encrypt face photos (see ENCRYPTION_KEY).
+    SECRET_KEY = os.environ.get("SECRET_KEY") or None
 
     HOST = os.environ.get("HOST", "127.0.0.1")
+
+    # "development" or "production" ([H1] #75, [H4] #78). Unset: production unless
+    # HOST is a loopback address. Production refuses to start without the required
+    # secrets; see app/startup_checks.py.
+    APP_ENV_SOURCE = "explicit" if os.environ.get("APP_ENV", "").strip() else "auto"
+    APP_ENV = _resolve_app_env(os.environ.get("APP_ENV", ""), HOST)
     PORT = _env_int("PORT", 5000)
     DEBUG = _env_bool("FLASK_DEBUG", False)
     TESTING = False

@@ -9,3 +9,13 @@ services:
         value: 3.12.7
       - key: FLASK_DEBUG
         value: "0"
+      # Production mode refuses to start without the three secrets below ([H4] #78).
+      # sync: false makes Render ask for each value; set them in the dashboard.
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_PASSCODE
+        sync: false

@@ -10,6 +10,7 @@ from .logging_config import setup_structured_logging
 from .routes import register_blueprints
 from .security import configure_cors, register_security_headers
 from .services.image_encryption_service import init_photo_encryption
+from .startup_checks import enforce_startup_policy
 
 
 def create_app(config_object=Config) -> Flask:
@@ -18,6 +19,10 @@ def create_app(config_object=Config) -> Flask:
     app.json.sort_keys = False  # keep response fields in a readable order
 
     setup_structured_logging(app)
+
+    # Secure-by-default: production refuses to start without its secrets, before
+    # any data directory or database is touched ([H4] #78).
+    enforce_startup_policy(app)
 
     # Cross-Origin Resource Sharing: off by default, credentials only for an
     # explicit allow-list ([D8] #49, [H3] #77). Raises on an unsafe config.

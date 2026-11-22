@@ -12,6 +12,8 @@ from typing import Dict, Optional
 
 from flask import Flask, current_app, jsonify, request
 
+from .startup_checks import is_password_hash
+
 # In-memory store: token -> expiration timestamp
 _active_admin_sessions: Dict[str, float] = {}
 
@@ -54,12 +56,15 @@ def create_admin_session(passcode: str, ttl_seconds: float = 86400.0) -> Optiona
 
     from werkzeug.security import check_password_hash
 
-    valid = False
-    try:
-        valid = check_password_hash(expected, passcode)
-    except Exception:
-        valid = False
-    if not valid:
+    if is_password_hash(expected):
+        # Hashed passcode (required in production, [H4] #78): verify against the
+        # hash only, so the hash string itself never works as a passcode.
+        try:
+            valid = check_password_hash(expected, passcode)
+        except Exception:
+            valid = False
+    else:
+        # Plaintext passcode (development only).
         try:
             valid = hmac.compare_digest(str(passcode), str(expected))
         except Exception:
