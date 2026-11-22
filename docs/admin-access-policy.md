@@ -51,6 +51,22 @@ These limits are counted per client, and only after the admin check passes, so r
 
 Going over a limit returns `429` with a `Retry-After` header.
 
+### Login brute-force protection ([H5] #79)
+
+`POST /api/auth/login` has three layers. Each one returns `429` with `Retry-After`:
+
+1. **Rate limit:** 10 attempts per minute per client IP, counting every attempt.
+2. **Per-IP lockout:** after `LOGIN_LOCKOUT_THRESHOLD` (5) failed logins in a row, that IP is locked out for `LOGIN_LOCKOUT_BASE_SECONDS` (30 s). Each further failure doubles the lockout, up to `LOGIN_LOCKOUT_MAX_SECONDS` (15 min). A successful login resets the count.
+3. **Global pause:** when `LOGIN_GLOBAL_FAILURE_LIMIT` (100) failures from all IPs land within `LOGIN_GLOBAL_WINDOW_SECONDS` (10 min), every login is paused for 30 s, doubling on repeats. This slows down attacks spread across many IPs.
+
+During a lockout the passcode is not checked at all, so even the correct passcode gets `429` until the lockout ends. An empty passcode (`400`) does not count as a failure.
+
+Trade-off: the global pause can also lock out the real admin for a short time while an attack is running. That is the intended trade: a short delay for the admin in exchange for making online guessing impractical.
+
+The client IP comes from `get_client_identifier()`. It reads `X-Forwarded-For` only for the proxy hops declared in `TRUSTED_PROXY_COUNT` (see the README section "Client IP behind a proxy"), so changing that header does not give an attacker a fresh bucket.
+
+Limits are kept in memory per process. Production runs one Gunicorn worker, so this is correct. Running several workers would need shared storage.
+
 ## Signing in
 
 - **Browser:** when an action gets a `403`, a passcode dialog opens (`app/static/js/admin_auth.js`). After a successful sign-in the action is retried automatically. Export links ask for the passcode before downloading. The session cookie (`admin_session`, HttpOnly) lasts 24 hours, or until `POST /api/auth/logout`.

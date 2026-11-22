@@ -142,6 +142,26 @@ class Config:
     RATELIMIT_RECOGNIZE_PER_SEC = _env_int("RATELIMIT_RECOGNIZE_PER_SEC", 10)
     RATELIMIT_PEOPLE_PER_MIN = _env_int("RATELIMIT_PEOPLE_PER_MIN", 30)
 
+    # Trusted reverse proxies ([H5] Issue #79). Number of proxies in front of the
+    # app that append the caller's address to X-Forwarded-For (Render: 1). The
+    # default 0 ignores the header, so clients cannot choose their own rate-limit
+    # bucket. Too high lets clients spoof their IP; too low makes every client
+    # share the proxy's address. Allowed range 0-5; anything else (including a
+    # non-integer such as "1.0") fails at startup, so it is read raw here and
+    # validated in app.security.configure_proxy.
+    TRUSTED_PROXY_COUNT = os.environ.get("TRUSTED_PROXY_COUNT", "").strip() or "0"
+
+    # Admin-login brute-force lockout ([H5] Issue #79). After THRESHOLD failures in
+    # a row from one IP, that IP is locked out for BASE * 2^(failures - THRESHOLD)
+    # seconds, capped at MAX. GLOBAL_FAILURE_LIMIT failures from all IPs within
+    # GLOBAL_WINDOW pause every login for BASE seconds, doubling on repeats.
+    LOGIN_LOCKOUT_ENABLED = _env_bool("LOGIN_LOCKOUT_ENABLED", True)
+    LOGIN_LOCKOUT_THRESHOLD = _env_int("LOGIN_LOCKOUT_THRESHOLD", 5)
+    LOGIN_LOCKOUT_BASE_SECONDS = _env_int("LOGIN_LOCKOUT_BASE_SECONDS", 30)
+    LOGIN_LOCKOUT_MAX_SECONDS = _env_int("LOGIN_LOCKOUT_MAX_SECONDS", 900)
+    LOGIN_GLOBAL_FAILURE_LIMIT = _env_int("LOGIN_GLOBAL_FAILURE_LIMIT", 100)
+    LOGIN_GLOBAL_WINDOW_SECONDS = _env_int("LOGIN_GLOBAL_WINDOW_SECONDS", 600)
+
     # Frame Queuing & Backpressure Throttling ([D4] Issue #45)
     FRAME_QUEUE_MAX_SIZE = _env_int("FRAME_QUEUE_MAX_SIZE", 16)
 
@@ -167,6 +187,8 @@ class TestingConfig(Config):
     DEBUG = False
     SECRET_KEY = "test-only-secret-key"
     RATELIMIT_ENABLED = False
+    LOGIN_LOCKOUT_ENABLED = False
+    TRUSTED_PROXY_COUNT = 0
     # Keep tests hermetic regardless of the developer's shell environment.
     APP_ENV = "development"
     ENCRYPTION_KEY = None

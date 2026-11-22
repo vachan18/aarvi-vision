@@ -90,6 +90,40 @@ def configure_cors(app: Flask) -> None:
     )
 
 
+MAX_TRUSTED_PROXY_COUNT = 5
+
+
+def configure_proxy(app: Flask) -> None:
+    """Honour X-Forwarded-For/-Proto only from trusted proxy hops ([H5] Issue #79).
+
+    With TRUSTED_PROXY_COUNT = 0 (default) the headers are ignored and
+    request.remote_addr is the socket peer. With N > 0, ProxyFix rewrites
+    remote_addr from the N-th address counted from the right of
+    X-Forwarded-For (the one the outermost trusted proxy appended), so values a
+    client puts on the left are never used. Host and prefix headers are never
+    trusted. Raises ValueError for a count outside 0..MAX_TRUSTED_PROXY_COUNT.
+    """
+    raw = app.config.get("TRUSTED_PROXY_COUNT", 0)
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        count = raw
+    elif isinstance(raw, str) and re.fullmatch(r"[0-9]+", raw.strip()):
+        count = int(raw.strip())
+    else:
+        count = -1  # malformed: never fall back silently to 0
+    if not 0 <= count <= MAX_TRUSTED_PROXY_COUNT:
+        raise ValueError(
+            f"TRUSTED_PROXY_COUNT must be an integer from 0 to {MAX_TRUSTED_PROXY_COUNT} "
+            f"(got {raw!r}). Set it to the number of reverse proxies in front of the app."
+        )
+    if count == 0:
+        return
+
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=count, x_proto=count)
+    logger.info("Trusting %d reverse proxy hop(s) for client IP and scheme", count)
+
+
 def generate_csp_nonce() -> str:
     """Generate cryptographically secure random nonce per HTTP request ([E1] Issue #53)."""
     return secrets.token_urlsafe(16)

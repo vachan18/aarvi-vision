@@ -8,7 +8,7 @@ from .db import init_app as init_db_app
 from .errors import register_error_handlers
 from .logging_config import setup_structured_logging
 from .routes import register_blueprints
-from .security import configure_cors, register_security_headers
+from .security import configure_cors, configure_proxy, register_security_headers
 from .services.image_encryption_service import init_photo_encryption
 from .startup_checks import enforce_startup_policy
 
@@ -23,6 +23,9 @@ def create_app(config_object=Config) -> Flask:
     # Secure-by-default: production refuses to start without its secrets, before
     # any data directory or database is touched ([H4] #78).
     enforce_startup_policy(app)
+
+    # Client IP comes from X-Forwarded-For only for declared proxy hops ([H5] #79).
+    configure_proxy(app)
 
     # Cross-Origin Resource Sharing: off by default, credentials only for an
     # explicit allow-list ([D8] #49, [H3] #77). Raises on an unsafe config.
