@@ -1,0 +1,230 @@
+import { act, renderHook } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Frame } from './frames';
+import { LIVE_INTERVAL_MS, useRecognitionLoop } from './useRecognitionLoop';
+
+const FRAME: Frame = { dataUrl: 'data:image/jpeg;base64,AAAA', width: 640, height: 480 };
+const OK = { status: 'ok', faces_count: 0, faces: [], processing_time_ms: 12 };
+
+/** A fake /api/recognize whose answers the test releases one by one. */
+function fakeServer() {
+  const pending: { resolve: (r: Response) => void; signal: AbortSignal | null }[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  let calls = 0;
+  const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+    calls++;
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    return new Promise<Response>((resolve, reject) => {
+      const signal = init?.signal ?? null;
+      signal?.addEventListener('abort', () => {
+        inFlight--;
+        reject(new DOMException('aborted', 'AbortError'));
+      });
+      pending.push({
+        resolve: (r) => {
+          inFlight--;
+          resolve(r);
+        },
+        signal,
+      });
+    });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return {
+    get calls() {
+      return calls;
+    },
+    get maxInFlight() {
+      return maxInFlight;
+    },
+    async answer(body: unknown = OK, status = 200, headers: Record<string, string> = {}) {
+      const next = pending.shift();
+      if (!next) throw new Error('no request pending');
+      await act(async () => {
+        next.resolve(
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { 'Content-Type': 'application/json', ...headers },
+          }),
+        );
+        await Promise.resolve();
+      });
+    },
+  };
+}
+
+function setup() {
+  const onResult = vi.fn();
+  const onError = vi.fn();
+  const hook = renderHook(() => useRecognitionLoop({ captureFrame: () => FRAME, onResult, onError }));
+  return { hook, onResult, onError };
+}
+
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: false });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('useRecognitionLoop', () => {
+  it('scans once and reports the result', async () => {
+    const server = fakeServer();
+    const { hook, onResult } = setup();
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    expect(hook.result.current.scanState).toBe('scanning');
+    await server.answer();
+    expect(onResult).toHaveBeenCalledWith({ result: OK, frame: FRAME });
+    expect(hook.result.current.scanState).toBe('idle');
+  });
+
+  it('never has two requests in flight, even when asked twice', async () => {
+    const server = fakeServer();
+    const { hook } = setup();
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    expect(server.calls).toBe(1);
+    await server.answer();
+  });
+
+  it('in continuous mode sends the next frame only after the answer, paced by the interval', async () => {
+    const server = fakeServer();
+    const { hook } = setup();
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    expect(server.calls).toBe(1);
+
+    await advance(LIVE_INTERVAL_MS * 3); // no answer yet: nothing else is sent
+    expect(server.calls).toBe(1);
+
+    await server.answer();
+    await advance(0);
+    expect(server.calls).toBe(2); // the interval already elapsed while waiting
+    await server.answer();
+    await advance(LIVE_INTERVAL_MS - 10);
+    expect(server.calls).toBe(2);
+    await advance(10);
+    expect(server.calls).toBe(3);
+    expect(server.maxInFlight).toBe(1);
+
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
+  it('honours Retry-After on 429 before scanning again', async () => {
+    const server = fakeServer();
+    const { hook, onError } = setup();
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    await server.answer({ status: 'error', error: { code: 429, message: 'Too many requests' } }, 429, {
+      'Retry-After': '3',
+    });
+    expect(onError).toHaveBeenCalledWith('AARVI is busy. Scanning resumes in 3 seconds.');
+    expect(hook.result.current.scanState).toBe('backoff');
+
+    await advance(2900);
+    expect(server.calls).toBe(1);
+    await advance(200);
+    expect(server.calls).toBe(2);
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
+  it('ignores frames the server dropped', async () => {
+    const server = fakeServer();
+    const { hook, onResult } = setup();
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    await server.answer({ status: 'dropped', message: 'Frame dropped due to backpressure.' });
+    expect(onResult).not.toHaveBeenCalled();
+  });
+
+  it('stopping aborts the request and ignores any late answer', async () => {
+    const server = fakeServer();
+    const { hook, onResult } = setup();
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+    await advance(LIVE_INTERVAL_MS * 5);
+    expect(server.calls).toBe(1);
+    expect(onResult).not.toHaveBeenCalled();
+    expect(hook.result.current.live).toBe(false);
+  });
+
+  it('pauses while the page is hidden and resumes when it is visible again', async () => {
+    const server = fakeServer();
+    const { hook } = setup();
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await server.answer();
+    await advance(LIVE_INTERVAL_MS * 4);
+    expect(server.calls).toBe(1);
+
+    hidden.mockReturnValue(false);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+    expect(server.calls).toBe(2);
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
+  it('keeps working after a StrictMode-style unmount and remount', async () => {
+    const server = fakeServer();
+    const onResult = vi.fn();
+    const hook = renderHook(
+      () => useRecognitionLoop({ captureFrame: () => FRAME, onResult, onError: vi.fn() }),
+      {
+        wrapper: StrictMode,
+      },
+    );
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    expect(server.calls).toBe(1);
+    await server.answer();
+    await advance(LIVE_INTERVAL_MS);
+    expect(server.calls).toBe(2);
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+    hook.unmount();
+  });
+});

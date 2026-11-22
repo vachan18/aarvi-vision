@@ -71,6 +71,17 @@
   }
 }
 
+/* Speech indicator bars (Live Vision voice panel); stopped by the reduced-motion rules below. */
+@keyframes voice-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 @keyframes drawer-in {
   from {
     transform: translateX(-100%);
