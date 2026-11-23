@@ -1,6 +1,6 @@
 """CSRF protection for state-changing API requests ([H10] #146).
 
-A browser attaches the admin_session cookie to same-site requests, and in open
+A browser attaches the aarvi_session cookie to same-site requests, and in open
 mode (no ADMIN_PASSCODE) no credential is needed at all, so any web page could
 make a visitor's browser POST to a local AARVI. State-changing /api requests
 from a browser must therefore come from AARVI's own origin, or from an origin

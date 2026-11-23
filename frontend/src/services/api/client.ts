@@ -33,13 +33,28 @@ export class ApiError extends Error {
     return this.status === 403 && this.options.code === 403 && this.options.reason !== 'csrf_failed';
   }
 
+  /** The server needs the API key and this browser has no key session ([H6] #80). */
+  get needsApiKey(): boolean {
+    return this.status === 401 && this.options.reason === 'api_key_required';
+  }
+
   get isRateLimited(): boolean {
     return this.status === 429;
   }
+
+  /** The sign-in that would fix this error, if any. */
+  get signInKind(): SignInKind | null {
+    if (this.needsApiKey) return 'key';
+    if (this.needsAdmin) return 'admin';
+    return null;
+  }
 }
 
-/** Called on an admin 403. Resolves true once the user has signed in, false if they cancelled. */
-export type AdminPrompt = () => Promise<boolean>;
+/** "admin": the admin passcode. "key": the API key. */
+export type SignInKind = 'admin' | 'key';
+
+/** Called on an admin 403 or API-key 401. Resolves true once signed in, false if cancelled. */
+export type AdminPrompt = (kind: SignInKind) => Promise<boolean>;
 let adminPrompt: AdminPrompt | null = null;
 
 /** The auth provider registers the passcode dialog here; returns an unregister function. */
@@ -56,7 +71,7 @@ export interface RequestOptions<T> {
   body?: unknown;
   schema: z.ZodType<T>;
   signal?: AbortSignal;
-  /** Prompt for the admin passcode on a 403 and retry once (default true). */
+  /** Prompt for the admin passcode (403) or API key (401) and retry (default true). */
   promptForAdmin?: boolean;
 }
 
@@ -122,18 +137,23 @@ async function send(path: string, options: Omit<RequestOptions<unknown>, 'schema
   }
 }
 
-/** Send the request; on an admin 403, prompt for the passcode and retry once. Throws ApiError unless ok. */
+/**
+ * Send the request; on an admin 403 or API-key 401, prompt and retry. Each kind
+ * of sign-in is asked for at most once (a key sign-in can be followed by an
+ * admin one). Throws ApiError unless ok.
+ */
 async function sendOk(path: string, options: Omit<RequestOptions<unknown>, 'schema'>): Promise<Response> {
-  const response = await send(path, options);
-  if (response.ok) return response;
+  const asked = new Set<SignInKind>();
+  for (;;) {
+    const response = await send(path, options);
+    if (response.ok) return response;
 
-  const error = await toApiError(response);
-  if (!error.needsAdmin || options.promptForAdmin === false || !adminPrompt) throw error;
-  const signedIn = await adminPrompt();
-  if (!signedIn) throw error;
-  const retried = await send(path, options);
-  if (!retried.ok) throw await toApiError(retried);
-  return retried;
+    const error = await toApiError(response);
+    const kind = error.signInKind;
+    if (!kind || asked.has(kind) || options.promptForAdmin === false || !adminPrompt) throw error;
+    asked.add(kind);
+    if (!(await adminPrompt(kind))) throw error;
+  }
 }
 
 /** Call the API and validate the JSON response. Throws ApiError on failure. */

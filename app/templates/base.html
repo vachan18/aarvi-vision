@@ -155,7 +155,7 @@
     </div>
   </aside>
 
-  <!-- Admin Passcode Prompt ([H2] Issue #76) -->
+  <!-- Admin passcode / API key prompt ([H2] Issue #76, [H6] Issue #80); admin_auth.js sets the text per mode -->
   <div id="admin-passcode-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="admin-passcode-title" aria-describedby="admin-passcode-desc" hidden>
     <div class="modal-card">
       <div class="modal-header">
@@ -166,7 +166,7 @@
         <div class="modal-body stack">
           <p id="admin-passcode-desc" class="modal-text">This action is protected. Enter the admin passcode to continue.</p>
           <div class="field">
-            <label for="admin-passcode-input" class="field__label">Admin passcode</label>
+            <label for="admin-passcode-input" id="admin-passcode-label" class="field__label">Admin passcode</label>
             <input type="password" id="admin-passcode-input" class="input" autocomplete="current-password" required aria-describedby="admin-passcode-error" />
             <p id="admin-passcode-error" class="field__error" role="alert" hidden></p>
           </div>

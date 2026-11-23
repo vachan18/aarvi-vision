@@ -20,10 +20,7 @@ _HASH_METHODS = ("scrypt", "pbkdf2")
 
 _GEN_SECRET_KEY = 'python -c "import secrets; print(secrets.token_hex(32))"'
 _GEN_ENCRYPTION_KEY = 'python -c "import secrets; print(secrets.token_urlsafe(32))"'
-_GEN_PASSCODE_HASH = (
-    'python -c "import getpass; from werkzeug.security import generate_password_hash as h; '
-    'print(h(getpass.getpass()))"'
-)
+_GEN_PASSCODE_HASH = "flask --app run hash-passcode"
 
 
 class InsecureConfigError(RuntimeError):

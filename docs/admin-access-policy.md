@@ -5,10 +5,10 @@ Applies when `ADMIN_PASSCODE` is set. Leave it unset for open local use, where e
 In production `ADMIN_PASSCODE` is **required** and must be a Werkzeug password hash; otherwise the app refuses to start ([H4] #78). Production means `APP_ENV=production`, which is the default when `HOST` is not loopback. Make a hash with:
 
 ```bash
-python -c "import getpass; from werkzeug.security import generate_password_hash as h; print(h(getpass.getpass()))"
+flask --app run hash-passcode
 ```
 
-When the value is a hash, only the matching passcode logs in; the hash string itself is never accepted. A plaintext value is still accepted in development.
+It asks for the passcode twice without echoing it and prints only the hash. When the value is a hash, only the matching passcode logs in; the hash string itself is never accepted. A plaintext value is still accepted in development, but it is hashed in memory at startup (with a warning), so every check goes through the same hash comparison ([H6] #80).
 
 ## Rule
 
@@ -22,6 +22,8 @@ Under `/api/*`:
 |---|---|
 | `POST /api/auth/login` | Used to obtain a session |
 | `POST /api/auth/logout` | Ends a session |
+| `POST /api/auth/key` | API-key sign-in for browsers (see [Sessions](#sessions)) |
+| `POST /api/auth/key/logout` | Ends API-key sessions |
 | `POST /api/recognize` | Live camera recognition must keep working for the person using it |
 
 Without a session, a protected endpoint returns `403`:
@@ -53,7 +55,7 @@ Going over a limit returns `429` with a `Retry-After` header.
 
 ### Login brute-force protection ([H5] #79)
 
-`POST /api/auth/login` has three layers. Each one returns `429` with `Retry-After`:
+`POST /api/auth/login` has three layers. Each one returns `429` with `Retry-After`. `POST /api/auth/key` (API-key sign-in) has the same three layers with its own per-IP count:
 
 1. **Rate limit:** 10 attempts per minute per client IP, counting every attempt.
 2. **Per-IP lockout:** after `LOGIN_LOCKOUT_THRESHOLD` (5) failed logins in a row, that IP is locked out for `LOGIN_LOCKOUT_BASE_SECONDS` (30 s). Each further failure doubles the lockout, up to `LOGIN_LOCKOUT_MAX_SECONDS` (15 min). A successful login resets the count.
@@ -69,8 +71,22 @@ Limits are kept in memory per process. Production runs one Gunicorn worker, so t
 
 ## Signing in
 
-- **Browser:** when an action gets a `403`, a passcode dialog opens (`app/static/js/admin_auth.js`). After a successful sign-in the action is retried automatically. Export links ask for the passcode before downloading. The session cookie (`admin_session`, HttpOnly) lasts 24 hours, or until `POST /api/auth/logout`.
-- **Scripts:** `POST /api/auth/login` with `{"passcode": "..."}`. Then send the returned `token` as `X-Admin-Token: <token>`, or reuse the cookie.
+- **Browser:** when an action gets a `403`, a passcode dialog opens (`app/static/js/admin_auth.js`, and the React app's `AuthProvider`). After a successful sign-in the action is retried automatically. Export links ask for the passcode before downloading. The login response contains no token: the session is only in the HttpOnly cookie.
+- **Scripts:** use a cookie jar: `curl -c jar -b jar -H 'Content-Type: application/json' -d '{"passcode":"..."}' https://host/api/auth/login`, then `curl -b jar ...`. To use a header instead, set `ADMIN_TOKEN_HEADER_ENABLED=1` and log in with `{"passcode": "...", "issue_token": true}`; the response then includes a signed `token` to send as `X-Admin-Token: <token>`. The token follows the same expiry and revocation rules as the cookie. Browsers never ask for it, and it is never returned unless both the flag and `issue_token` are set.
+
+## Sessions
+
+Applies from [H6] #80. Both sign-ins (admin passcode and API key) set one cookie, `aarvi_session`:
+
+- **Signed, not stored:** it is Flask's session cookie, signed with `SECRET_KEY`. It survives a restart and works across several Gunicorn workers, as long as they share `SECRET_KEY` and the database. Without `SECRET_KEY` (development only), a random key is generated per process, so sessions end on restart.
+- **Flags:** `HttpOnly` and `SameSite=Lax` always; `Secure` in production. Set `SESSION_COOKIE_SECURE=0` only when production is served over plain HTTP (for example on a trusted LAN), or the browser will not send the cookie back.
+- **Lifetime:** `ADMIN_SESSION_TTL_SECONDS` (default 86400, 24 hours; minimum 60). The expiry is inside the signed cookie, so a copied cookie stops working on time.
+- **Logout means everywhere:** `POST /api/auth/logout` from a signed-in admin ends every admin session and token, on every device (it bumps the `admin` epoch in the `auth_state` table). `POST /api/auth/key/logout` does the same for API-key sessions. A logout request without a valid session only clears the caller's own cookie, so it cannot sign anyone else out.
+- **Secret changes:** changing `ADMIN_PASSCODE` (including re-hashing the same passcode) ends every admin session; changing `API_KEY` ends every API-key session. Changing `SECRET_KEY` ends all of them.
+- **From the server:** `flask --app run auth revoke-sessions [--scope admin|api|all]` ends sessions while the app keeps running.
+- **API key:** when `API_KEY` is set, the API accepts `X-API-Key: <key>` or `Authorization: Bearer <key>`, or a session. Browsers ask for the key once (`POST /api/auth/key`) and then use the cookie, which also authenticates the live-event stream (`/api/events`). An admin session also grants API access. The key is never accepted from a query string (`?api_key=`) or from a script-readable cookie, because URLs end up in access logs, browser history and `Referer` headers.
+
+Logs never contain credentials: the log filter masks `Authorization`, `X-API-Key`, `X-Admin-Token` and `Cookie` values, `api_key=`/`token=`/`passcode=` parameters, and the configured secret values themselves (`app/logging_config.py`, `SecretRedactionFilter`).
 
 ## Cross-site request protection
 
@@ -80,7 +96,7 @@ Applies in **every** mode, with or without `ADMIN_PASSCODE` ([H10] #146). A `POS
 {"status": "error", "error": {"code": 403, "reason": "csrf_failed", "message": "Cross-site request rejected. Use AARVI from its own address."}}
 ```
 
-Why: the `SameSite=Lax` admin cookie is still sent by sibling subdomains, and in open mode no credential is needed at all, so without this check any web page could make a visitor's browser change or delete data in a local AARVI. `multipart/form-data` requests (such as `POST /api/persons` and `POST /api/database/import`) are sent cross-site without a CORS preflight, so CORS alone does not stop them.
+Why: the `SameSite=Lax` session cookie is still sent by sibling subdomains, and in open mode no credential is needed at all, so without this check any web page could make a visitor's browser change or delete data in a local AARVI. `multipart/form-data` requests (such as `POST /api/persons` and `POST /api/database/import`) are sent cross-site without a CORS preflight, so CORS alone does not stop them.
 
 How it decides, using headers a web page cannot forge:
 

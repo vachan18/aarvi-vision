@@ -1,6 +1,6 @@
 """Serve the React app (frontend/dist) at /app/* from the same origin ([O1] #140).
 
-Same origin keeps the admin_session cookie, the CSRF origin check and the nonce
+Same origin keeps the aarvi_session cookie, the CSRF origin check and the nonce
 CSP working unchanged. Hashed files under /app/assets/ are cached for a year
 (security.py); index.html is never cached and carries the per-request nonce.
 Deep links (/app/history) return index.html so the client router can render them.

@@ -54,6 +54,82 @@ class BiometricRedactionFilter(logging.Filter):
         return True
 
 
+# Config keys whose values must never reach a log line ([H6] #80).
+SECRET_CONFIG_KEYS = (
+    "API_KEY",
+    "ADMIN_PASSCODE",
+    "SECRET_KEY",
+    "ENCRYPTION_KEY",
+    "ENCRYPTION_KEY_PREVIOUS",
+)
+# Shorter values are not masked as literals: they would mangle ordinary text.
+_MIN_LITERAL_SECRET_LENGTH = 6
+REDACTED = "[REDACTED]"
+# "Authorization: Bearer x", "X-API-Key=x", "'x-admin-token': 'x'" (header dumps, reprs).
+_SECRET_HEADER_PATTERN = re.compile(
+    r"(?i)\b(authorization|x-api-key|x-admin-token|cookie)(['\"]?\s*[:=]\s*['\"]?)"
+    r"(?:bearer\s+|basic\s+)?[^\s'\",;}]+"
+)
+# "?api_key=x&..." in request lines, URLs and form bodies.
+_SECRET_PARAM_PATTERN = re.compile(
+    r"(?i)\b(api[_-]?key|token|passcode|password|pin|aarvi_session|admin_session)=[^&\s'\";]+"
+)
+
+
+class SecretRedactionFilter(logging.Filter):
+    """Masks credentials in log records ([H6] #80).
+
+    Replaces credential headers and query/form parameters by pattern, and any
+    configured secret value (API key, passcode, signing and photo keys) by
+    literal match. The message is formatted first, so secrets passed as
+    ``%s`` arguments are caught too.
+    """
+
+    def __init__(self, app: Flask) -> None:
+        super().__init__()
+        self._app = app
+        # Captured now: the plaintext development passcode is replaced by its
+        # hash during startup ([H6] #80), but must still be masked.
+        self._initial_secrets = self._configured_secrets()
+
+    def _configured_secrets(self) -> set:
+        values = set()
+        for key in SECRET_CONFIG_KEYS:
+            value = self._app.config.get(key)
+            if isinstance(value, str) and len(value.strip()) >= _MIN_LITERAL_SECRET_LENGTH:
+                values.add(value.strip())
+        return values
+
+    def redact(self, text: str) -> str:
+        text = _SECRET_HEADER_PATTERN.sub(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", text)
+        text = _SECRET_PARAM_PATTERN.sub(lambda m: f"{m.group(1)}={REDACTED}", text)
+        # Longest first, so a secret containing another is masked whole.
+        for secret in sorted(self._initial_secrets | self._configured_secrets(), key=len, reverse=True):
+            if secret in text:
+                text = text.replace(secret, REDACTED)
+        return text
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:  # malformed %-args: leave the record to logging's own handling
+            return True
+        redacted = self.redact(message)
+        if redacted != message or record.args:
+            record.msg = redacted
+            record.args = None
+        return True
+
+
+def _install_werkzeug_filter(secret_filter: SecretRedactionFilter) -> None:
+    """The dev server's access line carries the query string; mask it there too."""
+    werkzeug_logger = logging.getLogger("werkzeug")
+    for existing in list(werkzeug_logger.filters):
+        if isinstance(existing, SecretRedactionFilter):
+            werkzeug_logger.removeFilter(existing)
+    werkzeug_logger.addFilter(secret_filter)
+
+
 def _timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -145,6 +221,9 @@ def setup_structured_logging(app: Flask) -> None:
     handler.setLevel(log_level)
     handler.setFormatter(JSONLogFormatter() if log_format == "json" else TextLogFormatter())
     handler.addFilter(BiometricRedactionFilter())
+    secret_filter = SecretRedactionFilter(app)
+    handler.addFilter(secret_filter)
+    _install_werkzeug_filter(secret_filter)
     logger.addHandler(handler)
     logger.setLevel(log_level)
     # propagate stays True: the root logger has no handlers in our deployments,

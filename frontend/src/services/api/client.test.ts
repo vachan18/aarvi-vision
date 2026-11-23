@@ -84,6 +84,47 @@ describe('apiRequest', () => {
     expect(fn).toHaveBeenCalledOnce();
   });
 
+  it('on an API-key 401, prompts for the key and retries ([H6] #80)', async () => {
+    const prompt = vi.fn(() => Promise.resolve(true));
+    setAdminPrompt(prompt);
+    const { fn } = mockFetch({
+      'GET /api/persons': [
+        () => apiError(401, 'Unauthorized.', { reason: 'api_key_required' }),
+        () => json({ status: 'ok', value: 2 }),
+      ],
+    });
+    await expect(apiRequest('/api/persons', { schema: okSchema })).resolves.toMatchObject({ value: 2 });
+    expect(prompt).toHaveBeenCalledExactlyOnceWith('key');
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the key, then the passcode, and never the same sign-in twice', async () => {
+    const prompt = vi.fn(() => Promise.resolve(true));
+    setAdminPrompt(prompt);
+    const { fn } = mockFetch({
+      'DELETE /api/history': [
+        () => apiError(401, 'Unauthorized.', { reason: 'api_key_required' }),
+        () => apiError(403, 'Admin authorization required'),
+        () => apiError(403, 'Admin authorization required'),
+      ],
+    });
+    await expect(apiRequest('/api/history', { method: 'DELETE', schema: okSchema })).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(prompt.mock.calls).toEqual([['key'], ['admin']]);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not prompt for a plain 401 without the api_key_required reason', async () => {
+    const prompt = vi.fn(() => Promise.resolve(true));
+    setAdminPrompt(prompt);
+    mockFetch({ 'POST /api/auth/key': () => apiError(401, 'Invalid API key.') });
+    await expect(apiRequest('/api/auth/key', { method: 'POST', schema: okSchema })).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(prompt).not.toHaveBeenCalled();
+  });
+
   it('never prompts for a cross-site (csrf_failed) rejection', async () => {
     const prompt = vi.fn(() => Promise.resolve(true));
     setAdminPrompt(prompt);
