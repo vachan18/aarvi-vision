@@ -403,7 +403,8 @@ class AnalyticsService:
             # Detailed recent sightings
             recent_logs = db.execute(
                 """
-                SELECT id, timestamp, confidence, expression, thumbnail
+                SELECT id, timestamp, confidence, expression,
+                       (thumbnail_enc IS NOT NULL) AS has_thumbnail
                 FROM recognition_logs
                 WHERE person_id = ?
                 ORDER BY timestamp DESC
@@ -434,8 +435,10 @@ class AnalyticsService:
                         "timestamp_relative": cls.format_relative_time(log["timestamp"]),
                         "confidence": log["confidence"],
                         "expression": log["expression"],
-                        "has_thumbnail": bool(log["thumbnail"]),
-                        "thumbnail": log["thumbnail"],
+                        "has_thumbnail": bool(log["has_thumbnail"]),
+                        "thumbnail_url": (
+                            f"/api/history/{log['id']}/thumbnail" if log["has_thumbnail"] else None
+                        ),
                     }
                     for log in recent_logs
                 ],

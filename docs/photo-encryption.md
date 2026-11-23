@@ -1,6 +1,6 @@
 # Face Photo Encryption Key
 
-Stored face photos in `data/faces/` are encrypted at rest with AES-256-GCM. This page explains where the key comes from, how to back it up, and how to rotate it.
+Stored face photos in `data/faces/` and the face thumbnails in recognition history are encrypted at rest with AES-256-GCM. This page explains where the key comes from, how to back it up, and how to rotate it.
 
 > **Back up the key.** Without it, no stored face photo can be decrypted. Embeddings in the database still work for recognition, but the photos cannot be viewed and *Recompute embeddings* cannot use them.
 
@@ -38,6 +38,9 @@ Run these from the project root with the app **stopped**. A running server still
 |---|---|
 | `flask --app run photos reencrypt` | Re-encrypts every photo that uses an older format or key to the current key. Safe to run repeatedly. Exits non-zero and lists any photo it cannot decrypt. |
 | `flask --app run photos rotate-key` (alias `flask --app run rotate-encryption-key`) | File-based key only: generates a new key, re-encrypts every photo, then removes the old key. Back up the new key file afterwards. |
+| `flask --app run history encrypt-thumbnails` | Encrypts history thumbnails left in plaintext by a version before #81. The app also does this on every start and after a backup restore, so it is rarely needed. Safe to run repeatedly. |
+
+`photos reencrypt` and `photos rotate-key` also re-encrypt history thumbnails. The old key is kept while any photo or thumbnail cannot be decrypted.
 
 ### Rotating an `ENCRYPTION_KEY` set in the environment
 
@@ -63,6 +66,20 @@ LEGACY_ENCRYPTION_SECRET='<old SECRET_KEY or ENCRYPTION_KEY>' flask --app run ph
 Photos encrypted under a `SECRET_KEY` that was never set (random on each start) cannot be recovered. Re-register those people.
 
 On every start the app checks stored photos. It logs an **error** with a fix hint if the configured key cannot decrypt them, and a **warning** that suggests `photos reencrypt` when some photos still use an older format or key.
+
+## History thumbnails (#81)
+
+Each recognition-history event can keep a small JPEG face crop. It is stored in `recognition_logs.thumbnail_enc` in the same v2 format as photos, and served only by `GET /api/history/<id>/thumbnail`. History API responses carry a `thumbnail_url`, never the image data.
+
+`HISTORY_THUMBNAILS` decides which events keep one:
+
+| Value | Thumbnails kept for |
+|---|---|
+| `known_only` (default) | Registered people only. Unknown people's faces are not stored. |
+| `all` | Every event, including unknown people. |
+| `off` | No event. |
+
+Versions before #81 stored thumbnails as plaintext `data:image/jpeg;base64,…` text in a `thumbnail` column. On the first start after upgrading, and after restoring an older backup, the app processes them in batches of 500: thumbnails the setting keeps are encrypted, the rest are deleted (the history row stays). It then drops the plaintext column and runs `VACUUM`, so the freed pages that held the old images are removed from the database file. `VACUUM` rewrites the whole file and needs free disk space about the size of the database. Backups exported afterwards contain only encrypted thumbnails.
 
 ## Format (v2)
 

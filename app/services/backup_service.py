@@ -13,8 +13,10 @@ from typing import Any, Dict, Tuple
 
 from flask import current_app
 
-from app.db import get_db, close_db
+from app.db import SCHEMA_SQL, get_db, close_db
 from app.services.image_encryption_service import ImageEncryptionService
+from app.services.migration_service import MigrationService
+from app.services.recognition_log_service import run_thumbnail_migration
 from app.validators import ValidationError
 
 
@@ -181,6 +183,14 @@ class BackupService:
                 # Replace database atomically
                 os.makedirs(os.path.dirname(live_db_path), exist_ok=True)
                 shutil.copy2(temp_db_path, live_db_path)
+
+                # A backup from an older version may lack newer columns or still hold
+                # plaintext history thumbnails: upgrade and encrypt it now ([H7] #81).
+                with sqlite3.connect(live_db_path) as live_conn:
+                    live_conn.executescript(SCHEMA_SQL)
+                    MigrationService.run_migrations(live_conn)
+                live_conn.close()
+                run_thumbnail_migration(current_app._get_current_object(), live_db_path)
 
                 # Extract faces cleanly
                 os.makedirs(live_upload_dir, exist_ok=True)

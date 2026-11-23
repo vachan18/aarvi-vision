@@ -45,7 +45,7 @@ const ACTIVITY = {
       timestamp: '2026-11-22T10:15:00',
       confidence: 0.82,
       expression: 'happy',
-      thumbnail: null,
+      thumbnail_url: null,
       status: 'recognized',
     },
   ],

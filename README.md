@@ -223,6 +223,7 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `YUNET_SCORE_THRESHOLD` / `YUNET_NMS_THRESHOLD` | `0.6` / `0.3` | Face detector sensitivity. |
 | `FER_CONFIDENCE_THRESHOLD` / `FER_MIN_FACE_SIZE` | `0.45` / `24` | Expression confidence and minimum face size (px). |
 | `RECOGNITION_LOG_ENABLED` / `RECOGNITION_LOG_DEBOUNCE_SECONDS` | `1` / `60` | History logging and repeat suppression. |
+| `HISTORY_THUMBNAILS` | `known_only` | Which history events keep an encrypted face thumbnail: `all`, `known_only` (unknown people's faces are not kept) or `off`. Any other value stops startup. |
 | `MAX_IMAGE_SIZE_BYTES` | 10 MB | Upload size limit. |
 | `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. |
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash. |
@@ -353,6 +354,7 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 - **Where processing happens:** the browser sends camera frames to the AARVI server you run, and detection, recognition and expression analysis happen there. Frames, embeddings and announcements are not sent to any third-party service. (The web UI loads its font from Google Fonts.) If you deploy AARVI to a cloud host, that host is where processing happens.
 - **Consent:** a profile cannot be created without explicit consent, and the consent record is stored with it.
 - **Photos:** face photos are stored outside the web root, served only through the API with `Cache-Control: private, no-store`, and encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`. **Back it up** ([docs/photo-encryption.md](docs/photo-encryption.md)).
+- **History thumbnails:** the small face crop saved with a history event is encrypted with the same key and served by `GET /api/history/<id>/thumbnail`. By default (`HISTORY_THUMBNAILS=known_only`) events for unknown people are logged without a thumbnail. On the first start after upgrading, older plaintext thumbnails are encrypted, those the setting does not keep are deleted, and the database file is compacted so no plaintext copy remains (#81).
 - **Deletion:** deleting a person removes their database rows, embeddings and photo files.
 - **Expiry and retention:** a profile past its expiry date (guests default to 30 days) is no longer recognised from that moment. A purge runs automatically every hour (`RETENTION_PURGE_INTERVAL_SECONDS`) and deletes the profile, its photos, embeddings and recognition history. It also deletes history older than `DATA_RETENTION_DAYS`. Each run writes one structured audit log event (`event_type: retention_purge`, person IDs only). Admins can also run it on demand with `POST /api/retention/purge` (`?dry_run=true` to preview). If several app processes share a database, a lease row in that database ensures only one of them purges (#82).
 - **Model versions:** face data is only matched against data made by the same recognition model. After a model change, older face data is skipped until an admin re-indexes it from Diagnostics (#82).
@@ -365,7 +367,6 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 
 ### Known limitations
 
-- **History thumbnails are not yet encrypted** in the SQLite database ([#81](https://github.com/vachan18/aarvi-vision/issues/81)).
 - **WebSocket streaming is not active:** the WebSocket server is never started, so the dashboard uses HTTP `POST /api/recognize` ([#88](https://github.com/vachan18/aarvi-vision/issues/88)).
 - **Single process:** rate limits, the frame queue and caches are in memory, so run one Gunicorn worker.
 - **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle ([#70](https://github.com/vachan18/aarvi-vision/issues/70)).
@@ -449,7 +450,7 @@ Planned work, tracked on the [project board](https://github.com/users/vachan18/p
 |---|---|
 | **Assistive experience** ([#97](https://github.com/vachan18/aarvi-vision/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
 | **Recognition trust** ([#91](https://github.com/vachan18/aarvi-vision/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
-| **Privacy and security** | Encrypted history thumbnails (#81), stronger admin sessions (#80). |
+| **Privacy and security** | Stronger admin sessions (#80). |
 | **Reliability and performance** ([#83](https://github.com/vachan18/aarvi-vision/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
 | **Frontend and quality** ([#104](https://github.com/vachan18/aarvi-vision/issues/104), [#108](https://github.com/vachan18/aarvi-vision/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
 

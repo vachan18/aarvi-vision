@@ -118,6 +118,10 @@ class Config:
     # Recognition Activity Logging & Debounce Settings ([C1] Issue #26)
     RECOGNITION_LOG_ENABLED = _env_bool("RECOGNITION_LOG_ENABLED", True)
     RECOGNITION_LOG_DEBOUNCE_SECONDS = _env_int("RECOGNITION_LOG_DEBOUNCE_SECONDS", 60)
+    # Which history events keep an (encrypted) face thumbnail ([H7] Issue #81):
+    # "all", "known_only" (default: unknown people's faces are not kept) or "off".
+    # Any other value fails at startup.
+    HISTORY_THUMBNAILS = os.environ.get("HISTORY_THUMBNAILS", "known_only").strip().lower()
 
     # Image upload restrictions
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB max request size

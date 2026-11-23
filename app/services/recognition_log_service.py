@@ -2,18 +2,26 @@
 
 Manages recording, debouncing, querying, filtering, and exporting of historical
 recognition events. All data is persisted locally in the SQLite recognition_logs table.
+
+Face thumbnails are stored AES-256-GCM encrypted in ``recognition_logs.thumbnail_enc``
+with the photo key ([H7] Issue #81) and served by ``GET /api/history/<id>/thumbnail``.
+``HISTORY_THUMBNAILS`` decides which events keep one. Databases from before #81 held
+plaintext ``data:`` URLs in a ``thumbnail`` column; ``migrate_plaintext_thumbnails``
+encrypts them, drops the column and vacuums the file.
 """
 import base64
+import binascii
 import csv
 import io
 import logging
+import sqlite3
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import cv2
 import numpy as np
-from flask import current_app
+from flask import Flask, current_app
 
 from app.db import get_db
 
@@ -21,6 +29,142 @@ log = logging.getLogger(__name__)
 
 # In-memory debounce cache: key -> float timestamp of last log
 _LAST_LOGGED: Dict[str, float] = {}
+
+THUMBNAIL_POLICIES = ("all", "known_only", "off")
+_JPEG_MAGIC = b"\xff\xd8\xff"
+_DATA_URL_PREFIX = "data:image/jpeg;base64,"
+# SQLite gained ALTER TABLE ... DROP COLUMN in 3.35.0.
+_SQLITE_DROP_COLUMN = tuple(int(p) for p in sqlite3.sqlite_version.split(".")[:3]) >= (3, 35, 0)
+
+
+def thumbnail_policy(config) -> str:
+    """Return the validated ``HISTORY_THUMBNAILS`` policy; raise on an unknown value."""
+    policy = str(config.get("HISTORY_THUMBNAILS") or "known_only").strip().lower()
+    if policy not in THUMBNAIL_POLICIES:
+        raise ValueError(
+            f"HISTORY_THUMBNAILS must be one of {', '.join(THUMBNAIL_POLICIES)} (got {policy!r})."
+        )
+    return policy
+
+
+def keeps_thumbnail(policy: str, is_known: bool) -> bool:
+    """Whether an event for a known (registered) or unknown face keeps a thumbnail."""
+    if policy == "all":
+        return True
+    if policy == "known_only":
+        return is_known
+    return False
+
+
+def thumbnail_url(log_id: int) -> str:
+    return f"/api/history/{log_id}/thumbnail"
+
+
+def decode_thumbnail_data_url(value: Any) -> Optional[bytes]:
+    """JPEG bytes from a ``data:image/jpeg;base64,`` URL, or None if it is not one."""
+    if not isinstance(value, str) or not value.startswith(_DATA_URL_PREFIX):
+        return None
+    try:
+        raw = base64.b64decode(value[len(_DATA_URL_PREFIX):], validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return raw if raw.startswith(_JPEG_MAGIC) else None
+
+
+def _has_plaintext_column(conn: sqlite3.Connection) -> bool:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(recognition_logs)").fetchall()}
+    return "thumbnail" in cols
+
+
+def migrate_plaintext_thumbnails(
+    conn: sqlite3.Connection, key, policy: str, batch_size: int = 500
+) -> Dict[str, Any]:
+    """Encrypt pre-#81 plaintext thumbnails in batches, then drop the column and VACUUM.
+
+    Rows whose event the policy does not keep a thumbnail for (unknown faces under
+    ``known_only``, every row under ``off``) lose their image; the log row stays.
+    A value that is not a JPEG data URL is discarded, never kept in plaintext.
+    Idempotent and safe to re-run, or to run from several processes at once.
+    """
+    from app.services.image_encryption_service import ImageEncryptionService
+
+    result: Dict[str, Any] = {"encrypted": 0, "discarded": 0, "column_dropped": False}
+    if not _has_plaintext_column(conn):
+        return result
+
+    while True:
+        rows = conn.execute(
+            "SELECT id, person_id, thumbnail FROM recognition_logs "
+            "WHERE thumbnail IS NOT NULL ORDER BY id LIMIT ?",
+            (batch_size,),
+        ).fetchall()
+        if not rows:
+            break
+        for log_id, person_id, value in rows:
+            jpeg = decode_thumbnail_data_url(value)
+            if jpeg is not None and keeps_thumbnail(policy, person_id is not None):
+                conn.execute(
+                    "UPDATE recognition_logs SET thumbnail_enc = ?, thumbnail = NULL "
+                    "WHERE id = ? AND thumbnail IS NOT NULL",
+                    (ImageEncryptionService.encrypt_bytes(jpeg, key=key), log_id),
+                )
+                result["encrypted"] += 1
+            else:
+                conn.execute(
+                    "UPDATE recognition_logs SET thumbnail = NULL "
+                    "WHERE id = ? AND thumbnail IS NOT NULL",
+                    (log_id,),
+                )
+                result["discarded"] += 1
+        conn.commit()
+
+    if result["encrypted"] or result["discarded"]:
+        log.info(
+            "History thumbnails migrated: %d encrypted, %d discarded (HISTORY_THUMBNAILS=%s).",
+            result["encrypted"], result["discarded"], policy,
+        )
+
+    if not _SQLITE_DROP_COLUMN:
+        log.warning(
+            "SQLite %s cannot drop columns; recognition_logs.thumbnail is left empty. "
+            "Run VACUUM to wipe the freed pages.",
+            sqlite3.sqlite_version,
+        )
+        return result
+    try:
+        conn.execute("ALTER TABLE recognition_logs DROP COLUMN thumbnail")
+        conn.commit()
+        result["column_dropped"] = True
+    except sqlite3.OperationalError as exc:
+        conn.rollback()
+        if _has_plaintext_column(conn):  # Not just another process finishing first.
+            log.warning("Could not drop recognition_logs.thumbnail yet: %s", exc)
+        return result
+    try:
+        # Rewrite the file so freed pages that held the old base64 images are gone.
+        conn.execute("VACUUM")
+    except sqlite3.OperationalError as exc:
+        log.warning("VACUUM after the thumbnail migration failed (%s); run VACUUM manually.", exc)
+    return result
+
+
+def run_thumbnail_migration(app: Flask, db_path: Optional[str] = None) -> Dict[str, Any]:
+    """Run ``migrate_plaintext_thumbnails`` on the app database with the primary photo key."""
+    from app.services.image_encryption_service import KEYRING_EXTENSION
+
+    keyring = app.extensions[KEYRING_EXTENSION]
+    policy = thumbnail_policy(app.config)
+    conn = sqlite3.connect(db_path or app.config["DATABASE_PATH"])
+    try:
+        return migrate_plaintext_thumbnails(conn, keyring.primary, policy)
+    finally:
+        conn.close()
+
+
+def init_history_thumbnails(app: Flask) -> None:
+    """Validate ``HISTORY_THUMBNAILS`` and encrypt plaintext thumbnails left from before #81."""
+    thumbnail_policy(app.config)  # Fails fast on a bad value.
+    run_thumbnail_migration(app)
 
 
 class RecognitionLogService:
@@ -32,14 +176,14 @@ class RecognitionLogService:
         _LAST_LOGGED.clear()
 
     @classmethod
-    def create_thumbnail(
+    def encode_thumbnail(
         cls,
         image_bgr: np.ndarray,
         box: Optional[List[int]] = None,
         max_dim: int = 96,
         quality: int = 80,
-    ) -> Optional[str]:
-        """Crop and encode a face thumbnail to a compact base64 JPEG data URL.
+    ) -> Optional[bytes]:
+        """Crop and encode a face thumbnail as compact JPEG bytes.
 
         Args:
             image_bgr: Source OpenCV BGR image array.
@@ -48,7 +192,7 @@ class RecognitionLogService:
             quality: JPEG compression quality (1-100).
 
         Returns:
-            A string with format 'data:image/jpeg;base64,...' or None on failure.
+            JPEG bytes, or None on failure.
         """
         if image_bgr is None or image_bgr.size == 0:
             return None
@@ -102,8 +246,7 @@ class RecognitionLogService:
         if not success:
             return None
 
-        b64_str = base64.b64encode(encoded).decode("ascii")
-        return f"data:image/jpeg;base64,{b64_str}"
+        return encoded.tobytes()
 
     @classmethod
     def should_log(
@@ -152,7 +295,7 @@ class RecognitionLogService:
             expression: Dominant visible expression label (e.g. 'happy', 'neutral').
             image_bgr: Optional source image frame to extract thumbnail from.
             box: Optional bounding box [x, y, w, h] to crop face from image_bgr.
-            thumbnail_data: Pre-computed base64 data URL. If None, generated from image_bgr.
+            thumbnail_data: Pre-computed JPEG data URL. If None, generated from image_bgr.
             force: If True, bypasses the debounce threshold.
 
         Returns:
@@ -162,15 +305,6 @@ class RecognitionLogService:
 
         if not force and not cls.should_log(person_id, debounce_seconds):
             return None
-
-        # Generate thumbnail if not provided
-        thumbnail = thumbnail_data
-        if thumbnail is None and image_bgr is not None:
-            try:
-                thumbnail = cls.create_thumbnail(image_bgr, box=box)
-            except Exception as exc:
-                log.warning("Could not generate thumbnail for recognition log: %s", exc)
-                thumbnail = None
 
         iso_timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         conf_rounded = round(float(confidence), 4) if confidence is not None else None
@@ -184,12 +318,30 @@ class RecognitionLogService:
             if p_row:
                 valid_person_id = person_id
 
+        # Only events the HISTORY_THUMBNAILS policy keeps get a thumbnail ([H7] #81).
+        thumbnail_enc = None
+        if keeps_thumbnail(thumbnail_policy(current_app.config), valid_person_id is not None):
+            jpeg = None
+            if thumbnail_data is not None:
+                jpeg = decode_thumbnail_data_url(thumbnail_data)
+                if jpeg is None:
+                    log.warning("Ignoring a recognition-log thumbnail that is not a JPEG data URL.")
+            elif image_bgr is not None:
+                try:
+                    jpeg = cls.encode_thumbnail(image_bgr, box=box)
+                except Exception as exc:
+                    log.warning("Could not generate thumbnail for recognition log: %s", exc)
+            if jpeg:
+                from app.services.image_encryption_service import ImageEncryptionService
+
+                thumbnail_enc = ImageEncryptionService.encrypt_bytes(jpeg)
+
         cursor = db.execute(
             """
-            INSERT INTO recognition_logs (person_id, timestamp, confidence, expression, thumbnail)
+            INSERT INTO recognition_logs (person_id, timestamp, confidence, expression, thumbnail_enc)
             VALUES (?, ?, ?, ?, ?)
             """,
-            (valid_person_id, iso_timestamp, conf_rounded, expr_clean, thumbnail),
+            (valid_person_id, iso_timestamp, conf_rounded, expr_clean, thumbnail_enc),
         )
         db.commit()
 
@@ -212,20 +364,43 @@ class RecognitionLogService:
 
         return cls.get_log(log_id)
 
+    @staticmethod
+    def _public_row(row) -> Dict[str, Any]:
+        """API shape of a log row: the image itself is fetched from ``thumbnail_url``."""
+        item = dict(row)
+        has_thumbnail = bool(item.pop("has_thumbnail", 0))
+        item["thumbnail_url"] = thumbnail_url(item["id"]) if has_thumbnail else None
+        return item
+
+    @classmethod
+    def get_thumbnail(cls, log_id: int) -> Optional[bytes]:
+        """Decrypted JPEG thumbnail of a log entry, or None if it has none.
+
+        Raises ValueError when the stored blob cannot be decrypted with the configured keys.
+        """
+        from app.services.image_encryption_service import ImageEncryptionService
+
+        row = get_db().execute(
+            "SELECT thumbnail_enc FROM recognition_logs WHERE id = ?", (log_id,)
+        ).fetchone()
+        if not row or not row["thumbnail_enc"]:
+            return None
+        return ImageEncryptionService.decrypt_bytes(bytes(row["thumbnail_enc"]))
+
     @classmethod
     def get_log(cls, log_id: int) -> Optional[Dict[str, Any]]:
         """Retrieve a single recognition log entry by ID."""
         db = get_db()
         row = db.execute(
             """
-            SELECT 
+            SELECT
                 l.id,
                 l.person_id,
                 COALESCE(p.name, 'Unknown Person') AS person_name,
                 l.timestamp,
                 l.confidence,
                 l.expression,
-                l.thumbnail,
+                (l.thumbnail_enc IS NOT NULL) AS has_thumbnail,
                 CASE 
                     WHEN l.person_id IS NOT NULL THEN 'recognized' 
                     ELSE 'unknown' 
@@ -240,7 +415,7 @@ class RecognitionLogService:
         if not row:
             return None
 
-        return dict(row)
+        return cls._public_row(row)
 
     @classmethod
     def list_logs(
@@ -303,7 +478,7 @@ class RecognitionLogService:
                 l.timestamp,
                 l.confidence,
                 l.expression,
-                l.thumbnail,
+                (l.thumbnail_enc IS NOT NULL) AS has_thumbnail,
                 CASE
                     WHEN l.person_id IS NOT NULL THEN 'recognized'
                     ELSE 'unknown'
@@ -317,7 +492,7 @@ class RecognitionLogService:
         page_params = params + [max(1, limit), max(0, offset)]
         rows = db.execute(query_sql, page_params).fetchall()
 
-        logs = [dict(row) for row in rows]
+        logs = [cls._public_row(row) for row in rows]
         return {
             "total": total,
             "logs": logs,

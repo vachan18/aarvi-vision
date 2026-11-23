@@ -233,18 +233,25 @@
       var thumbWrap = document.createElement('div');
       thumbWrap.className = 'history-thumb-wrap';
 
-      if (item.thumbnail) {
-        var img = document.createElement('img');
-        img.className = 'history-thumb-img';
-        img.src = item.thumbnail;
-        img.alt = 'Face thumbnail of ' + (item.person_name || 'person');
-        img.loading = 'lazy';
-        thumbWrap.appendChild(img);
-      } else {
+      var makeAvatar = function (name) {
         var avatar = document.createElement('div');
         avatar.className = 'history-thumb-placeholder';
-        avatar.textContent = item.person_name ? item.person_name.charAt(0).toUpperCase() : '?';
-        thumbWrap.appendChild(avatar);
+        avatar.textContent = name ? name.charAt(0).toUpperCase() : '?';
+        return avatar;
+      };
+      // Thumbnails are encrypted at rest and served by the API ([H7] #81).
+      if (item.thumbnail_url) {
+        var img = document.createElement('img');
+        img.className = 'history-thumb-img';
+        img.src = item.thumbnail_url;
+        img.alt = 'Face thumbnail of ' + (item.person_name || 'person');
+        img.loading = 'lazy';
+        img.addEventListener('error', function () {
+          img.replaceWith(makeAvatar(item.person_name));
+        }, { once: true });
+        thumbWrap.appendChild(img);
+      } else {
+        thumbWrap.appendChild(makeAvatar(item.person_name));
       }
       tdThumb.appendChild(thumbWrap);
       tr.appendChild(tdThumb);

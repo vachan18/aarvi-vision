@@ -121,14 +121,17 @@
     var known = log.person_id !== null && log.person_id !== undefined;
     var item = el(compact ? 'div' : 'li', compact ? 'sighting' : 'activity-item');
     var thumb = el('span', 'activity-thumb' + (known ? '' : ' activity-thumb--unknown'));
-    if (log.thumbnail && /^data:image\/(jpeg|png|webp);base64,/.test(log.thumbnail)) {
+    var fallbackIcon = function () { return icon(known ? 'user' : 'user-x', 'icon--sm'); };
+    // Thumbnails are encrypted at rest and served by the API ([H7] #81).
+    if (log.thumbnail_url && /^\/api\/history\/\d+\/thumbnail$/.test(log.thumbnail_url)) {
       var img = document.createElement('img');
-      img.src = log.thumbnail;
+      img.src = log.thumbnail_url;
       img.alt = '';
       img.loading = 'lazy';
+      img.addEventListener('error', function () { img.replaceWith(fallbackIcon()); }, { once: true });
       thumb.appendChild(img);
     } else {
-      thumb.appendChild(icon(known ? 'user' : 'user-x', 'icon--sm'));
+      thumb.appendChild(fallbackIcon());
     }
     item.appendChild(thumb);
 

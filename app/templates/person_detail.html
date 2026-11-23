@@ -83,7 +83,7 @@
           {% for log in history.logs %}
           <li class="profile-timeline__item">
             <span class="profile-timeline__thumb">
-              {% if log.thumbnail %}<img src="{{ log.thumbnail }}" alt="Face snapshot" loading="lazy" />{% else %}{{ icon('user', 'icon--sm') }}{% endif %}
+              {% if log.thumbnail_url %}<img src="{{ log.thumbnail_url }}" alt="Face snapshot" loading="lazy" />{% else %}{{ icon('user', 'icon--sm') }}{% endif %}
             </span>
             <span class="profile-timeline__body">
               <time datetime="{{ log.timestamp }}">{{ log.timestamp[:19].replace('T', ' ') }}</time>

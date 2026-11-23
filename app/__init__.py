@@ -15,6 +15,7 @@ from .security import (
     register_security_headers,
 )
 from .services.image_encryption_service import init_photo_encryption
+from .services.recognition_log_service import init_history_thumbnails
 from .services.scheduler_service import start_maintenance_scheduler
 from .startup_checks import enforce_startup_policy
 
@@ -40,6 +41,8 @@ def create_app(config_object=Config) -> Flask:
     init_db_app(app)
     # Resolve the persistent photo key; fails fast on unsafe production config ([H1] #75).
     init_photo_encryption(app)
+    # Needs the photo key: encrypts any plaintext history thumbnails left from before [H7] #81.
+    init_history_thumbnails(app)
     # Runs before authentication: a cross-site write is rejected whatever its credentials ([H10] #146).
     register_csrf_protection(app)
     register_api_auth(app)

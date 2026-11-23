@@ -110,6 +110,9 @@ graph TD
 - **Recognition Orchestrator (`app/services/recognition_service.py`):**
   - Coordinates detection, gallery retrieval, identity matching, and expression analysis into a structured JSON payload with execution latency metrics.
   - The gallery (`PersonService.get_registered_identities_gallery`) holds only matchable identities: profiles whose `expires_at` has not passed, and only embeddings whose `model_signature` equals the active model's. Embeddings from another model are never compared; Diagnostics counts them and offers *Re-index now* ([H8] #82).
+- **Recognition history (`app/services/recognition_log_service.py`):**
+  - `/api/recognize` logs each face as a debounced row in `recognition_logs`. Its face thumbnail, when `HISTORY_THUMBNAILS` keeps one (default: registered people only), is stored AES-256-GCM encrypted in `thumbnail_enc` with the photo key and served by `GET /api/history/<id>/thumbnail`; API responses carry only `thumbnail_url` ([H7] #81).
+  - Migration 9 adds the column; after the photo key loads, startup (and backup restore) encrypts any pre-#81 plaintext thumbnails, drops the old column and runs `VACUUM`.
 - **Retention and maintenance scheduler (`app/services/retention_service.py`, `app/services/scheduler_service.py`):**
   - Each app process starts one daemon thread (`aarvi-maintenance`) that ticks every `RETENTION_PURGE_INTERVAL_SECONDS` (default 3600, minimum 60). Disabled under tests and with `RETENTION_SCHEDULER_ENABLED=0`.
   - Every tick clears expired unknown-face clusters in that process's memory.

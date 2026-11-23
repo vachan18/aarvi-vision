@@ -557,16 +557,22 @@
       const tdThumb = document.createElement('td');
       tdThumb.className = 'ds-table__td';
       tdThumb.setAttribute('data-label', 'Snapshot');
-      if (s.has_thumbnail && s.thumbnail) {
-        const img = document.createElement('img');
-        img.src = s.thumbnail;
-        img.alt = 'Face snapshot';
-        img.className = 'table-sighting-thumb';
-        tdThumb.appendChild(img);
-      } else {
+      const makePlaceholder = () => {
         const placeholder = document.createElement('span');
         placeholder.textContent = person.name;
-        tdThumb.appendChild(placeholder);
+        return placeholder;
+      };
+      // Thumbnails are encrypted at rest and served by the API ([H7] #81).
+      if (s.thumbnail_url) {
+        const img = document.createElement('img');
+        img.src = s.thumbnail_url;
+        img.alt = 'Face snapshot';
+        img.className = 'table-sighting-thumb';
+        img.loading = 'lazy';
+        img.addEventListener('error', () => img.replaceWith(makePlaceholder()), { once: true });
+        tdThumb.appendChild(img);
+      } else {
+        tdThumb.appendChild(makePlaceholder());
       }
       tr.appendChild(tdThumb);
 

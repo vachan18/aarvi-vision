@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS recognition_logs (
     timestamp TEXT NOT NULL,
     confidence REAL,
     expression TEXT,
-    thumbnail TEXT,
+    thumbnail_enc BLOB,
     FOREIGN KEY (person_id) REFERENCES persons (id) ON DELETE SET NULL
 );
 
