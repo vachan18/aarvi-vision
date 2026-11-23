@@ -99,7 +99,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   });
 }
 
-async function send(path: string, options: RequestOptions<unknown>): Promise<Response> {
+async function send(path: string, options: Omit<RequestOptions<unknown>, 'schema'>): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
@@ -122,25 +122,23 @@ async function send(path: string, options: RequestOptions<unknown>): Promise<Res
   }
 }
 
+/** Send the request; on an admin 403, prompt for the passcode and retry once. Throws ApiError unless ok. */
+async function sendOk(path: string, options: Omit<RequestOptions<unknown>, 'schema'>): Promise<Response> {
+  const response = await send(path, options);
+  if (response.ok) return response;
+
+  const error = await toApiError(response);
+  if (!error.needsAdmin || options.promptForAdmin === false || !adminPrompt) throw error;
+  const signedIn = await adminPrompt();
+  if (!signedIn) throw error;
+  const retried = await send(path, options);
+  if (!retried.ok) throw await toApiError(retried);
+  return retried;
+}
+
 /** Call the API and validate the JSON response. Throws ApiError on failure. */
 export async function apiRequest<T>(path: string, options: RequestOptions<T>): Promise<T> {
-  let response = await send(path, options);
-
-  if (!response.ok) {
-    let error = await toApiError(response);
-    if (error.needsAdmin && options.promptForAdmin !== false && adminPrompt) {
-      const signedIn = await adminPrompt();
-      if (!signedIn) throw error;
-      response = await send(path, options);
-      if (!response.ok) {
-        error = await toApiError(response);
-        throw error;
-      }
-    } else {
-      throw error;
-    }
-  }
-
+  const response = await sendOk(path, options);
   const parsed = options.schema.safeParse(await readJson(response));
   if (!parsed.success) {
     throw new ApiError('AARVI sent an unexpected response.', response.status, { invalidResponse: true });
@@ -162,4 +160,56 @@ export function retryDelay(failureCount: number, error: unknown): number {
     return error.options.retryAfter * 1000;
   }
   return Math.min(1000 * 2 ** failureCount, 10_000);
+}
+
+export interface Download {
+  blob: Blob;
+  filename: string;
+}
+
+function decodedFilename(disposition: string): string | undefined {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      /* fall through to the plain filename */
+    }
+  }
+  return /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+}
+
+function filenameFrom(disposition: string | null, fallback: string): string {
+  const name = (disposition ? decodedFilename(disposition) : undefined) ?? fallback;
+  // Never let a server-supplied name carry a path.
+  return name.replace(/[\\/]/g, '_');
+}
+
+/**
+ * Download a file (backup ZIP, CSV) through the same error and admin-sign-in
+ * handling as apiRequest, so a protected export asks for the passcode first.
+ */
+export async function apiDownload(
+  path: string,
+  { fallbackName, signal }: { fallbackName: string; signal?: AbortSignal },
+): Promise<Download> {
+  const response = await sendOk(path, signal ? { signal } : {});
+  const blob = await response.blob();
+  return { blob, filename: filenameFrom(response.headers.get('Content-Disposition'), fallbackName) };
+}
+
+/** Hand a downloaded blob to the browser as a file save. */
+export function saveDownload({ blob, filename }: Download): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Give the browser a moment to start the download before releasing the URL.
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
 }
