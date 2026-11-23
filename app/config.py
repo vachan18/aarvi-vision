@@ -167,6 +167,13 @@ class Config:
     LOGIN_GLOBAL_FAILURE_LIMIT = _env_int("LOGIN_GLOBAL_FAILURE_LIMIT", 100)
     LOGIN_GLOBAL_WINDOW_SECONDS = _env_int("LOGIN_GLOBAL_WINDOW_SECONDS", 600)
 
+    # Logging ([D9] Issue #50, [I7] Issue #90). Every record is written once, to
+    # stdout. LOG_FORMAT "json" (default) is one JSON object per line; "text" is
+    # one readable line for local development. Any other value stops the app.
+    # An unknown LOG_LEVEL falls back to INFO.
+    LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
+    LOG_FORMAT = os.environ.get("LOG_FORMAT", "json").strip().lower()
+
     # Frame Queuing & Backpressure Throttling ([D4] Issue #45)
     FRAME_QUEUE_MAX_SIZE = _env_int("FRAME_QUEUE_MAX_SIZE", 16)
 

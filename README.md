@@ -234,6 +234,8 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `TRUSTED_PROXY_COUNT` | `0` | Reverse proxies in front of the app. `0` ignores `X-Forwarded-For`. See [Client IP behind a proxy](#client-ip-behind-a-proxy). |
 | `LOGIN_LOCKOUT_ENABLED`, `LOGIN_LOCKOUT_THRESHOLD`, `LOGIN_LOCKOUT_BASE_SECONDS`, `LOGIN_LOCKOUT_MAX_SECONDS` | `1`, `5`, `30`, `900` | After 5 failed admin logins in a row, that IP is locked out for 30 s, doubling per further failure, up to 15 min. |
 | `LOGIN_GLOBAL_FAILURE_LIMIT`, `LOGIN_GLOBAL_WINDOW_SECONDS` | `100`, `600` | 100 failed logins from all IPs within 10 min pause every login (30 s, doubling on repeats). |
+| `LOG_LEVEL` | `INFO` | Minimum log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). An unknown name falls back to `INFO`. |
+| `LOG_FORMAT` | `json` | Each log record is written once, to stdout. `json` writes one JSON object per line; `text` writes one readable line, for local development. Both include the request's correlation id and redact face data. Any other value stops the app. |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
 | `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams; keep it below Gunicorn `--threads`. `0` disables the cap. |
 | `SSE_STREAM_MAX_SECONDS` / `SSE_HEARTBEAT_SECONDS` / `SSE_RETRY_MS` | `300` / `15` / `5000` | Stream lifetime, keep-alive interval, browser reconnect delay. |

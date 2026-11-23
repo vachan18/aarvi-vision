@@ -2,22 +2,27 @@
 
 Provides structured JSON log formatting, request correlation ID tracing,
 sensitive biometric data redaction, and configurable log levels.
+
+Every record is written exactly once, to stdout, by a single handler on the
+``app`` logger ([I7] Issue #90). Flask's own text handler is removed.
 """
 import json
 import logging
-import os
 import re
 import sys
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from flask import Flask, g, has_request_context, request
+from flask.logging import default_handler
 
 # Pattern to detect raw base64 data URLs or long base64 strings
 BASE64_DATA_PATTERN = re.compile(r"data:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]{30,}")
 # Pattern to detect float array embeddings like [-0.1234, 0.5678, ...]
 VECTOR_PATTERN = re.compile(r"\[\s*(-?\d+\.\d+[\s,]*){5,}\]")
+
+LOG_FORMATS = ("json", "text")
 
 
 class BiometricRedactionFilter(logging.Filter):
@@ -49,28 +54,43 @@ class BiometricRedactionFilter(logging.Filter):
         return True
 
 
+def _timestamp() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _correlation_id(record: logging.LogRecord) -> Optional[str]:
+    """A correlation id attached as a log extra, else the current request's."""
+    explicit = getattr(record, "correlation_id", None)
+    if explicit:
+        return explicit
+    if has_request_context():
+        return getattr(g, "correlation_id", None) or request.headers.get("X-Correlation-ID")
+    return None
+
+
 class JSONLogFormatter(logging.Formatter):
     """Outputs log records as single-line structured JSON."""
 
     def format(self, record: logging.LogRecord) -> str:
         payload: Dict[str, Any] = {
-            "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "timestamp": _timestamp(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
         }
 
-        # Include correlation ID and request info if running in a Flask request context
+        correlation_id = _correlation_id(record)
+        if correlation_id:
+            payload["correlation_id"] = correlation_id
+
+        # Include request info if running in a Flask request context
         if has_request_context():
-            correlation_id = getattr(g, "correlation_id", None) or request.headers.get("X-Correlation-ID")
-            if correlation_id:
-                payload["correlation_id"] = correlation_id
             payload["method"] = request.method
             payload["path"] = request.path
             payload["remote_addr"] = request.remote_addr
 
         # Pull any explicitly attached extras
-        for extra_key in ("correlation_id", "status_code", "duration_ms", "face_count", "client_ip", "event_type", "audit"):
+        for extra_key in ("status_code", "duration_ms", "face_count", "client_ip", "event_type", "audit"):
             if hasattr(record, extra_key):
                 payload[extra_key] = getattr(record, extra_key)
 
@@ -80,21 +100,56 @@ class JSONLogFormatter(logging.Formatter):
         return json.dumps(payload, default=str)
 
 
+class TextLogFormatter(logging.Formatter):
+    """One human-readable line per record, for local development (LOG_FORMAT=text)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        line = f"{_timestamp()} {record.levelname} {record.name}"
+        correlation_id = _correlation_id(record)
+        if correlation_id:
+            line += f" [corr={correlation_id}]"
+        line += f" {record.getMessage()}"
+        if record.exc_info:
+            line += "\n" + self.formatException(record.exc_info)
+        return line
+
+
+def _resolve_log_format(app: Flask) -> str:
+    log_format = str(app.config.get("LOG_FORMAT") or "json").strip().lower()
+    if log_format not in LOG_FORMATS:
+        raise ValueError(
+            f"LOG_FORMAT={log_format!r} is not supported. Use one of: {', '.join(LOG_FORMATS)}."
+        )
+    return log_format
+
+
 def setup_structured_logging(app: Flask) -> None:
     """Configure application logging handlers, level, and request middleware."""
-    log_level_name = os.environ.get("LOG_LEVEL", "INFO").upper()
-    log_level = getattr(logging, log_level_name, logging.INFO)
+    log_format = _resolve_log_format(app)
+    log_level_name = str(app.config.get("LOG_LEVEL") or "INFO").strip().upper()
+    log_level = getattr(logging, log_level_name, None)
+    if not isinstance(log_level, int):
+        log_level = logging.INFO
 
-    # Configure root app logger
+    logger = app.logger
+    # Flask's text handler (stderr) plus ours printed every record twice ([I7] #90).
+    logger.removeHandler(default_handler)
+    # Replace the handler from an earlier create_app() so its stream, level and
+    # format always match the current config, and handlers never pile up.
+    for existing in list(logger.handlers):
+        if getattr(existing, "_aarvi_structured", False):
+            logger.removeHandler(existing)
+
     handler = logging.StreamHandler(sys.stdout)
+    handler._aarvi_structured = True
     handler.setLevel(log_level)
-    handler.setFormatter(JSONLogFormatter())
+    handler.setFormatter(JSONLogFormatter() if log_format == "json" else TextLogFormatter())
     handler.addFilter(BiometricRedactionFilter())
-
-    app.logger.setLevel(log_level)
-    # Avoid duplicate handlers on re-creation
-    if not any(isinstance(h.formatter, JSONLogFormatter) for h in app.logger.handlers):
-        app.logger.addHandler(handler)
+    logger.addHandler(handler)
+    logger.setLevel(log_level)
+    # propagate stays True: the root logger has no handlers in our deployments,
+    # so this adds no second line, and records stay visible to pytest's caplog
+    # and to any root handler an operator configures.
 
     @app.before_request
     def attach_correlation_id() -> None:
@@ -130,4 +185,3 @@ def setup_structured_logging(app: Flask) -> None:
                 },
             )
         return response
-
