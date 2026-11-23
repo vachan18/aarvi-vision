@@ -75,6 +75,7 @@ graph TD
 - **`events.js` (live events, loaded only on pages that use them — currently `/manage`):**
   - One `/api/events` connection per browser: tabs elect a leader with the Web Locks API (`iris-sse-leader`), and the leader re-sends events to other tabs on `BroadcastChannel('iris-sse')`. These names predate the AARVI rename and are kept so that tabs running old and new code during an upgrade still share one connection.
   - Lets the browser reconnect after the server ends a stream (`retry:`), and backs off with jitter after a refusal (503).
+  - The React app (`/app/manage`, `/app/person/<id>`) uses a port of this relay, `frontend/src/services/events/serverEvents.ts`, with the same names ([O3] #142).
 
 ### 2.2 Flask Application Server (`app/`)
 - **Application Factory (`create_app` in `app/__init__.py`):**

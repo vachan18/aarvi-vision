@@ -36,11 +36,12 @@ End-to-end tests start Flask themselves with a throwaway `DATA_DIR` and a test a
 ```text
 src/
   app/            providers (query client, preferences, auth, toasts), router, AppShell layout
-  components/     ui/ (Button, Badge, Panel, Dialog), layout/ (sidebar, topbar, route announcer), auth/
-  features/       one folder per area; pages that have not moved yet link to the classic page
-  hooks/          shared hooks (useMediaQuery)
+  components/     ui/ (Button, Badge, Panel, Dialog, form fields, ErrorSummary, ConfirmDialog), layout/, auth/
+  features/       one folder per area (live-vision, people); pages that have not moved yet link to the classic page
+  hooks/          shared hooks (useMediaQuery, useCamera, useDebouncedValue)
   lib/            preferences (shared with the classic pages), CSP nonce, cn()
-  services/api/   typed fetch client, Zod schemas, endpoint functions
+  services/api/   typed fetch client, Zod schemas, endpoint functions (people.ts for People)
+  services/events/ live server events: one /api/events stream per browser, shared by tabs (ADR 0001)
   services/voice/ spoken feedback: TTS engine interface (Web Speech today), priority queue, settings
   services/audio/ recognition chimes (Web Audio, panned by face position)
   styles/         Tailwind entry and tokens.css (verbatim copy of aarvi.css tokens)
@@ -52,5 +53,6 @@ e2e/              Playwright specs
 - **Real data only.** Read from the existing Flask API; no fabricated responses or placeholder statistics. Add a Zod schema for every response you use.
 - **Same storage keys** as the classic pages for any preference that both interfaces share (`src/lib/preferences.ts`).
 - **Accessible by default.** Use the Radix-based primitives for dialogs and tooltips; give icon-only buttons a label (`IconButton` requires one); one `<h1>` per page (`PageHeader`); test with axe.
-- **CSP.** No inline scripts or `style=""` attributes in markup. Libraries that inject `<style>` must use the nonce (`readCspNonce()`).
+- **CSP.** No inline scripts or `style=""` attributes in markup. Libraries that inject `<style>` must use the nonce (`readCspNonce()`). Images may be `'self'` or `data:` only, so preview local photos with a data URL (`features/people/shared/dataUrl.ts`), not `URL.createObjectURL`.
+- **Forms.** Use `TextField` / `CheckboxField` (label, hint and error wired to the input) and an `ErrorSummary` that links each problem to its field. Validate with React Hook Form and a Zod schema that matches the server's rules.
 - **Tokens.** Change colours in `app/static/css/aarvi.css`, then copy the token section into `src/styles/tokens.css`; `tests/test_frontend_app_route.py` fails if they differ.
