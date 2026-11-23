@@ -115,3 +115,18 @@ export function findNavItem(pathname: string): NavItem | undefined {
   const normalised = pathname.replace(/\/+$/, '') || '/';
   return NAV_ITEMS.find((item) => item.path === normalised);
 }
+
+/** Pages that are not in the sidebar; each belongs to a sidebar item, which is shown as current. */
+const CHILD_PAGES: readonly { pattern: RegExp; parent: string; title: string }[] = [
+  { pattern: /^\/person\/\d+$/, parent: '/manage', title: 'Person profile' },
+];
+
+/** The page for a path: a sidebar item, or a child page with its parent item. */
+export function findPage(pathname: string): { item: NavItem; title: string } | undefined {
+  const item = findNavItem(pathname);
+  if (item) return { item, title: item.title };
+  const normalised = pathname.replace(/\/+$/, '');
+  const child = CHILD_PAGES.find((page) => page.pattern.test(normalised));
+  const parent = child && NAV_ITEMS.find((candidate) => candidate.path === child.parent);
+  return child && parent ? { item: parent, title: child.title } : undefined;
+}
