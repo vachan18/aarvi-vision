@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { apiError, json, mockFetch } from '@/test/fetchMock';
 
-import { ApiError, apiRequest, retryDelay, setAdminPrompt, shouldRetry } from './client';
+import { ApiError, apiDownload, apiRequest, retryDelay, setAdminPrompt, shouldRetry } from './client';
 
 const okSchema = z.object({ status: z.literal('ok'), value: z.number() });
 
@@ -124,5 +124,55 @@ describe('query retry policy', () => {
     expect(retryDelay(1, new ApiError('slow down', 429, { retryAfter: 4 }))).toBe(4000);
     expect(retryDelay(1, new ApiError('down', 503))).toBe(2000);
     expect(retryDelay(10, new ApiError('down', 503))).toBe(10_000);
+  });
+});
+
+describe('apiDownload', () => {
+  const zip = (headers: Record<string, string> = {}) =>
+    new Response('PK', { status: 200, headers: { 'Content-Type': 'application/zip', ...headers } });
+
+  it('returns the file and the server-supplied name without any path', async () => {
+    mockFetch({
+      'GET /api/database/export': () =>
+        zip({ 'Content-Disposition': 'attachment; filename="../backup_2026.zip"' }),
+    });
+    const download = await apiDownload('/api/database/export', { fallbackName: 'backup.zip' });
+    expect(download.filename).toBe('.._backup_2026.zip');
+    expect(await download.blob.text()).toBe('PK');
+  });
+
+  it('strips paths from an encoded filename* too', async () => {
+    mockFetch({
+      'GET /api/database/export': () =>
+        zip({ 'Content-Disposition': "attachment; filename*=UTF-8''..%2F..%2Fevil%20backup.zip" }),
+    });
+    const download = await apiDownload('/api/database/export', { fallbackName: 'backup.zip' });
+    expect(download.filename).toBe('.._.._evil backup.zip');
+  });
+
+  it('falls back to the given name when the server sends none', async () => {
+    mockFetch({ 'GET /api/database/export': () => zip() });
+    await expect(apiDownload('/api/database/export', { fallbackName: 'backup.zip' })).resolves.toMatchObject({
+      filename: 'backup.zip',
+    });
+  });
+
+  it('asks for the admin passcode on a 403 and retries once', async () => {
+    const { fn } = mockFetch({
+      'GET /api/database/export': [() => apiError(403, 'Admin authorization required'), () => zip()],
+    });
+    const prompt = vi.fn(() => Promise.resolve(true));
+    setAdminPrompt(prompt);
+    await apiDownload('/api/database/export', { fallbackName: 'backup.zip' });
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws the API error when the export fails', async () => {
+    mockFetch({ 'GET /api/database/export': () => apiError(500, 'Failed to generate database backup.') });
+    await expect(apiDownload('/api/database/export', { fallbackName: 'b.zip' })).rejects.toMatchObject({
+      status: 500,
+      message: 'Failed to generate database backup.',
+    });
   });
 });

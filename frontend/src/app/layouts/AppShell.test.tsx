@@ -82,9 +82,12 @@ describe('AppShell', () => {
 
   it('sends a page that has not moved yet to the working classic page', async () => {
     mockFetch({ 'GET /api/auth/status': () => status(false, false) });
-    renderApp('/register');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Register a person' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Register person/ })).toHaveAttribute('href', '/register');
+    renderApp('/history');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Recognition history' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Recognition history/ })).toHaveAttribute(
+      'href',
+      '/history',
+    );
   });
 
   it('shows an error with a retry button when the server cannot be reached', async () => {

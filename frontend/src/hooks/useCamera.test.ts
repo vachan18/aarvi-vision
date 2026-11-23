@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { describeCameraError, useCamera } from './useCamera';
+import { describeCameraError, useCamera } from '@/hooks/useCamera';
 
 function fakeStream() {
   const track = { stop: vi.fn(), onended: null as null | (() => void), kind: 'video' };

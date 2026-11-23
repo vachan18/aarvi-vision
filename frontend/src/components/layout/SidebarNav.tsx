@@ -1,8 +1,8 @@
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ShieldCheck } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 
-import { NAV_GROUPS, NAV_ITEMS } from '@/app/router/navigation';
+import { findPage, NAV_GROUPS, NAV_ITEMS } from '@/app/router/navigation';
 import { cn } from '@/lib/cn';
 
 interface SidebarNavProps {
@@ -13,6 +13,8 @@ interface SidebarNavProps {
 }
 
 export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
+  // A child page (a person's profile) highlights its parent item (Manage people).
+  const currentSection = findPage(useLocation().pathname)?.item.path;
   return (
     <>
       <nav aria-label="Main" className={cn('flex-1 overflow-y-auto py-4', collapsed ? 'px-3' : 'px-4')}>
@@ -36,7 +38,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
                       cn(
                         'relative flex h-11 items-center gap-3 rounded-md text-base font-medium transition-colors',
                         collapsed ? 'justify-center' : 'px-3',
-                        isActive
+                        isActive || currentSection === item.path
                           ? 'bg-active text-text before:absolute before:top-2 before:bottom-2 before:-left-4 before:w-[3px] before:rounded-r-full before:bg-accent'
                           : 'text-text-2 hover:bg-hover hover:text-text',
                       )

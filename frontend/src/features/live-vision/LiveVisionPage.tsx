@@ -21,7 +21,7 @@ import { UnknownVisitorBanner } from './components/UnknownVisitorBanner';
 import { VoicePanel } from './components/VoicePanel';
 import { captureVideoFrame, loadImageFile, type Frame } from './frames';
 import { clearOverlay, drawDetections, saveSnapshot, type BoxMemory } from './overlay';
-import { useCamera } from './useCamera';
+import { useCamera } from '@/hooks/useCamera';
 import { useEyeBlink } from './useEyeBlink';
 import { useLiveShortcuts } from './useLiveShortcuts';
 import { useRecognitionLoop, type ScanOutcome } from './useRecognitionLoop';

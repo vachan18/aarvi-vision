@@ -19,7 +19,7 @@ We considered two ways to fix it:
 
 **Stay on `gthread`** and limit streams:
 
-- **Fewer connections.** `events.js` is loaded only on pages that use live events (currently Manage). Tabs share one connection per browser: a leader tab holds a Web Lock and re-sends events to the other tabs over `BroadcastChannel`.
+- **Fewer connections.** `events.js` is loaded only on pages that use live events (currently Manage). Tabs share one connection per browser: a leader tab holds a Web Lock and re-sends events to the other tabs over `BroadcastChannel`. The React app ports this as `frontend/src/services/events/serverEvents.ts` ([O3] #142) with the same lock and channel names, so classic and React tabs share one connection. It runs only while Manage or a person's profile is open.
 - **Subscriber cap.** `SSE_MAX_SUBSCRIBERS` (default 2, kept below `--threads`) limits how many streams are open at once. Extra connections get `503` with `Retry-After`, and the client backs off with jitter.
 - **Lifetime limit.** Each stream ends after `SSE_STREAM_MAX_SECONDS` (default 300). The browser then reconnects after the `retry:` delay, so no thread is held forever.
 - **Reliable cleanup.** The subscriber is removed in the generator's `finally` and again in `Response.call_on_close`. This covers clients that disconnect before the first chunk is sent. A closed tab is noticed at the next heartbeat (`SSE_HEARTBEAT_SECONDS`, default 15).

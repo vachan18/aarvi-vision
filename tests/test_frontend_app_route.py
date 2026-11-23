@@ -67,7 +67,10 @@ def test_each_request_gets_a_fresh_nonce(frontend_client):
     assert nonce.search(first).group(1) != nonce.search(second).group(1)
 
 
-@pytest.mark.parametrize("deep_link", ["/app/history", "/app/live", "/app/some/unknown/page"])
+@pytest.mark.parametrize(
+    "deep_link",
+    ["/app/history", "/app/live", "/app/manage", "/app/register", "/app/person/1", "/app/some/unknown/page"],
+)
 def test_deep_links_fall_back_to_index_for_the_client_router(frontend_client, deep_link):
     resp = frontend_client.get(deep_link)
     assert resp.status_code == 200

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { usePreferences } from '@/app/providers/PreferencesProvider';
-import { findNavItem } from '@/app/router/navigation';
+import { findNavItem, findPage } from '@/app/router/navigation';
 import { BrandMark } from '@/components/layout/BrandMark';
 import { RouteAnnouncer } from '@/components/layout/RouteAnnouncer';
 import { SidebarNav } from '@/components/layout/SidebarNav';
@@ -43,7 +43,7 @@ export function AppShell() {
   // Picking a page moves focus to its heading (RouteAnnouncer), not back to the menu button.
   const closingForNavigation = useRef(false);
   const collapsed = isDesktop && preferences.sidebarCollapsed;
-  const pageTitle = findNavItem(location.pathname)?.title ?? 'Page not found';
+  const pageTitle = findPage(location.pathname)?.title ?? 'Page not found';
 
   return (
     <div className="min-h-dvh bg-canvas text-text">
