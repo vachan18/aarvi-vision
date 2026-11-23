@@ -68,8 +68,10 @@ class RecognitionService:
                 "message": "No faces detected in the provided image.",
             }
 
-        # 2. Retrieve registered gallery with multi-photo centroids and exemplars
-        registered_gallery = PersonService.get_registered_identities_gallery()
+        # 2. Retrieve the matchable gallery (unexpired, current-model embeddings only) ([H8] #82)
+        registered_gallery = PersonService.get_registered_identities_gallery(
+            model_signature=recognizer.get_model_signature()
+        )
 
         results: List[Dict[str, Any]] = []
 

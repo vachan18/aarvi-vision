@@ -15,7 +15,7 @@
 
 <div id="reindex-alert-banner" class="alert alert--warning reindex-alert" role="alert" hidden>
   {{ icon('alert-triangle') }}
-  <div class="reindex-alert__text"><strong>Older face data found.</strong> Some stored face data was created by an older model version. Re-index to keep recognition accurate.</div>
+  <div class="reindex-alert__text"><strong>Older face data is not being used.</strong> <span id="reindex-alert-count">Some stored face records were</span> created by an older model version. They are skipped when matching, so those people are not recognized until you re-index.</div>
   <button type="button" class="btn btn--primary btn--sm" id="reindex-embeddings-btn">Re-index now</button>
 </div>
 
