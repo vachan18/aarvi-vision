@@ -76,6 +76,7 @@ graph TD
   - One `/api/events` connection per browser: tabs elect a leader with the Web Locks API (`iris-sse-leader`), and the leader re-sends events to other tabs on `BroadcastChannel('iris-sse')`. These names predate the AARVI rename and are kept so that tabs running old and new code during an upgrade still share one connection.
   - Lets the browser reconnect after the server ends a stream (`retry:`), and backs off with jitter after a refusal (503).
   - The React app (`/app/manage`, `/app/person/<id>`) uses a port of this relay, `frontend/src/services/events/serverEvents.ts`, with the same names ([O3] #142).
+  - The server publishes `person_created` (`person_id`, `name`) from registration and from enrolling an unknown-face suggestion. It publishes `database_updated` with an `action` after every other successful people change ([O3-F3] #169). The `action` values are `person_updated`, `person_deleted`, `photo_added`, `photo_replaced` and `photo_deleted`, which carry `person_id` (plus `image_id` for `photo_deleted`). `backup_restored` carries `count`. `batch_registered` carries `created` and `updated`, and is sent only when the batch changed something. `reindex_embeddings` and `auto_purge` carry `count`. Payloads hold only ids and counts. Both frontends refresh on any `database_updated` event and ignore `action`. The bus runs inside one process, so this relies on the single gunicorn worker.
 
 ### 2.2 Flask Application Server (`app/`)
 - **Application Factory (`create_app` in `app/__init__.py`):**
