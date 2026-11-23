@@ -3,6 +3,7 @@ import click
 from flask import Flask, current_app
 from flask.cli import AppGroup
 
+from app.auth import AUTH_SCOPES, bump_auth_epoch
 from app.services.image_encryption_service import EncryptionKeyError, ImageEncryptionService
 from app.services.recognition_log_service import run_thumbnail_migration
 
@@ -60,7 +61,43 @@ def encrypt_thumbnails_command():
     )
 
 
+@click.command("hash-passcode")
+def hash_passcode_command():
+    """Print a Werkzeug hash of a new admin passcode, for ADMIN_PASSCODE ([H6] #80)."""
+    from werkzeug.security import generate_password_hash
+
+    passcode = click.prompt(
+        "New admin passcode", hide_input=True, confirmation_prompt=True, prompt_suffix=": "
+    ).strip()
+    if not passcode:
+        raise click.ClickException("The passcode must not be empty.")
+    click.echo(generate_password_hash(passcode))
+
+
+auth_cli = AppGroup("auth", help="Manage sign-in sessions ([H6] Issue #80).")
+
+
+@auth_cli.command("revoke-sessions")
+@click.option(
+    "--scope",
+    type=click.Choice([*AUTH_SCOPES, "all"]),
+    default="all",
+    show_default=True,
+    help="admin: admin sign-ins and tokens. api: API-key browser sign-ins.",
+)
+def revoke_sessions_command(scope):
+    """Sign every browser and script out (works while the app is running)."""
+    from app.db import get_db
+
+    scopes = AUTH_SCOPES if scope == "all" else (scope,)
+    for name in scopes:
+        bump_auth_epoch(get_db(), name)
+    click.echo(f"Revoked all {', '.join(scopes)} sessions.")
+
+
 def register_cli(app: Flask) -> None:
+    app.cli.add_command(hash_passcode_command)
+    app.cli.add_command(auth_cli)
     app.cli.add_command(photos_cli)
     app.cli.add_command(history_cli)
     # Top-level alias named in the issue.

@@ -31,10 +31,14 @@ export const authStatusSchema = z.object({
   status: z.literal('ok'),
   admin_protection_enabled: z.boolean(),
   is_admin: z.boolean(),
+  /** API_KEY is set: the browser must sign in with the key once ([H6] #80). */
+  api_key_required: z.boolean().default(false),
+  /** This browser holds a key (or admin) session, or no key is required. */
+  api_authenticated: z.boolean().default(true),
 });
 export type AuthStatus = z.infer<typeof authStatusSchema>;
 
-/** The login response also carries a token; the browser relies on the HttpOnly cookie and never keeps it. */
+/** Sign-in responses carry no token: the session is the HttpOnly cookie ([H6] #80). */
 export const loginResponseSchema = z.object({ status: z.literal('ok'), message: z.string() });
 
 export const okMessageSchema = z.object({ status: z.literal('ok'), message: z.string() });

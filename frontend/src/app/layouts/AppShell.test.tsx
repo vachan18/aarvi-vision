@@ -173,7 +173,7 @@ describe('admin session', () => {
         const { passcode } = JSON.parse(init?.body as string) as { passcode: string };
         if (passcode !== 'right-passcode') return apiError(401, 'Invalid admin passcode.');
         signedIn = true;
-        return json({ status: 'ok', message: 'Admin authenticated successfully.', token: 'secret-token' });
+        return json({ status: 'ok', message: 'Admin authenticated successfully.' });
       },
       'POST /api/auth/logout': () => {
         signedIn = false;
@@ -203,11 +203,82 @@ describe('admin session', () => {
     });
     expect(await screen.findByText('Signed in as admin.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    // The token from the response body is never stored by the browser app.
-    expect(JSON.stringify(localStorage)).not.toContain('secret-token');
+    // The session is the HttpOnly cookie: nothing about it is kept in browser storage.
+    expect(JSON.stringify(localStorage)).not.toContain('right-passcode');
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('button', { name: 'Admin sign-in' })).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/auth/logout')).toBe(true);
+  });
+});
+
+describe('API key session ([H6] #80)', () => {
+  it('asks for the API key on load, signs in, and refetches the page data', async () => {
+    let keyed = false;
+    const { calls } = mockFetch({
+      'GET /api/auth/status': () =>
+        json({
+          status: 'ok',
+          admin_protection_enabled: false,
+          is_admin: false,
+          api_key_required: true,
+          api_authenticated: keyed,
+        }),
+      'GET /api/health': () => json(HEALTH),
+      'POST /api/auth/key': (init) => {
+        const { api_key: key } = JSON.parse(init?.body as string) as { api_key: string };
+        if (key !== 'right-key') return apiError(401, 'Invalid API key.');
+        keyed = true;
+        return json({ status: 'ok', message: 'API key accepted.' });
+      },
+    });
+    const { user, container } = renderApp('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'API key required' });
+    const input = within(dialog).getByLabelText('API key');
+    expect(input).toHaveFocus();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Enter the API key.');
+
+    await user.type(input, 'wrong');
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in' }));
+    expect(await within(dialog).findByText('That API key is not correct.')).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, 'right-key{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('Signed in with the API key.')).toBeInTheDocument();
+    const statusCalls = calls.filter((call) => call.path === '/api/auth/status').length;
+    expect(statusCalls).toBeGreaterThanOrEqual(2); // refetched after the key sign-in
+    expect(JSON.stringify(localStorage)).not.toContain('right-key');
+  });
+
+  it('does not ask again in the same page load after the prompt is cancelled', async () => {
+    mockFetch({
+      'GET /api/auth/status': () =>
+        json({
+          status: 'ok',
+          admin_protection_enabled: false,
+          is_admin: false,
+          api_key_required: true,
+          api_authenticated: false,
+        }),
+      'GET /api/health': () => apiError(401, 'Unauthorized.', { reason: 'api_key_required' }),
+    });
+    const { user } = renderApp('/');
+    const dialog = await screen.findByRole('dialog', { name: 'API key required' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    // Later 401s fail quietly; the top bar still offers the key sign-in.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enter API key' }));
+    expect(await screen.findByRole('dialog', { name: 'API key required' })).toBeInTheDocument();
   });
 });

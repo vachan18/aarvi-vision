@@ -17,6 +17,15 @@ export const api = {
       promptForAdmin: false,
     }),
 
+  /** Sign this browser in with the API key; the session cookie carries it afterwards. */
+  apiKeyLogin: (apiKey: string) =>
+    apiRequest('/api/auth/key', {
+      method: 'POST',
+      body: { api_key: apiKey },
+      schema: okMessageSchema,
+      promptForAdmin: false,
+    }),
+
   logout: () =>
     apiRequest('/api/auth/logout', { method: 'POST', schema: okMessageSchema, promptForAdmin: false }),
 };

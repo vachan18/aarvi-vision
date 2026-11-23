@@ -12,7 +12,7 @@ The backend is not the problem: the Flask API is already JSON throughout, with o
 
 - The camera pipeline and the privacy design must not change.
 - AARVI is local-first: one process, one Docker image, usable without internet.
-- Security already depends on same-origin behaviour: the `admin_session` cookie (`SameSite=Lax`), the CSRF origin check (#146) and a per-request nonce CSP with no `unsafe-inline`.
+- Security already depends on same-origin behaviour: the session cookie (`aarvi_session`, `SameSite=Lax`; named `admin_session` before #80), the CSRF origin check (#146) and a per-request nonce CSP with no `unsafe-inline`.
 
 ## Decision
 

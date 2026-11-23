@@ -1,24 +1,61 @@
 /**
- * Admin passcode prompt ([H2] Issue #76).
+ * Admin passcode and API key prompt ([H2] Issue #76, [H6] Issue #80).
  *
  * When ADMIN_PASSCODE is configured, sensitive /api endpoints answer 403 until
- * the browser holds an admin session cookie. This module turns that 403 into an
- * accessible passcode dialog instead of a silent failure:
+ * the browser holds an admin session. When API_KEY is configured, every /api
+ * endpoint answers 401 (reason "api_key_required") until the browser signs in
+ * with the key once. Both sign-ins set the signed, HttpOnly session cookie; this
+ * script never sees a token and never stores the key.
  *
- *   AdminAuth.fetch(url, opts)  - fetch(); on an admin 403, prompt, log in, retry once.
+ *   AdminAuth.fetch(url, opts)  - fetch(); on an admin 403 or key 401, prompt, sign in, retry once.
  *   AdminAuth.ensure()          - prompt up-front if protection is on and we're not admin.
  *   <a data-admin-download>     - download links that ensure() before navigating.
  *
- * In open mode (no passcode) nothing ever returns 403, so nothing is prompted.
+ * On load, a page that needs the API key and has no key session prompts for it
+ * and reloads after a successful sign-in, so its data requests succeed.
+ * In open mode nothing returns 401/403, so nothing is prompted.
  */
 (function () {
   'use strict';
+
+  var MODES = {
+    admin: {
+      title: 'Admin passcode required',
+      description: 'This action is protected. Enter the admin passcode to continue.',
+      label: 'Admin passcode',
+      submit: 'Unlock',
+      endpoint: '/api/auth/login',
+      field: 'passcode',
+      empty: 'Enter the admin passcode.',
+      wrong: 'That passcode is not correct. Try again.',
+      noun: 'passcode',
+      successTitle: 'Admin unlocked',
+      successMessage: 'You can now perform protected actions.'
+    },
+    key: {
+      title: 'API key required',
+      description: 'This AARVI server is protected by an API key. Enter it once to use this browser.',
+      label: 'API key',
+      submit: 'Continue',
+      endpoint: '/api/auth/key',
+      field: 'api_key',
+      empty: 'Enter the API key.',
+      wrong: 'That API key is not correct. Try again.',
+      noun: 'API key',
+      successTitle: 'Signed in',
+      successMessage: 'This browser can now use AARVI.'
+    }
+  };
 
   var dialog = null;
   var form = null;
   var input = null;
   var errorEl = null;
   var submitBtn = null;
+  var titleEl = null;
+  var descEl = null;
+  var labelEl = null;
+  var mode = MODES.admin;
   var lastFocused = null;
   var pending = null; // shared Promise while the dialog is open
   var resolvePending = null;
@@ -62,11 +99,23 @@
     if (resolve) resolve(result);
   }
 
-  /** Open the passcode dialog. Resolves true after a successful login, false on cancel. */
-  function prompt() {
+  function applyMode(name) {
+    mode = MODES[name] || MODES.admin;
+    titleEl.textContent = mode.title;
+    descEl.textContent = mode.description;
+    labelEl.textContent = mode.label;
+    submitBtn.textContent = mode.submit;
+  }
+
+  /**
+   * Open the sign-in dialog: "admin" (the default) or "key".
+   * Resolves true after a successful sign-in, false on cancel.
+   */
+  function prompt(name) {
     if (!dialog) return Promise.resolve(false);
     if (pending) return pending;
 
+    applyMode(name === 'key' ? 'key' : 'admin');
     pending = new Promise(function (resolve) { resolvePending = resolve; });
     lastFocused = document.activeElement;
     setError('');
@@ -78,42 +127,45 @@
 
   function handleSubmit(event) {
     event.preventDefault();
-    var passcode = input.value;
-    if (!passcode) {
-      setError('Enter the admin passcode.');
+    var secret = input.value;
+    if (!secret) {
+      setError(mode.empty);
       input.focus();
       return;
     }
+    var current = mode;
+    var payload = {};
+    payload[current.field] = secret;
 
     submitBtn.disabled = true;
     submitBtn.setAttribute('aria-busy', 'true');
     setError('');
 
-    window.fetch('/api/auth/login', {
+    window.fetch(current.endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ passcode: passcode })
+      body: JSON.stringify(payload)
     })
       .then(function (resp) {
         if (resp.ok) {
           close(true);
-          toast('success', 'Admin unlocked', 'You can now perform protected actions.');
+          toast('success', current.successTitle, current.successMessage);
           return;
         }
-        var message = 'That passcode is not correct. Try again.';
+        var message = current.wrong;
         if (resp.status === 429) {
           var retry = resp.headers.get('Retry-After');
           message = 'Too many attempts. Try again' + (retry ? ' in ' + retry + ' seconds.' : ' later.');
         } else if (resp.status !== 401 && resp.status !== 400) {
-          message = 'Could not verify the passcode (server error ' + resp.status + ').';
+          message = 'Could not verify the ' + current.noun + ' (server error ' + resp.status + ').';
         }
         setError(message);
         input.select();
         input.focus();
       })
       .catch(function () {
-        setError('Network error while verifying the passcode.');
+        setError('Network error while verifying the ' + current.noun + '.');
         input.focus();
       })
       .then(function () {
@@ -154,14 +206,34 @@
       .catch(function () { return false; });
   }
 
-  /** fetch() that prompts for the admin passcode on a 403 and retries once. */
-  function adminFetch(url, opts) {
+  function needsApiKey(resp) {
+    if (resp.status !== 401) return Promise.resolve(false);
+    return resp.clone().json()
+      .then(function (body) { return !!(body && body.error && body.error.reason === 'api_key_required'); })
+      .catch(function () { return false; });
+  }
+
+  /** The sign-in a failed response asks for: "key", "admin", or null. */
+  function signInNeeded(resp) {
+    return needsApiKey(resp).then(function (key) {
+      if (key) return 'key';
+      return isAdminDenied(resp).then(function (admin) { return admin ? 'admin' : null; });
+    });
+  }
+
+  /**
+   * fetch() that prompts for the API key (401) or admin passcode (403) and
+   * retries. Each kind is prompted at most once, so it cannot loop.
+   */
+  function adminFetch(url, opts, asked) {
     var options = Object.assign({ credentials: 'same-origin' }, opts || {});
+    var done = asked || {};
     return window.fetch(url, options).then(function (resp) {
-      return isAdminDenied(resp).then(function (denied) {
-        if (!denied) return resp;
-        return prompt().then(function (ok) {
-          return ok ? window.fetch(url, options) : resp;
+      return signInNeeded(resp).then(function (kind) {
+        if (!kind || done[kind]) return resp;
+        done[kind] = true;
+        return prompt(kind).then(function (ok) {
+          return ok ? adminFetch(url, opts, done) : resp;
         });
       });
     });
@@ -173,7 +245,7 @@
       .then(function (resp) { return resp.ok ? resp.json() : null; })
       .then(function (status) {
         if (!status || !status.admin_protection_enabled || status.is_admin) return true;
-        return prompt();
+        return prompt('admin');
       })
       .catch(function () { return true; }); // let the request itself surface the error
   }
@@ -190,9 +262,26 @@
     });
   }
 
+  /** On load: ask for the API key when this browser has no key session yet. */
+  function ensureApiKey() {
+    return window.fetch('/api/auth/status', { credentials: 'same-origin' })
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (status) {
+        if (!status || !status.api_key_required || status.api_authenticated) return true;
+        return prompt('key').then(function (ok) {
+          if (ok) window.location.reload(); // the page's earlier data requests got 401
+          return ok;
+        });
+      })
+      .catch(function () { return true; });
+  }
+
   function init() {
     dialog = document.getElementById('admin-passcode-modal');
     if (!dialog) return;
+    titleEl = document.getElementById('admin-passcode-title');
+    descEl = document.getElementById('admin-passcode-desc');
+    labelEl = document.getElementById('admin-passcode-label');
     form = document.getElementById('admin-passcode-form');
     input = document.getElementById('admin-passcode-input');
     errorEl = document.getElementById('admin-passcode-error');
@@ -207,11 +296,13 @@
       if (event.target === dialog) close(false); // backdrop click
     });
     document.addEventListener('click', handleDownloadClick);
+    ensureApiKey();
   }
 
   window.AdminAuth = {
     fetch: adminFetch,
     ensure: ensure,
+    ensureApiKey: ensureApiKey,
     prompt: prompt
   };
 

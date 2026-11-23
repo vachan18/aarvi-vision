@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { ApiError, setAdminPrompt } from '@/services/api/client';
+import { ApiError, setAdminPrompt, type SignInKind } from '@/services/api/client';
 import { api, queryKeys } from '@/services/api/endpoints';
 import type { AuthStatus } from '@/services/api/schemas';
 
@@ -21,8 +21,8 @@ import { useToast } from './ToastProvider';
 interface AuthContextValue {
   status: AuthStatus | undefined;
   isLoading: boolean;
-  /** Opens the passcode dialog. Resolves true once signed in, false if cancelled. */
-  requestSignIn: () => Promise<boolean>;
+  /** Opens the sign-in dialog (admin passcode by default). Resolves true once signed in, false if cancelled. */
+  requestSignIn: (kind?: SignInKind) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
 
@@ -34,15 +34,21 @@ const PasscodeDialog = lazy(async () => ({
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
- * Admin session state. There are no user accounts: an optional admin passcode
- * guards actions that change or export data. The session lives in the HttpOnly
- * admin_session cookie set by Flask; the browser never stores the token.
+ * Session state. There are no user accounts: an optional admin passcode guards
+ * actions that change or export data, and an optional API key guards the whole
+ * API. Both sign-ins set Flask's signed, HttpOnly session cookie ([H6] #80); the
+ * browser never sees a token and never stores the key.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogUsed, setDialogUsed] = useState(false);
+  const [dialogKind, setDialogKind] = useState<SignInKind>('admin');
+  const keyPromptShown = useRef(false);
+  // Set when the user cancels the API-key prompt: later 401s then fail quietly
+  // instead of reopening it; the top bar's "Enter API key" button still works.
+  const keyDismissed = useRef(false);
   const pending = useRef<((signedIn: boolean) => void) | null>(null);
 
   const statusQuery = useQuery({
@@ -56,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     pending.current = null;
   }, []);
 
-  const requestSignIn = useCallback(() => {
+  const requestSignIn = useCallback((kind: SignInKind = 'admin') => {
     // Only one prompt at a time; a second caller waits for the same answer.
     const existing = pending.current;
     return new Promise<boolean>((resolve) => {
@@ -64,17 +70,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         existing?.(signedIn);
         resolve(signedIn);
       };
+      if (!existing) setDialogKind(kind);
       setDialogUsed(true);
       setDialogOpen(true);
     });
   }, []);
 
-  useEffect(() => setAdminPrompt(requestSignIn), [requestSignIn]);
+  useEffect(
+    () =>
+      setAdminPrompt((kind) =>
+        kind === 'key' && keyDismissed.current ? Promise.resolve(false) : requestSignIn(kind),
+      ),
+    [requestSignIn],
+  );
+
+  // Ask for the API key once per page load when the server needs it and this
+  // browser has no key session. Cancelling leaves the page's 401 errors visible.
+  const needsKey = statusQuery.data?.api_key_required === true && !statusQuery.data.api_authenticated;
+  useEffect(() => {
+    if (!needsKey || keyPromptShown.current) return;
+    keyPromptShown.current = true;
+    void requestSignIn('key');
+  }, [needsKey, requestSignIn]);
 
   const login = useMutation({
-    mutationFn: (passcode: string) => api.login(passcode),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.authStatus });
+    mutationFn: ({ kind, secret }: { kind: SignInKind; secret: string }) =>
+      kind === 'key' ? api.apiKeyLogin(secret) : api.login(secret),
+    onSuccess: async (_data, { kind }) => {
+      // A key sign-in unlocks every query that failed with 401; refetch them all.
+      await queryClient.invalidateQueries(kind === 'key' ? {} : { queryKey: queryKeys.authStatus });
     },
   });
 
@@ -90,30 +114,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const submitPasscode = useCallback(
-    async (passcode: string) => {
+    async (secret: string) => {
+      const kind = dialogKind;
       try {
-        await login.mutateAsync(passcode);
+        await login.mutateAsync({ kind, secret });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401)
-          throw new Error('That passcode is not correct.');
+          throw new Error(kind === 'key' ? 'That API key is not correct.' : 'That passcode is not correct.');
         if (error instanceof ApiError && error.isRateLimited) {
           throw new Error('Too many attempts. Wait a minute, then try again.');
         }
         throw error instanceof ApiError ? new Error(error.message) : new Error('Sign-in failed.');
       }
+      if (kind === 'key') keyDismissed.current = false;
       setDialogOpen(false);
-      notify('Signed in as admin.', 'success');
+      notify(kind === 'key' ? 'Signed in with the API key.' : 'Signed in as admin.', 'success');
       settle(true);
     },
-    [login, notify, settle],
+    [dialogKind, login, notify, settle],
   );
 
   const onOpenChange = useCallback(
     (open: boolean) => {
       setDialogOpen(open);
-      if (!open) settle(false);
+      if (open) return;
+      if (dialogKind === 'key') keyDismissed.current = true;
+      settle(false);
     },
-    [settle],
+    [dialogKind, settle],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -137,7 +165,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
       {dialogUsed && (
         <Suspense fallback={null}>
-          <PasscodeDialog open={dialogOpen} onOpenChange={onOpenChange} onSubmit={submitPasscode} />
+          <PasscodeDialog
+            open={dialogOpen}
+            kind={dialogKind}
+            onOpenChange={onOpenChange}
+            onSubmit={submitPasscode}
+          />
         </Suspense>
       )}
     </AuthContext.Provider>

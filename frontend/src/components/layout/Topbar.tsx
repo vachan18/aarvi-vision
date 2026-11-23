@@ -1,4 +1,4 @@
-import { ChevronRight, LogIn, LogOut, Menu, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { ChevronRight, KeyRound, LogIn, LogOut, Menu, Moon, ShieldCheck, Sun } from 'lucide-react';
 import type { Ref } from 'react';
 import { Link } from 'react-router';
 
@@ -55,6 +55,13 @@ export function Topbar({ pageTitle, onOpenMenu, menuButtonRef, menuOpen = false 
           <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
           Private processing
         </Badge>
+
+        {status?.api_key_required && !status.api_authenticated && (
+          <Button variant="ghost" size="sm" onClick={() => void requestSignIn('key')}>
+            <KeyRound aria-hidden="true" />
+            <span>Enter API key</span>
+          </Button>
+        )}
 
         {status?.admin_protection_enabled &&
           (status.is_admin ? (

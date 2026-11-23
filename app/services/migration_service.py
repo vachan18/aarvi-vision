@@ -105,7 +105,22 @@ MIGRATIONS: List[Tuple[int, str, Any]] = [
         """,
     ),
     (
-        # Version 8 is taken by the session-revocation migration of #80.
+        # Session revocation epochs ([H6] #80): logout bumps a scope's epoch,
+        # which invalidates every signed session and token of that scope.
+        8,
+        "add_auth_state",
+        """
+        CREATE TABLE IF NOT EXISTS auth_state (
+            scope TEXT PRIMARY KEY,
+            epoch INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT
+        );
+        INSERT OR IGNORE INTO auth_state (scope, epoch) VALUES ('admin', 0);
+        INSERT OR IGNORE INTO auth_state (scope, epoch) VALUES ('api', 0);
+        """,
+    ),
+    (
+        # Encrypted history thumbnails ([H7] #81).
         9,
         "add_recognition_log_thumbnail_enc",
         _add_recognition_log_thumbnail_enc,

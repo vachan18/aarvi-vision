@@ -1,25 +1,47 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LockKeyhole } from 'lucide-react';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import type { SignInKind } from '@/services/api/client';
 
-const passcodeForm = z.object({
-  passcode: z.string().trim().min(1, 'Enter the admin passcode.'),
-});
-type PasscodeForm = z.infer<typeof passcodeForm>;
+const COPY: Record<SignInKind, { title: string; description: string; label: string; empty: string }> = {
+  admin: {
+    title: 'Admin sign-in',
+    description: 'This action changes or exports private data. Enter the admin passcode to continue.',
+    label: 'Admin passcode',
+    empty: 'Enter the admin passcode.',
+  },
+  key: {
+    title: 'API key required',
+    description: 'This AARVI server is protected by an API key. Enter it once to use this browser.',
+    label: 'API key',
+    empty: 'Enter the API key.',
+  },
+};
+
+interface PasscodeForm {
+  passcode: string;
+}
 
 interface PasscodeDialogProps {
   open: boolean;
+  /** Which secret to ask for (default: the admin passcode). */
+  kind?: SignInKind;
   onOpenChange: (open: boolean) => void;
   /** Resolves on success; rejects with an Error whose message is shown to the user. */
   onSubmit: (passcode: string) => Promise<void>;
 }
 
-export function PasscodeDialog({ open, onOpenChange, onSubmit }: PasscodeDialogProps) {
+export function PasscodeDialog({ open, kind = 'admin', onOpenChange, onSubmit }: PasscodeDialogProps) {
+  const copy = COPY[kind];
+  const passcodeForm = useMemo(
+    () => z.object({ passcode: z.string().trim().min(1, copy.empty) }),
+    [copy.empty],
+  );
   const inputId = useId();
   const errorId = useId();
   const {
@@ -48,14 +70,11 @@ export function PasscodeDialog({ open, onOpenChange, onSubmit }: PasscodeDialogP
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title="Admin sign-in"
-        description="This action changes or exports private data. Enter the admin passcode to continue."
-      >
+      <DialogContent title={copy.title} description={copy.description}>
         <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor={inputId} className="text-sm font-medium text-text">
-              Admin passcode
+              {copy.label}
             </label>
             <div className="relative">
               <LockKeyhole

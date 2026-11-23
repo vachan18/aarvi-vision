@@ -21,12 +21,22 @@ from app.validators import (
     validate_person_name,
 )
 from app.auth import (
+    ADMIN_SCOPE,
+    API_SCOPE,
+    LEGACY_ADMIN_COOKIE,
     admin_exempt,
     admin_required,
-    create_admin_session,
+    admin_token_header_enabled,
+    end_session,
+    has_admin_credential,
+    has_api_session,
+    has_session,
     is_admin_authenticated,
     is_authenticated,
-    revoke_admin_session,
+    issue_admin_token,
+    start_session,
+    verify_admin_passcode,
+    verify_api_key,
 )
 from app.services.benchmark_service import BenchmarkService
 from app.services.consent_service import ConsentService
@@ -934,30 +944,27 @@ def get_person_consent(person_id: int):
     return jsonify({"status": "ok", "person_id": person_id, "consent": certificate}), 200
 
 
-@api_bp.post("/auth/login")
-@admin_exempt
-@rate_limit(limit=10, window_seconds=60.0, key_prefix="admin_login")
-def admin_login():
-    """Authenticate with admin passcode and receive session token ([E5] Issue #57)."""
-    if request.is_json:
-        data = request.get_json(silent=True) or {}
-        passcode = data.get("passcode") or data.get("pin") or data.get("password") or ""
-    else:
-        passcode = (
-            request.form.get("passcode")
-            or request.form.get("pin")
-            or request.form.get("password")
-            or ""
-        )
+def _credential_from_body(*names: str) -> str:
+    """First non-empty field from a JSON or form body (never the query string)."""
+    data = (request.get_json(silent=True) or {}) if request.is_json else request.form
+    if not hasattr(data, "get"):
+        return ""
+    for name in names:
+        value = data.get(name)
+        if value:
+            return str(value)
+    return ""
 
-    if not passcode:
-        return _error_response("Passcode is required.", 400)
 
-    # Brute-force lockout ([H5] #79). The attempt is checked and counted as a
-    # failure atomically before the passcode is evaluated, so guesses made while
-    # locked out (or racing past the threshold) can never succeed.
+def _guarded_sign_in(guard_prefix: str, verify):
+    """Run ``verify`` behind the brute-force lockout ([H5] #79).
+
+    The attempt is checked and counted as a failure atomically before the
+    secret is evaluated, so guesses made while locked out (or racing past the
+    threshold) can never succeed. Returns a 429 response, or None/True/False.
+    """
     attempt = None
-    client_key = client_bucket_key()
+    client_key = f"{guard_prefix}{client_bucket_key()}"
     if current_app.config.get("LOGIN_LOCKOUT_ENABLED", True):
         policy = LockoutPolicy.from_config(current_app.config)
         retry_after, attempt = get_login_guard().begin_attempt(client_key, policy)
@@ -967,57 +974,104 @@ def admin_login():
                 "Too many failed login attempts. Sign-in is locked; "
                 f"try again in {retry_after} second(s).",
             )
-
-    token = create_admin_session(str(passcode).strip())
-    if not token:
-        return _error_response("Invalid admin passcode.", 401)
+    if not verify():
+        return False
     if attempt is not None:
         get_login_guard().record_success(client_key, attempt)
+    return True
 
-    resp = jsonify(
-        {"status": "ok", "message": "Admin authenticated successfully.", "token": token}
-    )
-    # Set secure, HTTP-only cookie
-    is_secure = current_app.config.get("SESSION_COOKIE_SECURE", False) or request.is_secure
-    resp.set_cookie(
-        "admin_session",
-        token,
-        httponly=True,
-        samesite="Lax",
-        secure=is_secure,
-        max_age=86400,
-    )
+
+@api_bp.post("/auth/login")
+@admin_exempt
+@rate_limit(limit=10, window_seconds=60.0, key_prefix="admin_login")
+def admin_login():
+    """Sign in with the admin passcode ([E5] #57, [H6] #80).
+
+    Sets the signed, HttpOnly session cookie. The body never carries a token,
+    except for a script that asks for one (``"issue_token": true``) while
+    ADMIN_TOKEN_HEADER_ENABLED is on.
+    """
+    if not current_app.config.get("ADMIN_PASSCODE"):
+        return _error_response("Admin protection is not enabled.", 400)
+    passcode = _credential_from_body("passcode", "pin", "password").strip()
+    if not passcode:
+        return _error_response("Passcode is required.", 400)
+
+    result = _guarded_sign_in("", lambda: verify_admin_passcode(passcode))
+    if result is False:
+        return _error_response("Invalid admin passcode.", 401)
+    if result is not True:
+        return result  # 429 lockout
+
+    start_session(ADMIN_SCOPE)
+    body = {"status": "ok", "message": "Admin authenticated successfully."}
+    wants_token = request.is_json and (request.get_json(silent=True) or {}).get("issue_token") is True
+    if wants_token and admin_token_header_enabled():
+        body["token"] = issue_admin_token()
+    resp = jsonify(body)
+    resp.delete_cookie(LEGACY_ADMIN_COOKIE)
     return resp, 200
 
 
 @api_bp.post("/auth/logout")
 @admin_exempt
 def admin_logout():
-    """Revoke admin session ([E5] Issue #57)."""
-    token = request.cookies.get("admin_session") or request.headers.get("X-Admin-Token")
-    if not token:
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
+    """Sign out of admin everywhere ([E5] #57, [H6] #80).
 
-    if token:
-        revoke_admin_session(token)
-
+    A caller holding a valid admin session or token revokes every admin
+    session and token (logout everywhere). Anyone else only clears their own
+    cookie, so an anonymous request cannot sign other people out.
+    """
+    end_session(ADMIN_SCOPE, revoke_everywhere=has_admin_credential())
     resp = jsonify({"status": "ok", "message": "Logged out successfully."})
-    resp.delete_cookie("admin_session")
+    resp.delete_cookie(LEGACY_ADMIN_COOKIE)
     return resp, 200
+
+
+@api_bp.post("/auth/key")
+@admin_exempt
+@rate_limit(limit=10, window_seconds=60.0, key_prefix="api_key_login")
+def api_key_login():
+    """Sign a browser in with the API key ([H6] #80).
+
+    The key is sent once in the body; afterwards the signed session cookie
+    authenticates every API call and the live-events stream.
+    """
+    if not current_app.config.get("API_KEY"):
+        return _error_response("API key protection is not enabled.", 400)
+    provided = _credential_from_body("api_key", "key").strip()
+    if not provided:
+        return _error_response("API key is required.", 400)
+
+    result = _guarded_sign_in("api_key:", lambda: verify_api_key(provided))
+    if result is False:
+        return _error_response("Invalid API key.", 401)
+    if result is not True:
+        return result  # 429 lockout
+
+    start_session(API_SCOPE)
+    return jsonify({"status": "ok", "message": "API key accepted."}), 200
+
+
+@api_bp.post("/auth/key/logout")
+@admin_exempt
+def api_key_logout():
+    """End API-key browser sessions everywhere (only for a signed-in caller)."""
+    end_session(API_SCOPE, revoke_everywhere=has_session(API_SCOPE))
+    return jsonify({"status": "ok", "message": "Signed out."}), 200
 
 
 @api_bp.get("/auth/status")
 def admin_status():
-    """Get current admin authentication and protection status ([E5] Issue #57)."""
-    admin_protection_enabled = bool(current_app.config.get("ADMIN_PASSCODE"))
-    is_admin = is_admin_authenticated()
+    """Admin and API-key protection status for the web UI ([E5] #57, [H6] #80)."""
+    api_key_required = bool(current_app.config.get("API_KEY"))
     return jsonify(
         {
             "status": "ok",
-            "admin_protection_enabled": admin_protection_enabled,
-            "is_admin": is_admin,
+            "admin_protection_enabled": bool(current_app.config.get("ADMIN_PASSCODE")),
+            "is_admin": is_admin_authenticated(),
+            "api_key_required": api_key_required,
+            "api_authenticated": (not api_key_required) or has_api_session(),
         }
     ), 200
 
