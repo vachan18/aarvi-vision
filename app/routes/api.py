@@ -34,7 +34,14 @@ from app.services.event_bus import SubscriberLimitReached, get_event_bus
 from app.services.frame_queue import get_frame_queue
 from app.services.image_encryption_service import ImageEncryptionService
 from app.services.migration_service import MigrationService
-from app.services.rate_limiter import get_client_identifier, rate_limit
+from app.services.rate_limiter import (
+    LockoutPolicy,
+    client_bucket_key,
+    get_client_identifier,
+    get_login_guard,
+    rate_limit,
+    too_many_requests,
+)
 from app.services.retention_service import RetentionService
 
 api_bp = Blueprint("api", __name__)
@@ -130,9 +137,7 @@ def create_person():
     else:
         expires_at = None
 
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
-    if client_ip and "," in client_ip:
-        client_ip = client_ip.split(",")[0].strip()
+    client_ip = get_client_identifier()
 
     try:
         name = validate_person_name(name_raw)
@@ -910,9 +915,26 @@ def admin_login():
     if not passcode:
         return _error_response("Passcode is required.", 400)
 
+    # Brute-force lockout ([H5] #79). The attempt is checked and counted as a
+    # failure atomically before the passcode is evaluated, so guesses made while
+    # locked out (or racing past the threshold) can never succeed.
+    attempt = None
+    client_key = client_bucket_key()
+    if current_app.config.get("LOGIN_LOCKOUT_ENABLED", True):
+        policy = LockoutPolicy.from_config(current_app.config)
+        retry_after, attempt = get_login_guard().begin_attempt(client_key, policy)
+        if retry_after:
+            return too_many_requests(
+                retry_after,
+                "Too many failed login attempts. Sign-in is locked; "
+                f"try again in {retry_after} second(s).",
+            )
+
     token = create_admin_session(str(passcode).strip())
     if not token:
         return _error_response("Invalid admin passcode.", 401)
+    if attempt is not None:
+        get_login_guard().record_success(client_key, attempt)
 
     resp = jsonify(
         {"status": "ok", "message": "Admin authenticated successfully.", "token": token}
