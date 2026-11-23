@@ -72,7 +72,8 @@ def test_c4_database_export_and_import(client, sample_face_bytes):
     assert "people.db" in names
 
     manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-    assert manifest["format_version"] in (1, "1.0", "1")
+    assert manifest["format_version"] == 2
+    assert manifest["mac"]["alg"] == "HMAC-SHA256"
     assert manifest["persons_count"] >= 1
     assert "people_db_sha256" in manifest
 

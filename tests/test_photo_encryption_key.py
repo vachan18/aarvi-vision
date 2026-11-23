@@ -27,6 +27,7 @@ from app.services.image_encryption_service import (
 )
 from app.services.person_service import PersonService
 from app.startup_checks import InsecureConfigError
+from app.validators import ValidationError
 
 
 @pytest.fixture
@@ -215,15 +216,23 @@ def test_backup_restores_on_another_instance_with_same_key(tmp_path, face_jpeg):
     assert instance_b.test_client().get(f"/api/persons/{pid}/image").data == face_jpeg
 
 
-def test_backup_restore_with_different_key_warns(tmp_path, face_jpeg):
+def test_backup_from_an_unknown_key_is_refused(tmp_path, face_jpeg):
+    # The manifest MAC is keyed from the photo key ([N1] #116): without the source
+    # key the backup can neither be authenticated nor have its photos read.
     instance_a = make_app(tmp_path / "a", ENCRYPTION_KEY="key-a")
     enroll(instance_a, face_jpeg)
     with instance_a.app_context():
         archive, _ = BackupService.export_backup()
     instance_b = make_app(tmp_path / "b", ENCRYPTION_KEY="key-b")
     with instance_b.app_context():
+        with pytest.raises(ValidationError, match="different encryption key"):
+            BackupService.import_backup(archive.getvalue())
+
+    # With the source key configured as a previous key, it verifies and restores.
+    instance_c = make_app(tmp_path / "c", ENCRYPTION_KEY="key-c", ENCRYPTION_KEY_PREVIOUS="key-a")
+    with instance_c.app_context():
         result = BackupService.import_backup(archive.getvalue())
-    assert "different key" in result["warning"]
+    assert result["status"] == "ok"
     # The key itself is never part of a backup.
     names = zipfile.ZipFile(io.BytesIO(archive.getvalue())).namelist()
     assert not any(".encryption_key" in n for n in names)

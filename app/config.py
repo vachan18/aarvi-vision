@@ -134,6 +134,11 @@ class Config:
     MAX_IMAGE_SIZE_BYTES = _env_int("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
+    # Backup import limits ([N1] Issue #116): the uploaded ZIP is capped at 50 MB,
+    # but a compressed archive can expand far beyond that (zip bomb).
+    BACKUP_MAX_UNCOMPRESSED_BYTES = _env_int("BACKUP_MAX_UNCOMPRESSED_BYTES", 512 * 1024 * 1024)
+    BACKUP_MAX_ENTRIES = _env_int("BACKUP_MAX_ENTRIES", 20000)
+
     # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49, [H3] Issue #77)
     # Empty (default): no CORS, same-origin only. "*": any origin, never with
     # credentials. Comma-separated exact origins: only those, with credentials.

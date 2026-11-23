@@ -663,7 +663,8 @@ def import_database():
         if len(raw_bytes) > max_backup_bytes:
             return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
         mode = request.form.get("mode", "restore")
-        result = BackupService.import_backup(raw_bytes, mode=mode)
+        allow_unsigned = request.form.get("allow_unsigned", "").strip().lower() in {"1", "true", "yes", "on"}
+        result = BackupService.import_backup(raw_bytes, mode=mode, allow_unsigned=allow_unsigned)
         _publish_database_updated("backup_restored", count=result.get("persons_restored", 0))
         return jsonify(result), 200
     except ValidationError as exc:
