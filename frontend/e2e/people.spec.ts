@@ -74,7 +74,11 @@ async function createPerson(request: APIRequestContext, name: string, photos = 1
 }
 
 async function expectNoAxeViolations(page: Page, label: string) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // Wait for animations to settle. A cancelled animation rejects `finished` with an AbortError
+  // (e.g. when the error summary replaces content mid-transition); that counts as settled too.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
   const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
