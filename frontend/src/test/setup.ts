@@ -40,3 +40,6 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-sidebar');
   mockMatchMedia();
 });
+
+// jsdom does not implement scrolling.
+Element.prototype.scrollIntoView = vi.fn();
