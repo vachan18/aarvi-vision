@@ -3,7 +3,7 @@ import click
 from flask import Flask, current_app
 from flask.cli import AppGroup
 
-from app.auth import AUTH_SCOPES, bump_auth_epoch
+from app.auth import AUTH_SCOPES, audit_event, bump_auth_epoch
 from app.services.image_encryption_service import EncryptionKeyError, ImageEncryptionService
 from app.services.recognition_log_service import run_thumbnail_migration
 
@@ -46,7 +46,9 @@ def rotate_key_command():
     try:
         result = ImageEncryptionService.rotate_key()
     except EncryptionKeyError as exc:
+        audit_event("rotate_photo_key", "failure", source="cli")
         raise click.ClickException(str(exc)) from exc
+    audit_event("rotate_photo_key", "success", source="cli", key_id=result["key_id"])
     click.echo(f"New photo key id: {result['key_id']}. Back up the new key file now.")
     _report(result)
 
@@ -92,6 +94,7 @@ def revoke_sessions_command(scope):
     scopes = AUTH_SCOPES if scope == "all" else (scope,)
     for name in scopes:
         bump_auth_epoch(get_db(), name)
+    audit_event("revoke_sessions", "success", scopes=list(scopes), source="cli")
     click.echo(f"Revoked all {', '.join(scopes)} sessions.")
 
 

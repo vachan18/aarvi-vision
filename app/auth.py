@@ -19,11 +19,12 @@ every outstanding session for that scope.
 import functools
 import hashlib
 import hmac
+import logging
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from flask import Flask, current_app, jsonify, request, session
+from flask import Flask, current_app, has_request_context, jsonify, request, session
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -38,6 +39,12 @@ SESSION_COOKIE_NAME = "aarvi_session"
 LEGACY_ADMIN_COOKIE = "admin_session"
 
 _SESSION_KEY = "auth"
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+# Admin audit trail ([N1] #116): one structured "admin_action" record per sign-in,
+# sign-out, state change and bulk export. IDs and outcomes only, never names,
+# passcodes or face data. Records go to stdout with the other logs.
+audit_logger = logging.getLogger("app.audit")
 _TOKEN_SALT = "aarvi-admin-token"
 MIN_SESSION_TTL_SECONDS = 60
 
@@ -273,12 +280,43 @@ def is_admin_authenticated() -> bool:
     return has_admin_credential()
 
 
+def _admin_credential_kind() -> str:
+    if not current_app.config.get("ADMIN_PASSCODE"):
+        return "open_mode"
+    return "session" if has_session(ADMIN_SCOPE) else "token"
+
+
+def audit_event(action: str, outcome: str, **details) -> None:
+    """Write one admin audit record. ``details`` must not hold names or secrets."""
+    record = {"action": action, "outcome": outcome, **details}
+    if has_request_context():
+        record.setdefault("method", request.method)
+        record.setdefault("path", request.path)
+    audit_logger.info(
+        "admin audit: %s %s",
+        action,
+        outcome,
+        extra={"event_type": "admin_action", "audit": record},
+    )
+
+
+def _is_download(response) -> bool:
+    return "attachment" in response.headers.get("Content-Disposition", "")
+
+
 def admin_required(fn):
-    """Decorator guarding write/destructive operations behind admin authentication."""
+    """Decorator guarding write/destructive operations behind admin authentication.
+
+    Every state change, and every bulk download, is written to the audit log
+    with its outcome. Refused writes are audited too; refused reads are not,
+    because kiosks poll some admin-only reads.
+    """
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         if not is_admin_authenticated():
+            if request.method in UNSAFE_METHODS:
+                audit_event(request.endpoint or "unknown", "denied", target=dict(request.view_args or {}))
             return (
                 jsonify(
                     {
@@ -291,7 +329,16 @@ def admin_required(fn):
                 ),
                 403,
             )
-        return fn(*args, **kwargs)
+        response = current_app.make_response(fn(*args, **kwargs))
+        if request.method in UNSAFE_METHODS or _is_download(response):
+            audit_event(
+                request.endpoint or "unknown",
+                "success" if response.status_code < 400 else "failure",
+                status_code=response.status_code,
+                credential=_admin_credential_kind(),
+                target=dict(request.view_args or {}),
+            )
+        return response
 
     wrapper.__admin_required__ = True
     return wrapper

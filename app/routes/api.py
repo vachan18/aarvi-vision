@@ -27,6 +27,7 @@ from app.auth import (
     admin_exempt,
     admin_required,
     admin_token_header_enabled,
+    audit_event,
     end_session,
     has_admin_credential,
     has_api_session,
@@ -1000,11 +1001,14 @@ def admin_login():
 
     result = _guarded_sign_in("", lambda: verify_admin_passcode(passcode))
     if result is False:
+        audit_event("admin_login", "failure")
         return _error_response("Invalid admin passcode.", 401)
     if result is not True:
+        audit_event("admin_login", "locked_out")
         return result  # 429 lockout
 
     start_session(ADMIN_SCOPE)
+    audit_event("admin_login", "success")
     body = {"status": "ok", "message": "Admin authenticated successfully."}
     wants_token = request.is_json and (request.get_json(silent=True) or {}).get("issue_token") is True
     if wants_token and admin_token_header_enabled():
@@ -1023,7 +1027,9 @@ def admin_logout():
     session and token (logout everywhere). Anyone else only clears their own
     cookie, so an anonymous request cannot sign other people out.
     """
-    end_session(ADMIN_SCOPE, revoke_everywhere=has_admin_credential())
+    revoke = has_admin_credential()
+    end_session(ADMIN_SCOPE, revoke_everywhere=revoke)
+    audit_event("admin_logout", "success", revoked_all_sessions=revoke)
     resp = jsonify({"status": "ok", "message": "Logged out successfully."})
     resp.delete_cookie(LEGACY_ADMIN_COOKIE)
     return resp, 200
@@ -1046,11 +1052,14 @@ def api_key_login():
 
     result = _guarded_sign_in("api_key:", lambda: verify_api_key(provided))
     if result is False:
+        audit_event("api_key_login", "failure")
         return _error_response("Invalid API key.", 401)
     if result is not True:
+        audit_event("api_key_login", "locked_out")
         return result  # 429 lockout
 
     start_session(API_SCOPE)
+    audit_event("api_key_login", "success")
     return jsonify({"status": "ok", "message": "API key accepted."}), 200
 
 
