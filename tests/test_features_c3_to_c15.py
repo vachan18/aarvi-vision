@@ -169,6 +169,58 @@ def test_c8_person_detail_page(client, sample_face_bytes):
     assert "profile-photos-grid" in html
 
 
+def _register_profile_person(client, sample_face_bytes, name):
+    resp = client.post(
+        "/api/persons",
+        data={
+            "name": name,
+            "consent": "true",
+            "image": (io.BytesIO(sample_face_bytes), "face.jpg"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 201, resp.get_json()
+    return resp.get_json()["person"]["id"]
+
+
+def test_c8_person_detail_page_renders_recognition_history(app, client, sample_face_bytes):
+    """#167: the profile must render once the person has recognition history."""
+    from app.services.recognition_log_service import RecognitionLogService
+
+    person_id = _register_profile_person(client, sample_face_bytes, "Grace Hopper")
+    thumb = "data:image/jpeg;base64,AAAA"
+    with app.app_context():
+        RecognitionLogService.log_recognition(
+            person_id=person_id,
+            confidence=0.87,
+            expression="happy",
+            thumbnail_data=thumb,
+            force=True,
+        )
+
+    resp = client.get(f"/person/{person_id}")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "87% match" in html
+    assert f'src="{thumb}"' in html
+    assert "Expression: Happy" in html
+
+
+def test_c8_person_detail_page_handles_null_confidence(app, client, sample_face_bytes):
+    """#167: a log row with NULL confidence renders without a match badge."""
+    from app.services.recognition_log_service import RecognitionLogService
+
+    person_id = _register_profile_person(client, sample_face_bytes, "Alan Turing")
+    with app.app_context():
+        RecognitionLogService.log_recognition(person_id=person_id, confidence=None, force=True)
+
+    resp = client.get(f"/person/{person_id}")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "profile-timeline__item" in html
+    assert "% match" not in html
+
+
 def test_c8_person_detail_page_404_for_unknown(client):
     resp = client.get("/person/999999")
     assert resp.status_code == 404
