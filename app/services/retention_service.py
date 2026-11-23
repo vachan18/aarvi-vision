@@ -154,7 +154,8 @@ class RetentionService:
                     "alert",
                     {
                         "level": "warning",
-                        "message": f"Profile for '{person['name']}' was automatically purged under data retention policy.",
+                        # Every live client receives this: id only, never the name (#116).
+                        "message": f"Profile #{pid} was automatically purged under the data retention policy.",
                     },
                 )
             else:

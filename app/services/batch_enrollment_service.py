@@ -3,7 +3,7 @@ import io
 import logging
 import os
 import zipfile
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.db import get_db
 from app.services.person_service import PersonService
@@ -23,8 +23,13 @@ def _is_safe_zip_path(path: str) -> bool:
     return True
 
 
-def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, Any]:
+def process_batch_zip(
+    zip_bytes: bytes, require_face: bool = True, client_ip: Optional[str] = None
+) -> Dict[str, Any]:
     """Process a ZIP archive containing images grouped by person name.
+
+    The caller must have checked consent; ``client_ip`` goes into each new
+    person's consent record.
 
     Hierarchy supported:
     1. Folders: `Person Name/photo1.jpg`, `Person Name/photo2.jpg`
@@ -159,6 +164,7 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
                     name=name,
                     photo_list=first_batch,
                     require_face=require_face,
+                    client_ip=client_ip,
                 )
                 person_id = new_person["id"]
                 created_count += 1
@@ -188,7 +194,7 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
                     "errors": [],
                 })
             except Exception as exc:
-                log.warning("Batch creation failed for %s: %s", name, exc)
+                log.warning("Batch creation failed for one person folder: %s", type(exc).__name__)  # no names in logs (#116)
                 # Try enrolling individual photos one by one
                 saved_any = False
                 for img in img_items:
@@ -198,6 +204,7 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
                                 name=name,
                                 photo_list=[(img["bytes"], img["ext"], {"source": "batch_upload"})],
                                 require_face=require_face,
+                                client_ip=client_ip,
                             )
                             person_id = created["id"]
                             saved_any = True

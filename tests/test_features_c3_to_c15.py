@@ -330,7 +330,7 @@ def test_c13_batch_identity_registration_from_zip(client, sample_face_bytes):
 
     resp = client.post(
         "/api/people/batch",
-        data={"batch": (zip_buffer, "identities.zip")},
+        data={"batch": (zip_buffer, "identities.zip"), "consent": "true"},
         content_type="multipart/form-data",
     )
     assert resp.status_code == 200
@@ -339,6 +339,38 @@ def test_c13_batch_identity_registration_from_zip(client, sample_face_bytes):
     summary = data["summary"]
     assert summary["persons_created"] >= 1
     assert summary["images_enrolled"] >= 1
+
+
+def test_c13_batch_requires_consent_and_records_it(client, sample_face_bytes):
+    """[N1] #116: batch enrolment stores biometric data, so it needs consent too."""
+    def archive():
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("Ada Consent/photo1.jpg", sample_face_bytes)
+        buf.seek(0)
+        return buf
+
+    refused = client.post(
+        "/api/people/batch", data={"batch": (archive(), "a.zip")}, content_type="multipart/form-data"
+    )
+    assert refused.status_code == 400
+    assert "consented" in refused.get_json()["error"]["message"]
+    assert client.get("/api/persons").get_json()["persons"] == []
+
+    accepted = client.post(
+        "/api/people/batch",
+        data={"batch": (archive(), "a.zip"), "consent": "true"},
+        content_type="multipart/form-data",
+        environ_base={"REMOTE_ADDR": "203.0.113.7"},
+    )
+    assert accepted.status_code == 200
+    pid = accepted.get_json()["results"][0]["person_id"]
+    from app.services.consent_service import ConsentService
+    with client.application.test_request_context():
+        expected_hash = ConsentService.hash_client_ip("203.0.113.7")
+    person = client.get(f"/api/persons/{pid}").get_json()["person"]
+    assert person["consent_version"] == ConsentService.POLICY_VERSION
+    assert person["client_ip_hash"] == expected_hash
 
 
 def test_c13_batch_modal_markup_in_manage(client):

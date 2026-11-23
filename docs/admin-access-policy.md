@@ -40,7 +40,7 @@ Without a session, a protected endpoint returns `403`:
 | Backup | `GET /api/database/export`, `POST /api/database/import` |
 | History | `DELETE /api/history`, `DELETE /api/history/<id>`, `GET /api/history/export` |
 | Analytics | `GET /api/analytics/presence/export` |
-| Unknown faces | `POST /api/suggestions/unknown/<id>/enroll`, `.../dismiss`, `POST /api/suggestions/unknown/clear` |
+| Unknown faces | `GET /api/suggestions/unknown` (it returns face crops of people who have not consented, [N1] #116), `POST /api/suggestions/unknown/<id>/enroll`, `.../dismiss`, `POST /api/suggestions/unknown/clear` |
 | Maintenance | `POST /api/diagnostics/recompute`, `/reindex-embeddings`, `/clear-cache`, `POST /api/retention/purge`, `GET/POST /api/benchmark` |
 
 ### Rate limits
@@ -114,7 +114,7 @@ Behind a TLS-terminating proxy the check compares host and port only, so an `htt
 `tests/test_admin_route_policy.py` walks `app.url_map` and fails if any route breaks the rule. When you add a route:
 
 - If it changes state, decorate it with `@admin_required`, placed directly under the route decorator and above any `@rate_limit`.
-- If it is a bulk-export `GET`, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
+- If it is a bulk-export `GET`, or returns biometric data of people who have not consented, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
 - If it genuinely must stay open, decorate it with `@admin_exempt` **and** add it to `ADMIN_EXEMPT_ENDPOINTS`. Both are required, so the exemption is a reviewed decision.
 - Call it from the frontend with `AdminAuth.fetch(...)` rather than `fetch(...)`. For a download link, add the `data-admin-download` attribute.
 

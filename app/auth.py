@@ -378,6 +378,8 @@ ADMIN_GUARDED_GET_ENDPOINTS = frozenset(
         "api.export_history_csv",
         "api.analytics_presence_export",
         "api.run_performance_benchmark",
+        # Face crops of people who never consented ([N1] #116).
+        "api.get_unknown_suggestions",
     }
 )
 

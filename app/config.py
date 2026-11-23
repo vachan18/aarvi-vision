@@ -188,6 +188,11 @@ class Config:
     # An unknown LOG_LEVEL falls back to INFO.
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
     LOG_FORMAT = os.environ.get("LOG_FORMAT", "json").strip().lower()
+    # Client address in JSON request logs ([N1] #116). "hashed" (default) logs a
+    # keyed pseudonym that still groups one client's requests; "raw" logs the IP
+    # (use it briefly to verify TRUSTED_PROXY_COUNT); "off" omits it. Any other
+    # value stops the app.
+    LOG_CLIENT_IP = os.environ.get("LOG_CLIENT_IP", "hashed").strip().lower()
 
     # Frame Queuing & Backpressure Throttling ([D4] Issue #45)
     FRAME_QUEUE_MAX_SIZE = _env_int("FRAME_QUEUE_MAX_SIZE", 16)

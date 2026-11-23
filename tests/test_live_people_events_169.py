@@ -72,7 +72,7 @@ def _zip(files):
 
 def test_rename_publishes_person_updated(client, sample_face_bytes, events):
     pid = _create_person(client, sample_face_bytes)
-    assert events() == [("person_created", {"person_id": pid, "name": "Ada Lovelace"})]
+    assert events() == [("person_created", {"person_id": pid})]
 
     assert client.put(f"/api/persons/{pid}", json={"name": "Ada King"}).status_code == 200
     assert events() == [("database_updated", {"action": "person_updated", "person_id": pid})]
@@ -136,7 +136,9 @@ def test_batch_publishes_one_batch_registered(client, sample_face_bytes, events,
         "Grace Hopper/photo2.jpg": sample_face_bytes,
         "Katherine Johnson/photo1.jpg": sample_face_bytes,
     })
-    resp = client.post(path, data={"batch": (archive, "people.zip")}, content_type="multipart/form-data")
+    resp = client.post(
+        path, data={"batch": (archive, "people.zip"), "consent": "true"}, content_type="multipart/form-data"
+    )
     assert resp.status_code == 200
     assert events() == [
         ("database_updated", {"action": "batch_registered", "created": 1, "updated": 1})
@@ -158,7 +160,7 @@ def test_enroll_unknown_suggestion_publishes_person_created(client, events):
     )
     assert resp.status_code == 201
     pid = resp.get_json()["person"]["id"]
-    assert events() == [("person_created", {"person_id": pid, "name": "Visitor One"})]
+    assert events() == [("person_created", {"person_id": pid})]
     tracker.clear()
 
 
@@ -197,7 +199,9 @@ def test_batch_that_changes_nothing_publishes_nothing(client, sample_image_bytes
     # Every photo is skipped (no face), so the request succeeds but changes nothing.
     archive = _zip({"Nobody Here/blank.jpg": sample_image_bytes})
     resp = client.post(
-        "/api/people/batch", data={"batch": (archive, "empty.zip")}, content_type="multipart/form-data"
+        "/api/people/batch",
+        data={"batch": (archive, "empty.zip"), "consent": "true"},
+        content_type="multipart/form-data",
     )
     assert resp.status_code == 200
     assert resp.get_json()["summary"]["persons_created"] == 0

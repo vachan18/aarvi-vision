@@ -29,6 +29,8 @@ export function BatchUploadDialog({ open, onClose }: BatchUploadDialogProps) {
   const { notify } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [requireFace, setRequireFace] = useState(true);
+  const [consent, setConsent] = useState(false);
+  const [consentError, setConsentError] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [result, setResult] = useState<BatchSummary | null>(null);
   const batch = useMutation({
@@ -42,12 +44,20 @@ export function BatchUploadDialog({ open, onClose }: BatchUploadDialogProps) {
     setError(undefined);
     setResult(null);
     setRequireFace(true);
+    setConsent(false);
+    setConsentError(undefined);
     onClose();
   };
 
   const submit = async () => {
     if (!file) {
       setError('Choose a ZIP archive.');
+      return;
+    }
+    // Batch enrolment stores biometric data too, so it needs consent (#116).
+    if (!consent) {
+      setConsentError('Confirm that everyone in the archive has consented before registering them.');
+      document.getElementById('batch-consent')?.focus();
       return;
     }
     try {
@@ -99,6 +109,18 @@ export function BatchUploadDialog({ open, onClose }: BatchUploadDialogProps) {
                 const problem = chosen ? zipProblem(chosen) : null;
                 setError(problem ?? undefined);
                 setFile(problem ? null : chosen);
+              }}
+            />
+            <CheckboxField
+              id="batch-consent"
+              required
+              label="Everyone in this archive has consented"
+              hint="Each person gave explicit permission to store and process their facial image on this device."
+              error={consentError}
+              checked={consent}
+              onChange={(event) => {
+                setConsent(event.target.checked);
+                if (event.target.checked) setConsentError(undefined);
               }}
             />
             <CheckboxField

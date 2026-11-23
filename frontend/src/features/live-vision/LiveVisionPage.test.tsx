@@ -70,6 +70,20 @@ describe('Live Vision page', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('never requests admin-only visitor suggestions for a signed-out kiosk user', async () => {
+    const { calls } = mockFetch({
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: true, is_admin: false }),
+    });
+    renderLive();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Live Vision' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === '/api/auth/status')).toBe(true);
+    });
+    expect(calls.some((c) => c.path === '/api/suggestions/unknown')).toBe(false);
+    expect(screen.queryByRole('complementary', { name: 'Registration suggestion' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('starts the camera and enables scanning; Stop releases it', async () => {
     mockFetch({
       'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),

@@ -218,7 +218,7 @@ def create_person():
         current_app.logger.exception("Unexpected error during person creation.")
         return _error_response("Could not save person profile. Please try again.", 500)
 
-    get_event_bus().publish("person_created", {"person_id": person["id"], "name": person["name"]})
+    get_event_bus().publish("person_created", {"person_id": person["id"]})  # ids only, never names (#116)
 
     return (
         jsonify({"status": "ok", "message": "Person registered successfully.", "person": person}),
@@ -733,6 +733,15 @@ def batch_register_people():
     if request.content_length and request.content_length > max_zip_size:
         return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
 
+    # The operator confirms that every person in the archive consented ([N1] #116);
+    # each new profile then gets the same consent record as POST /api/persons.
+    try:
+        validate_consent(request.form.get("consent"))
+    except ValidationError:
+        return _error_response(
+            "Confirm that every person in the archive has consented to having their face stored.", 400
+        )
+
     require_face = request.form.get("require_face", "true").lower() != "false"
     if request.args.get("require_face"):
         require_face = request.args.get("require_face", "true").lower() != "false"
@@ -742,7 +751,7 @@ def batch_register_people():
         zip_bytes = file_storage.read(max_zip_size + 1024)
         if len(zip_bytes) > max_zip_size:
             return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
-        summary = process_batch_zip(zip_bytes, require_face=require_face)
+        summary = process_batch_zip(zip_bytes, require_face=require_face, client_ip=get_client_identifier())
         counts = summary.get("summary", {})
         created = counts.get("persons_created", 0)
         updated = counts.get("persons_updated", 0)
@@ -759,8 +768,13 @@ def batch_register_people():
 # ---- Unknown Face Grouping & Enrollment Suggestions ([C14] Issue #39) -------
 
 @api_bp.get("/suggestions/unknown")
+@admin_required
 def get_unknown_suggestions():
-    """List recurring unknown face clusters recommended for enrollment."""
+    """List recurring unknown face clusters recommended for enrollment.
+
+    Admin only ([N1] #116): each suggestion carries a face crop of someone who
+    has not consented to anything, so an API-key kiosk must not read it.
+    """
     from app.services.unknown_face_service import get_unknown_tracker
     tracker = get_unknown_tracker()
     suggestions = tracker.get_suggestions()
@@ -788,7 +802,7 @@ def enroll_unknown_suggestion(cluster_id: str):
     require_face = request.args.get("require_face", "true").lower() != "false"
     try:
         person = tracker.enroll_suggestion(cluster_id, name, require_face=require_face)
-        get_event_bus().publish("person_created", {"person_id": person["id"], "name": person["name"]})
+        get_event_bus().publish("person_created", {"person_id": person["id"]})  # ids only, never names (#116)
         return jsonify({
             "status": "ok",
             "message": f"Successfully enrolled {person['name']}.",

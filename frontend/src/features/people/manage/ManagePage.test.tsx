@@ -152,6 +152,38 @@ describe('Manage people page', () => {
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
   });
 
+  it('batch upload sends nothing until consent for everyone in the archive is confirmed', async () => {
+    const { calls } = mockFetch({
+      'GET /api/auth/status': AUTH,
+      'GET /api/persons': () => list(),
+      'POST /api/people/batch': () =>
+        json({
+          status: 'success',
+          summary: { total_files: 1, persons_created: 1, persons_updated: 0, images_enrolled: 1, skipped_files: 0 },
+          results: [{ person: 'Asha', person_id: 9, action: 'created', images_enrolled: 1, errors: [] }],
+          skipped: [],
+        }),
+    });
+    const { user } = renderManage();
+    await user.click(await screen.findByRole('button', { name: /Batch upload/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Batch registration' });
+    const zip = new File(['zip'], 'people.zip', { type: 'application/zip' });
+    await user.upload(within(dialog).getByLabelText('ZIP archive'), zip);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Process batch' }));
+    expect(await within(dialog).findByText(/Confirm that everyone in the archive has consented/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Everyone in this archive has consented/)).toHaveFocus();
+    expect(calls.some((call) => call.path === '/api/people/batch')).toBe(false);
+
+    await user.click(within(dialog).getByLabelText(/Everyone in this archive has consented/));
+    await user.click(within(dialog).getByRole('button', { name: 'Process batch' }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.path === '/api/people/batch')).toBe(true);
+    });
+    const body = calls.find((call) => call.path === '/api/people/batch')?.body as FormData;
+    expect(body.get('consent')).toBe('true');
+  });
+
   it('renames a person and shows the server error in the field', async () => {
     mockFetch({
       'GET /api/auth/status': AUTH,
