@@ -32,6 +32,17 @@ def _normalize_persons_expires_at(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE persons SET expires_at = ? WHERE id = ?", (canonical, person_id))
 
 
+def _add_recognition_log_thumbnail_enc(conn: sqlite3.Connection) -> None:
+    """Add the encrypted thumbnail column ([H7] #81).
+
+    Schema only: the photo key is not loaded yet when migrations run, so the existing
+    plaintext thumbnails are encrypted afterwards by ``init_history_thumbnails``.
+    """
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(recognition_logs)").fetchall()}
+    if "thumbnail_enc" not in cols:
+        conn.execute("ALTER TABLE recognition_logs ADD COLUMN thumbnail_enc BLOB")
+
+
 # Registry of migrations: list of (version_int, name_str, migration_fn_or_sql)
 MIGRATIONS: List[Tuple[int, str, Any]] = [
     (
@@ -107,6 +118,12 @@ MIGRATIONS: List[Tuple[int, str, Any]] = [
         INSERT OR IGNORE INTO auth_state (scope, epoch) VALUES ('admin', 0);
         INSERT OR IGNORE INTO auth_state (scope, epoch) VALUES ('api', 0);
         """,
+    ),
+    (
+        # Encrypted history thumbnails ([H7] #81).
+        9,
+        "add_recognition_log_thumbnail_enc",
+        _add_recognition_log_thumbnail_enc,
     ),
 ]
 

@@ -580,6 +580,23 @@ def get_history_item(log_id: int):
     return jsonify({"status": "ok", "log": entry})
 
 
+@api_bp.get("/history/<int:log_id>/thumbnail")
+def get_history_thumbnail(log_id: int):
+    """Serve a recognition-log face thumbnail, decrypted on the fly ([H7] Issue #81)."""
+    try:
+        jpeg = RecognitionLogService.get_thumbnail(log_id)
+    except ValueError:
+        current_app.logger.exception("Failed to decrypt thumbnail of recognition log %s", log_id)
+        return _error_response("Could not read thumbnail.", 500)
+    if jpeg is None:
+        return _error_response("Thumbnail not found.", 404)
+
+    resp = send_file(io.BytesIO(jpeg), mimetype="image/jpeg", max_age=0)
+    resp.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
 @api_bp.delete("/history/<int:log_id>")
 @admin_required
 def delete_history_item(log_id: int):

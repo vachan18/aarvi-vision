@@ -97,7 +97,8 @@ export const historyLogSchema = z.object({
   timestamp: z.string(),
   confidence: z.number().nullable(),
   expression: z.string().nullable(),
-  thumbnail: z.string().nullable(),
+  // Encrypted at rest; fetched from GET /api/history/<id>/thumbnail ([H7] #81).
+  thumbnail_url: z.string().nullable(),
   status: z.string(),
 });
 export type HistoryLog = z.infer<typeof historyLogSchema>;

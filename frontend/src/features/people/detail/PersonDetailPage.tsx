@@ -329,8 +329,8 @@ function Activity({ personId, name }: { personId: number; name: string }) {
               {logs.map((log) => (
                 <li key={log.id} className="flex items-center gap-3 py-2">
                   <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-sunken">
-                    {log.thumbnail ? (
-                      <img src={log.thumbnail} alt="" className="size-full object-cover" />
+                    {log.thumbnail_url ? (
+                      <img src={log.thumbnail_url} alt="" loading="lazy" className="size-full object-cover" />
                     ) : (
                       <UserRound aria-hidden="true" className="size-5 text-text-3" />
                     )}

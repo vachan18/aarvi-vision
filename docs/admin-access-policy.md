@@ -120,4 +120,4 @@ Behind a TLS-terminating proxy the check compares host and port only, so an `htt
 
 ## Not covered yet
 
-Single-record reads stay open: `GET /api/persons/<id>/image(s)`, `GET /api/history`, `GET /api/analytics/presence` and `GET /api/events`. Whether reads also need protection is tracked under epic #74.
+Single-record reads stay open: `GET /api/persons/<id>/image(s)`, `GET /api/history`, `GET /api/history/<id>/thumbnail`, `GET /api/analytics/presence` and `GET /api/events`. Whether reads also need protection is tracked under epic #74.

@@ -47,7 +47,8 @@ def test_recognition_logs_table_created(app):
         assert "timestamp" in cols
         assert "confidence" in cols
         assert "expression" in cols
-        assert "thumbnail" in cols
+        assert "thumbnail_enc" in cols
+        assert "thumbnail" not in cols  # plaintext column removed ([H7] #81)
 
         # Verify index exists
         indices = {
@@ -91,13 +92,13 @@ def test_foreign_key_set_null_on_person_deletion(app):
 
 
 def test_thumbnail_generation():
-    """Verify thumbnail generation generates a valid base64 JPEG data URL."""
+    """Verify thumbnail generation produces small JPEG bytes."""
     img = np.zeros((200, 200, 3), dtype=np.uint8)
     img[50:150, 50:150] = [0, 255, 0]  # green box
 
-    thumb = RecognitionLogService.create_thumbnail(img, box=[50, 50, 100, 100], max_dim=80)
+    thumb = RecognitionLogService.encode_thumbnail(img, box=[50, 50, 100, 100], max_dim=80)
     assert thumb is not None
-    assert thumb.startswith("data:image/jpeg;base64,")
+    assert thumb.startswith(b"\xff\xd8\xff")
 
 
 def test_debounce_mechanism(app):
@@ -306,6 +307,7 @@ def test_auto_logging_on_recognize_api(client, app, sample_face_bytes):
     """Calling /api/recognize with a face must automatically create a debounced recognition log."""
     import base64
 
+    app.config["HISTORY_THUMBNAILS"] = "all"  # the face is unknown; keep its thumbnail
     with app.app_context():
         RecognitionLogService.clear_logs()
 
@@ -320,6 +322,6 @@ def test_auto_logging_on_recognize_api(client, app, sample_face_bytes):
         logs_res = RecognitionLogService.list_logs()
         assert logs_res["total"] >= 1
         first_log = logs_res["logs"][0]
-        assert first_log["thumbnail"] is not None
-        assert first_log["thumbnail"].startswith("data:image/jpeg;base64,")
+        assert first_log["thumbnail_url"] == f"/api/history/{first_log['id']}/thumbnail"
+        assert "thumbnail" not in first_log
         assert first_log["expression"] is not None

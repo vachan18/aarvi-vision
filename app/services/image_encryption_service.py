@@ -525,6 +525,9 @@ class ImageEncryptionService:
                 logger.warning("Could not re-encrypt %s: %s", name, exc)
                 failed.append(name)
 
+        thumbs_reencrypted, thumbs_failed = cls._reencrypt_history_thumbnails(keyring)
+        failed.extend(thumbs_failed)
+
         # A finished rotation no longer needs the previous key file.
         if not failed and keyring.source == "file" and keyring.key_file:
             previous_file = os.path.join(os.path.dirname(keyring.key_file), PREVIOUS_KEY_FILE_NAME)
@@ -534,7 +537,51 @@ class ImageEncryptionService:
                 if live is not None:
                     live.previous.clear()
 
-        return {"reencrypted": reencrypted, "already_current": already_current, "failed": failed}
+        return {
+            "reencrypted": reencrypted,
+            "already_current": already_current,
+            "thumbnails_reencrypted": thumbs_reencrypted,
+            "failed": failed,
+        }
+
+    @classmethod
+    def _reencrypt_history_thumbnails(cls, keyring: PhotoKeyring, batch_size: int = 500):
+        """Re-encrypt recognition-log thumbnails not under the primary key ([H7] #81).
+
+        Returns (re-encrypted count, labels of rows that could not be decrypted).
+        """
+        from app.db import get_db
+
+        db = get_db()
+        reencrypted = 0
+        failed: List[str] = []
+        last_id = 0
+        while True:
+            rows = db.execute(
+                "SELECT id, thumbnail_enc FROM recognition_logs "
+                "WHERE id > ? AND thumbnail_enc IS NOT NULL ORDER BY id LIMIT ?",
+                (last_id, batch_size),
+            ).fetchall()
+            if not rows:
+                break
+            for log_id, blob in rows:
+                last_id = log_id
+                blob = bytes(blob)
+                if cls.key_id_of(blob) == keyring.primary.key_id:
+                    continue
+                try:
+                    plaintext = cls.decrypt_bytes(blob, keyring=keyring)
+                except ValueError as exc:
+                    logger.warning("Could not re-encrypt history thumbnail %s: %s", log_id, exc)
+                    failed.append(f"history thumbnail {log_id}")
+                    continue
+                db.execute(
+                    "UPDATE recognition_logs SET thumbnail_enc = ? WHERE id = ?",
+                    (cls.encrypt_bytes(plaintext, key=keyring.primary), log_id),
+                )
+                reencrypted += 1
+            db.commit()
+        return reencrypted, failed
 
     @classmethod
     def rotate_key(cls) -> Dict[str, Any]:

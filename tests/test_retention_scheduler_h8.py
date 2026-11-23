@@ -122,8 +122,8 @@ def test_gallery_honours_expiry_with_frozen_clock(client, app, sample_face_bytes
 
 def _insert_log(db, person_id, timestamp):
     db.execute(
-        "INSERT INTO recognition_logs (person_id, timestamp, confidence, expression, thumbnail) "
-        "VALUES (?, ?, 0.9, 'neutral', 'data:image/jpeg;base64,AAAA')",
+        "INSERT INTO recognition_logs (person_id, timestamp, confidence, expression, thumbnail_enc) "
+        "VALUES (?, ?, 0.9, 'neutral', x'00')",
         (person_id, timestamp),
     )
 

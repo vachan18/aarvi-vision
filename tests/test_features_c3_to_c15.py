@@ -16,6 +16,7 @@ Covers:
 - [C15] #40: Auditory Chime / Sound Feedback on Recognition
 """
 
+import base64
 import io
 import json
 import zipfile
@@ -188,9 +189,9 @@ def test_c8_person_detail_page_renders_recognition_history(app, client, sample_f
     from app.services.recognition_log_service import RecognitionLogService
 
     person_id = _register_profile_person(client, sample_face_bytes, "Grace Hopper")
-    thumb = "data:image/jpeg;base64,AAAA"
+    thumb = "data:image/jpeg;base64," + base64.b64encode(sample_face_bytes).decode("ascii")
     with app.app_context():
-        RecognitionLogService.log_recognition(
+        entry = RecognitionLogService.log_recognition(
             person_id=person_id,
             confidence=0.87,
             expression="happy",
@@ -202,7 +203,9 @@ def test_c8_person_detail_page_renders_recognition_history(app, client, sample_f
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "87% match" in html
-    assert f'src="{thumb}"' in html
+    # Served by URL from the encrypted store, never inlined ([H7] #81).
+    assert 'src="/api/history/%d/thumbnail"' % entry["id"] in html
+    assert "data:image" not in html
     assert "Expression: Happy" in html
 
 
