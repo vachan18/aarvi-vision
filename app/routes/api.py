@@ -51,6 +51,15 @@ def _error_response(message: str, code: int = 400):
     return jsonify({"status": "error", "error": {"code": code, "message": message}}), code
 
 
+def _publish_database_updated(action: str, **fields: object) -> None:
+    """Tell live clients that people data changed, so other tabs refresh (#169).
+
+    React ``useLivePeopleRefresh`` and classic ``manage.js`` refetch on any
+    ``database_updated`` event. Payloads carry ids and counts, never names.
+    """
+    get_event_bus().publish("database_updated", {"action": action, **fields})
+
+
 @api_bp.get("/health")
 def health():
     """Health check endpoint reporting system status and Phase 7 capabilities."""
@@ -234,6 +243,7 @@ def update_person(person_id: int):
     if not person:
         return _error_response("Person not found.", 404)
 
+    _publish_database_updated("person_updated", person_id=person_id)
     return jsonify({"status": "ok", "message": "Person updated successfully.", "person": person})
 
 
@@ -266,6 +276,7 @@ def replace_person_image(person_id: int):
     if not person:
         return _error_response("Person not found.", 404)
 
+    _publish_database_updated("photo_replaced", person_id=person_id)
     return jsonify(
         {"status": "ok", "message": "Facial image updated successfully.", "person": person}
     )
@@ -279,6 +290,7 @@ def delete_person(person_id: int):
     if not deleted:
         return _error_response("Person not found.", 404)
 
+    _publish_database_updated("person_deleted", person_id=person_id)
     return jsonify({"status": "ok", "message": "Person deleted successfully."})
 
 
@@ -359,6 +371,7 @@ def add_person_image(person_id: int):
         current_app.logger.exception("Unexpected error adding photo to person %s", person_id)
         return _error_response("Could not add photo. Please try again.", 500)
 
+    _publish_database_updated("photo_added", person_id=person_id)
     return jsonify({"status": "ok", "message": "Photo added successfully.", "person": person})
 
 
@@ -394,6 +407,7 @@ def delete_specific_person_image(person_id: int, image_id: int):
     if not deleted:
         return _error_response("Image not found.", 404)
 
+    _publish_database_updated("photo_deleted", person_id=person_id, image_id=image_id)
     return jsonify({"status": "ok", "message": "Photo deleted successfully."})
 
 
@@ -623,6 +637,7 @@ def import_database():
             return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
         mode = request.form.get("mode", "restore")
         result = BackupService.import_backup(raw_bytes, mode=mode)
+        _publish_database_updated("backup_restored", count=result.get("persons_restored", 0))
         return jsonify(result), 200
     except ValidationError as exc:
         return _error_response(str(exc), 400)
@@ -699,6 +714,11 @@ def batch_register_people():
         if len(zip_bytes) > max_zip_size:
             return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
         summary = process_batch_zip(zip_bytes, require_face=require_face)
+        counts = summary.get("summary", {})
+        created = counts.get("persons_created", 0)
+        updated = counts.get("persons_updated", 0)
+        if created or updated:
+            _publish_database_updated("batch_registered", created=created, updated=updated)
         return jsonify(summary), 200
     except ValidationError as exc:
         return _error_response(str(exc), 400)
@@ -739,6 +759,7 @@ def enroll_unknown_suggestion(cluster_id: str):
     require_face = request.args.get("require_face", "true").lower() != "false"
     try:
         person = tracker.enroll_suggestion(cluster_id, name, require_face=require_face)
+        get_event_bus().publish("person_created", {"person_id": person["id"], "name": person["name"]})
         return jsonify({
             "status": "ok",
             "message": f"Successfully enrolled {person['name']}.",
