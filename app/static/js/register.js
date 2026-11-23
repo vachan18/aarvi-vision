@@ -298,10 +298,23 @@
     updateSubmitState();
   }
 
+  // Previews use data: URLs, not blob: URLs: the CSP's img-src allows only
+  // 'self' and data: (#168).
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        if (typeof reader.result === 'string') resolve(reader.result);
+        else reject(new Error('The photo could not be read.'));
+      };
+      reader.onerror = function () {
+        reject(reader.error || new Error('The photo could not be read.'));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function clearSlot(slot) {
-    if (slot.previewUrl && slot.previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(slot.previewUrl);
-    }
     slot.file = null;
     slot.dataUrl = null;
     slot.previewUrl = null;
@@ -341,21 +354,23 @@
       return;
     }
 
-    if (slot.previewUrl && slot.previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(slot.previewUrl);
-    }
-
     slot.file = file;
     slot.dataUrl = null;
-    slot.previewUrl = URL.createObjectURL(file);
+    slot.previewUrl = null;
     updateSlotUI(slot);
+
+    readFileAsDataUrl(file).then(function (dataUrl) {
+      // Ignore a stale read: the slot was cleared or given another photo meanwhile.
+      if (slot.file !== file) return;
+      slot.previewUrl = dataUrl;
+      updateSlotUI(slot);
+    }).catch(function () {
+      // The photo can still be submitted; only the preview is unavailable.
+    });
   }
 
   function setSlotDataUrl(slot, dataUrl) {
     clearFeedback();
-    if (slot.previewUrl && slot.previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(slot.previewUrl);
-    }
     slot.file = null;
     slot.dataUrl = dataUrl;
     slot.previewUrl = dataUrl;
