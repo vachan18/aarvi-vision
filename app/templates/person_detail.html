@@ -83,13 +83,13 @@
           {% for log in history.logs %}
           <li class="profile-timeline__item">
             <span class="profile-timeline__thumb">
-              {% if log.thumbnail_url %}<img src="{{ log.thumbnail_url }}" alt="Face snapshot" loading="lazy" />{% else %}{{ icon('user', 'icon--sm') }}{% endif %}
+              {% if log.thumbnail %}<img src="{{ log.thumbnail }}" alt="Face snapshot" loading="lazy" />{% else %}{{ icon('user', 'icon--sm') }}{% endif %}
             </span>
             <span class="profile-timeline__body">
               <time datetime="{{ log.timestamp }}">{{ log.timestamp[:19].replace('T', ' ') }}</time>
-              <span class="muted text-sm">Expression: {{ log.expression|capitalize if log.expression else 'Neutral' }}{% if log.processing_time_ms %} · {{ log.processing_time_ms }} ms{% endif %}</span>
+              <span class="muted text-sm">Expression: {{ log.expression|capitalize if log.expression else 'Neutral' }}</span>
             </span>
-            <span class="badge badge--success badge--sm">{{ (log.similarity * 100)|round(0)|int }}% match</span>
+            {% if log.confidence is not none %}<span class="badge badge--success badge--sm">{{ (log.confidence * 100)|round(0)|int }}% match</span>{% endif %}
           </li>
           {% endfor %}
         </ol>
