@@ -24,6 +24,10 @@ class UnknownFaceTracker:
     def __init__(self):
         self._clusters: Dict[str, Dict[str, Any]] = {}
 
+    def cleanup_expired(self) -> None:
+        """Remove clusters past their TTL. Also run by the maintenance scheduler ([H8] #82)."""
+        self._cleanup_expired()
+
     def _cleanup_expired(self) -> None:
         """Remove clusters older than TTL."""
         now = time.time()

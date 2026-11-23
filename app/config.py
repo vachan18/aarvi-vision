@@ -180,8 +180,15 @@ class Config:
     # Decrypt-only key used while rotating ENCRYPTION_KEY.
     ENCRYPTION_KEY_PREVIOUS = os.environ.get("ENCRYPTION_KEY_PREVIOUS", "").strip() or None
 
-    # Automated Data Retention & Auto-Purge Policy ([E3] Issue #55)
+    # Automated Data Retention & Auto-Purge Policy ([E3] Issue #55, [H8] Issue #82).
+    # >0: default expiry for new non-guest profiles, and recognition history older
+    # than N days is deleted on every purge. 0 keeps both forever.
     DATA_RETENTION_DAYS = _env_int("DATA_RETENTION_DAYS", 0)
+    # In-process scheduler: purge expired profiles and old history every interval.
+    # One process per database runs the purge (database lease).
+    RETENTION_SCHEDULER_ENABLED = _env_bool("RETENTION_SCHEDULER_ENABLED", True)
+    RETENTION_PURGE_INTERVAL_SECONDS = _env_int("RETENTION_PURGE_INTERVAL_SECONDS", 3600)  # min 60
+    RETENTION_SCHEDULER_INITIAL_DELAY_SECONDS = _env_int("RETENTION_SCHEDULER_INITIAL_DELAY_SECONDS", 30)
 
     # Session-Based Access Control & Admin Passcode ([E5] Issue #57)
     ADMIN_PASSCODE = os.environ.get("ADMIN_PASSCODE", "").strip() or None
@@ -193,6 +200,7 @@ class TestingConfig(Config):
     SECRET_KEY = "test-only-secret-key"
     RATELIMIT_ENABLED = False
     LOGIN_LOCKOUT_ENABLED = False
+    RETENTION_SCHEDULER_ENABLED = False
     TRUSTED_PROXY_COUNT = 0
     # Keep tests hermetic regardless of the developer's shell environment.
     APP_ENV = "development"

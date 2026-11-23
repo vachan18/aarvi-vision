@@ -10,6 +10,28 @@ from typing import Any, Dict, List, Tuple
 
 logger = logging.getLogger(__name__)
 
+
+def _normalize_persons_expires_at(conn: sqlite3.Connection) -> None:
+    """Rewrite stored expiries to canonical UTC ISO so string comparison is chronological ([H8] #82).
+
+    A value that cannot be parsed is logged and left unchanged rather than guessed at.
+    """
+    from app.services.retention_service import normalize_expires_at
+    from app.validators import ValidationError
+
+    rows = conn.execute(
+        "SELECT id, expires_at FROM persons WHERE expires_at IS NOT NULL AND expires_at != ''"
+    ).fetchall()
+    for person_id, raw in rows:
+        try:
+            canonical = normalize_expires_at(raw)
+        except ValidationError:
+            logger.warning("Person %s has an unparseable expires_at; left unchanged.", person_id)
+            continue
+        if canonical != raw:
+            conn.execute("UPDATE persons SET expires_at = ? WHERE id = ?", (canonical, person_id))
+
+
 # Registry of migrations: list of (version_int, name_str, migration_fn_or_sql)
 MIGRATIONS: List[Tuple[int, str, Any]] = [
     (
@@ -52,6 +74,23 @@ MIGRATIONS: List[Tuple[int, str, Any]] = [
         ALTER TABLE persons ADD COLUMN consent_version TEXT DEFAULT 'v1.0';
         ALTER TABLE persons ADD COLUMN consent_policy_hash TEXT;
         ALTER TABLE persons ADD COLUMN client_ip_hash TEXT;
+        """,
+    ),
+    (
+        6,
+        "normalize_persons_expires_at",
+        _normalize_persons_expires_at,
+    ),
+    (
+        7,
+        "add_scheduler_leases",
+        """
+        CREATE TABLE IF NOT EXISTS scheduler_leases (
+            name TEXT PRIMARY KEY,
+            owner TEXT NOT NULL,
+            expires_at REAL NOT NULL,
+            last_run_at TEXT
+        );
         """,
     ),
 ]

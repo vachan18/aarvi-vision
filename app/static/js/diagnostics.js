@@ -19,6 +19,7 @@
   const queueDropVal = document.getElementById('diag-queue-droprate-val');
   const reindexBanner = document.getElementById('reindex-alert-banner');
   const reindexBtn = document.getElementById('reindex-embeddings-btn');
+  const reindexCount = document.getElementById('reindex-alert-count');
 
   const diagError = document.getElementById('diag-error');
   const diagErrorText = document.getElementById('diag-error-text');
@@ -111,6 +112,12 @@
         const recognizerMeta = (data.models && data.models.face_recognizer) || {};
         if (reindexBanner) {
           reindexBanner.hidden = !recognizerMeta.needs_reindexing;
+          const staleCount = Number(recognizerMeta.legacy_embeddings_count) || 0;
+          if (reindexCount && staleCount > 0) {
+            reindexCount.textContent = staleCount === 1
+              ? '1 stored face record was'
+              : `${staleCount} stored face records were`;
+          }
         }
       } else {
         showError('Failed to load system diagnostics telemetry.');
@@ -224,7 +231,7 @@
         showError('Network error during re-indexing.');
       } finally {
         reindexBtn.disabled = false;
-        reindexBtn.textContent = 'Re-index Now';
+        reindexBtn.textContent = 'Re-index now';
       }
     });
   }

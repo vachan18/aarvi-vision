@@ -227,7 +227,8 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. |
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash. |
 | `ENCRYPTION_KEY` | unset (key file in `data/`) | Photo encryption key (AES-256-GCM). If unset in development, one is generated in `data/.encryption_key`. Required in production, at least 32 characters. |
-| `DATA_RETENTION_DAYS` | `0` (keep forever) | History older than N days is removed when a retention purge runs (`POST /api/retention/purge`). |
+| `DATA_RETENTION_DAYS` | `0` (keep forever) | When above 0: new non-guest profiles expire after N days, and recognition history older than N days is deleted on every retention purge. Guests default to 30 days. |
+| `RETENTION_SCHEDULER_ENABLED`, `RETENTION_PURGE_INTERVAL_SECONDS`, `RETENTION_SCHEDULER_INITIAL_DELAY_SECONDS` | `1`, `3600`, `30` | Automatic retention purge: every interval (minimum 60 s), expired profiles and old history are deleted. Only one process per database runs it. See [Data retention](#11-privacy-and-security). |
 | `ALLOWED_ORIGINS` / `CORS_MAX_AGE` | empty / `86400` | CORS policy. Empty means same-origin only. List exact origins to allow them with credentials, or `*` for public access without credentials. Invalid values stop the app at startup. Browser writes (`POST`/`PUT`/`PATCH`/`DELETE`) from any other origin are rejected as cross-site requests; only exact origins listed here may make them ([admin access policy](docs/admin-access-policy.md#cross-site-request-protection)). |
 | `RATELIMIT_ENABLED`, `RATELIMIT_RECOGNIZE_PER_SEC`, `RATELIMIT_PEOPLE_PER_MIN` | `1`, `10`, `30` | Rate limits, counted per client IP. |
 | `TRUSTED_PROXY_COUNT` | `0` | Reverse proxies in front of the app. `0` ignores `X-Forwarded-For`. See [Client IP behind a proxy](#client-ip-behind-a-proxy). |
@@ -351,6 +352,8 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 - **Consent:** a profile cannot be created without explicit consent, and the consent record is stored with it.
 - **Photos:** face photos are stored outside the web root, served only through the API with `Cache-Control: private, no-store`, and encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`. **Back it up** ([docs/photo-encryption.md](docs/photo-encryption.md)).
 - **Deletion:** deleting a person removes their database rows, embeddings and photo files.
+- **Expiry and retention:** a profile past its expiry date (guests default to 30 days) is no longer recognised from that moment. A purge runs automatically every hour (`RETENTION_PURGE_INTERVAL_SECONDS`) and deletes the profile, its photos, embeddings and recognition history. It also deletes history older than `DATA_RETENTION_DAYS`. Each run writes one structured audit log event (`event_type: retention_purge`, person IDs only). Admins can also run it on demand with `POST /api/retention/purge` (`?dry_run=true` to preview). If several app processes share a database, a lease row in that database ensures only one of them purges (#82).
+- **Model versions:** face data is only matched against data made by the same recognition model. After a model change, older face data is skipped until an admin re-indexes it from Diagnostics (#82).
 - **Logs:** structured logs redact embeddings and image data.
 - **Access control:** an optional `API_KEY` protects the API. `ADMIN_PASSCODE` protects every action that changes or bulk-exports data ([docs/admin-access-policy.md](docs/admin-access-policy.md)). Live recognition stays open.
 - **Login brute-force protection:** `POST /api/auth/login` allows 10 attempts per minute per client, plus an exponential lockout after repeated failures and a global pause during a distributed attack. The client IP comes only from the socket or from declared proxies (`TRUSTED_PROXY_COUNT`), so rotating `X-Forwarded-For` does not reset the limits (#79).
@@ -361,7 +364,6 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 ### Known limitations
 
 - **History thumbnails are not yet encrypted** in the SQLite database ([#81](https://github.com/vachan18/aarvi-vision/issues/81)).
-- **Retention purge does not run on a schedule:** it runs when `POST /api/retention/purge` is called ([#82](https://github.com/vachan18/aarvi-vision/issues/82)).
 - **WebSocket streaming is not active:** the WebSocket server is never started, so the dashboard uses HTTP `POST /api/recognize` ([#88](https://github.com/vachan18/aarvi-vision/issues/88)).
 - **Single process:** rate limits, the frame queue and caches are in memory, so run one Gunicorn worker.
 - **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle ([#70](https://github.com/vachan18/aarvi-vision/issues/70)).
@@ -445,7 +447,7 @@ Planned work, tracked on the [project board](https://github.com/users/vachan18/p
 |---|---|
 | **Assistive experience** ([#97](https://github.com/vachan18/aarvi-vision/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
 | **Recognition trust** ([#91](https://github.com/vachan18/aarvi-vision/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
-| **Privacy and security** | Encrypted history thumbnails (#81), scheduled retention (#82), stronger admin sessions (#80). |
+| **Privacy and security** | Encrypted history thumbnails (#81), stronger admin sessions (#80). |
 | **Reliability and performance** ([#83](https://github.com/vachan18/aarvi-vision/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
 | **Frontend and quality** ([#104](https://github.com/vachan18/aarvi-vision/issues/104), [#108](https://github.com/vachan18/aarvi-vision/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
 

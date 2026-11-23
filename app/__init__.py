@@ -15,6 +15,7 @@ from .security import (
     register_security_headers,
 )
 from .services.image_encryption_service import init_photo_encryption
+from .services.scheduler_service import start_maintenance_scheduler
 from .startup_checks import enforce_startup_policy
 
 
@@ -46,6 +47,9 @@ def create_app(config_object=Config) -> Flask:
     register_error_handlers(app)
     register_security_headers(app)
     register_cli(app)
+
+    # Hourly retention purge and unknown-cluster cleanup; one purger per database ([H8] #82).
+    start_maintenance_scheduler(app)
 
     return app
 

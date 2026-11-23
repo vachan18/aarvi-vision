@@ -146,7 +146,35 @@ class DiagnosticsService:
             "request_queue": (
                 cls._get_request_queue_telemetry()
             ),
+            "retention": cls._get_retention_status(),
         }
+
+    @classmethod
+    def _get_retention_status(cls) -> Dict[str, Any]:
+        """Scheduler state and pending retention work ([H8] Issue #82)."""
+        from app.services.retention_service import RetentionService
+        from app.services.scheduler_service import (
+            EXTENSION_KEY,
+            get_last_run_at,
+            purge_interval_seconds,
+        )
+
+        app = current_app._get_current_object()
+        scheduler = app.extensions.get(EXTENSION_KEY)
+        status: Dict[str, Any] = {
+            "scheduler_enabled": bool(app.config.get("RETENTION_SCHEDULER_ENABLED", True)),
+            "scheduler_running_in_this_process": bool(scheduler and scheduler.is_running),
+            "interval_seconds": purge_interval_seconds(app),
+            "history_retention_days": int(app.config.get("DATA_RETENTION_DAYS", 0) or 0),
+            "last_purge_at": None,
+            "expired_pending_count": None,
+        }
+        try:
+            status["last_purge_at"] = get_last_run_at(get_db())
+            status["expired_pending_count"] = len(RetentionService.get_expired_candidates())
+        except Exception:
+            current_app.logger.exception("Could not read retention status.")
+        return status
 
     @classmethod
     def _get_request_queue_telemetry(cls) -> Dict[str, Any]:

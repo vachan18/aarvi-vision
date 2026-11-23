@@ -16,7 +16,8 @@ from app.services.consent_service import ConsentService
 from app.services.face_detector import ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import get_face_recognizer
 from app.services.image_encryption_service import ImageEncryptionService
-from app.services.retention_service import RetentionService
+from app.services import retention_service
+from app.services.retention_service import RetentionService, to_storage_iso
 from app.validators import ValidationError
 
 log = logging.getLogger(__name__)
@@ -235,6 +236,11 @@ class PersonService:
         if len(photo_list) > 5:
             raise ValidationError("Maximum 5 photos allowed per person enrollment.")
 
+        # Validated before any photo is written: a malformed expiry is a 400, not a half-saved person.
+        expires_at_val = RetentionService.calculate_expiration(
+            is_guest=is_guest, expires_in_days=expires_in_days, expires_at=expires_at
+        )
+
         detector = get_face_detector() if require_face else None
         recognizer = get_face_recognizer() if require_face else None
         upload_dir = _get_upload_dir()
@@ -313,9 +319,6 @@ class PersonService:
             # Insert into database in a single transaction
             db = get_db()
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            expires_at_val = RetentionService.calculate_expiration(
-                is_guest=is_guest, expires_in_days=expires_in_days, expires_at=expires_at
-            )
             consent_rec = ConsentService.build_consent_record(client_ip=client_ip)
 
             cursor = db.execute(
@@ -590,42 +593,29 @@ class PersonService:
         return full_path, mime_type
 
     @staticmethod
-    def get_all_registered_embeddings() -> List[Dict[str, Any]]:
-        """Fetch all stored embeddings for recognition matching."""
-        db = get_db()
-        rows = db.execute(
-            """
-            SELECT fe.person_id, p.name, fe.embedding, fe.model_name, fe.model_version
-            FROM face_embeddings fe
-            JOIN persons p ON fe.person_id = p.id
-            """
-        ).fetchall()
-        results = []
-        for row in rows:
-            emb = np.frombuffer(row["embedding"], dtype=np.float32).reshape(1, 128)
-            results.append(
-                {
-                    "person_id": row["person_id"],
-                    "name": row["name"],
-                    "embedding": emb,
-                    "model_name": row["model_name"],
-                    "model_version": row["model_version"],
-                }
-            )
-        return results
+    def get_registered_identities_gallery(model_signature: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Fetch matchable identities and their embeddings grouped by person,
+        calculating the L2-normalized mean centroid for multi-photo matching.
 
-    @staticmethod
-    def get_registered_identities_gallery() -> List[Dict[str, Any]]:
-        """Fetch all registered persons and their embeddings grouped by identity,
-        calculating the L2-normalized mean centroid for multi-photo matching."""
+        Only identities whose consent has not expired, and only embeddings made by
+        the current model (``model_signature``), are matchable ([H8] #82). Expired
+        profiles stay excluded until the retention purge deletes them; embeddings
+        from another model stay excluded until they are re-indexed.
+        """
+        if model_signature is None:
+            model_signature = get_face_recognizer().get_model_signature()
+        now_iso = to_storage_iso(retention_service.utc_now())
         db = get_db()
         rows = db.execute(
             """
             SELECT fe.person_id, p.name, fe.embedding, fe.facial_image_id, fe.model_name
             FROM face_embeddings fe
             JOIN persons p ON fe.person_id = p.id
+            WHERE (p.expires_at IS NULL OR p.expires_at = '' OR p.expires_at > ?)
+              AND fe.model_signature = ?
             ORDER BY fe.person_id ASC, fe.id ASC
-            """
+            """,
+            (now_iso, model_signature),
         ).fetchall()
 
         grouped: Dict[int, Dict[str, Any]] = {}

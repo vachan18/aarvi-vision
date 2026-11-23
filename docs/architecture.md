@@ -109,6 +109,13 @@ graph TD
   - Operates completely independently from identity recognition.
 - **Recognition Orchestrator (`app/services/recognition_service.py`):**
   - Coordinates detection, gallery retrieval, identity matching, and expression analysis into a structured JSON payload with execution latency metrics.
+  - The gallery (`PersonService.get_registered_identities_gallery`) holds only matchable identities: profiles whose `expires_at` has not passed, and only embeddings whose `model_signature` equals the active model's. Embeddings from another model are never compared; Diagnostics counts them and offers *Re-index now* ([H8] #82).
+- **Retention and maintenance scheduler (`app/services/retention_service.py`, `app/services/scheduler_service.py`):**
+  - Each app process starts one daemon thread (`aarvi-maintenance`) that ticks every `RETENTION_PURGE_INTERVAL_SECONDS` (default 3600, minimum 60). Disabled under tests and with `RETENTION_SCHEDULER_ENABLED=0`.
+  - Every tick clears expired unknown-face clusters in that process's memory.
+  - The retention purge runs only in the process holding the `retention_purge` row in `scheduler_leases`. The row is claimed by one atomic upsert that succeeds only when it is free, expired, or already held by the caller; the holder renews it each tick, releases it on shutdown, and a crashed holder's lease expires after one interval plus 60 s. This works the same on Windows and Linux and needs no OS file lock.
+  - The purge is idempotent. For each expired profile it deletes the recognition history (including thumbnails), the person row (cascading to photos and embeddings) and the photo files; it then deletes history older than `DATA_RETENTION_DAYS`, and logs one `retention_purge` audit event with person IDs only.
+  - Expiry instants are stored as canonical UTC ISO-8601 (`2026-12-01T10:00:00+00:00`); caller input is normalised and invalid input is a 400, so SQL string comparison is chronological.
 
 ---
 

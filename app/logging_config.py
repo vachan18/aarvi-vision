@@ -70,7 +70,7 @@ class JSONLogFormatter(logging.Formatter):
             payload["remote_addr"] = request.remote_addr
 
         # Pull any explicitly attached extras
-        for extra_key in ("correlation_id", "status_code", "duration_ms", "face_count", "client_ip", "event_type"):
+        for extra_key in ("correlation_id", "status_code", "duration_ms", "face_count", "client_ip", "event_type", "audit"):
             if hasattr(record, extra_key):
                 payload[extra_key] = getattr(record, extra_key)
 
