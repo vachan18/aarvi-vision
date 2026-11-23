@@ -56,7 +56,24 @@
   const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
   let personIdToDelete = null;
 
-  let replacePreviewUrl = null;
+  // The file whose preview is being shown, so a stale read is ignored.
+  let replacePreviewFile = null;
+
+  // Previews use data: URLs, not blob: URLs: the CSP's img-src allows only
+  // 'self' and data: (#168).
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        if (typeof reader.result === 'string') resolve(reader.result);
+        else reject(new Error('The photo could not be read.'));
+      };
+      reader.onerror = function () {
+        reject(reader.error || new Error('The photo could not be read.'));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   // Feedback banners
   function clearFeedback() {
@@ -549,10 +566,7 @@
 
   // Replace Photo Handlers
   function resetReplaceFileInput() {
-    if (replacePreviewUrl) {
-      URL.revokeObjectURL(replacePreviewUrl);
-      replacePreviewUrl = null;
-    }
+    replacePreviewFile = null;
     replaceFileInput.value = '';
     replaceFilename.textContent = 'No file selected';
     replaceImagePreview.src = '';
@@ -576,10 +590,16 @@
     replaceFilename.textContent = file.name;
     replacePreviewMeta.textContent = `Size: ${(file.size / 1024).toFixed(1)} KB`;
 
-    if (replacePreviewUrl) URL.revokeObjectURL(replacePreviewUrl);
-    replacePreviewUrl = URL.createObjectURL(file);
-    replaceImagePreview.src = replacePreviewUrl;
-    replacePreviewContainer.hidden = false;
+    replacePreviewFile = file;
+    replaceImagePreview.src = '';
+    replacePreviewContainer.hidden = true;
+    readFileAsDataUrl(file).then(function (dataUrl) {
+      if (replacePreviewFile !== file) return;
+      replaceImagePreview.src = dataUrl;
+      replacePreviewContainer.hidden = false;
+    }).catch(function () {
+      // The file can still be uploaded; only the preview is unavailable.
+    });
   });
 
   replaceForm.addEventListener('submit', async function (e) {
