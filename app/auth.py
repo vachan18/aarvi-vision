@@ -1,113 +1,276 @@
-"""API Key & Session-Based Access Control ([D7] Issue #48, [E5] Issue #57).
+"""API key and admin session access control ([D7] #48, [E5] #57, [H6] #80).
 
-Provides optional API key verification for remote endpoints, plus
-session-based admin passcode authentication for destructive operations
-while maintaining frictionless local plug-and-play access by default.
+Two credentials, both optional (open mode when unset):
+
+* ``API_KEY`` guards every ``/api`` route. Scripts send it as ``X-API-Key`` or
+  ``Authorization: Bearer``. Browsers sign in once with ``POST /api/auth/key``
+  and then rely on the session cookie (``EventSource`` sends it too). It is
+  never read from a query string or a script-readable cookie.
+* ``ADMIN_PASSCODE`` (a Werkzeug hash) guards writes and bulk exports. Browsers
+  sign in with ``POST /api/auth/login``. Scripts can use the cookie jar, or an
+  ``X-Admin-Token`` when ``ADMIN_TOKEN_HEADER_ENABLED`` is on.
+
+Sessions live in Flask's signed, HttpOnly cookie, so they survive restarts and
+work across workers. Each grant records its scope's ``auth_state`` epoch (in the
+database) and a fingerprint of the secret it was issued for. Logging out bumps
+the epoch and changing the secret changes the fingerprint; either one revokes
+every outstanding session for that scope.
 """
 import functools
+import hashlib
 import hmac
-import secrets
 import time
-from typing import Dict, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Optional
 
-from flask import Flask, current_app, jsonify, request
+from flask import Flask, current_app, jsonify, request, session
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .startup_checks import is_password_hash
 
-# In-memory store: token -> expiration timestamp
-_active_admin_sessions: Dict[str, float] = {}
+ADMIN_SCOPE = "admin"
+API_SCOPE = "api"
+AUTH_SCOPES = (ADMIN_SCOPE, API_SCOPE)
+
+SESSION_COOKIE_NAME = "aarvi_session"
+# Cookie used by the pre-#80 in-memory sessions; cleared on logout.
+LEGACY_ADMIN_COOKIE = "admin_session"
+
+_SESSION_KEY = "auth"
+_TOKEN_SALT = "aarvi-admin-token"
+MIN_SESSION_TTL_SECONDS = 60
+
+
+def _now() -> float:
+    return time.time()
+
+
+def _fingerprint(app: Flask, value: Optional[str]) -> Optional[str]:
+    """Keyed digest of a secret: identifies which secret a grant was issued for."""
+    if not value:
+        return None
+    key = str(app.config["SECRET_KEY"]).encode()
+    return hmac.new(key, f"aarvi-auth:{value}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def configure_auth(app: Flask) -> None:
+    """Session cookie flags, secret fingerprints and the hashed admin passcode.
+
+    Runs after ``enforce_startup_policy`` (which guarantees SECRET_KEY and
+    rejects a plaintext passcode in production).
+    """
+    config = app.config
+    ttl = max(MIN_SESSION_TTL_SECONDS, int(config.get("ADMIN_SESSION_TTL_SECONDS") or 86400))
+    config["ADMIN_SESSION_TTL_SECONDS"] = ttl
+    config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=ttl)
+    config["SESSION_COOKIE_NAME"] = SESSION_COOKIE_NAME
+    config["SESSION_COOKIE_HTTPONLY"] = True
+    config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    secure = config.get("SESSION_COOKIE_SECURE")
+    if secure is None:
+        secure = str(config.get("APP_ENV") or "").strip().lower() == "production"
+    config["SESSION_COOKIE_SECURE"] = bool(secure)
+
+    passcode = config.get("ADMIN_PASSCODE")
+    # Fingerprint the configured value (before any hashing below), so restarts
+    # and other workers agree and only a real passcode change revokes sessions.
+    config["ADMIN_PASSCODE_FINGERPRINT"] = _fingerprint(app, passcode)
+    config["API_KEY_FINGERPRINT"] = _fingerprint(app, config.get("API_KEY"))
+    if passcode and not is_password_hash(passcode):
+        # Development only (production refuses plaintext at startup): keep just
+        # a hash in memory so there is a single, hash-based check.
+        config["ADMIN_PASSCODE"] = generate_password_hash(passcode)
+        if not config.get("TESTING"):
+            app.logger.warning(
+                "ADMIN_PASSCODE is plaintext. It was hashed in memory for this run; "
+                "store a hash instead (flask --app run hash-passcode)."
+            )
+
+
+# ---- Session epochs (auth_state table, migration 8) --------------------------
+
+def get_auth_epoch(conn, scope: str) -> int:
+    row = conn.execute("SELECT epoch FROM auth_state WHERE scope = ?", (scope,)).fetchone()
+    return int(row[0]) if row else 0
+
+
+def bump_auth_epoch(conn, scope: str) -> int:
+    """Revoke every session and token of ``scope``. Returns the new epoch."""
+    conn.execute(
+        """
+        INSERT INTO auth_state (scope, epoch, updated_at) VALUES (?, 1, ?)
+        ON CONFLICT(scope) DO UPDATE SET epoch = epoch + 1, updated_at = excluded.updated_at
+        """,
+        (scope, datetime.now(timezone.utc).isoformat()),
+    )
+    conn.commit()
+    return get_auth_epoch(conn, scope)
+
+
+def _current_epoch(scope: str) -> int:
+    from .db import get_db
+
+    return get_auth_epoch(get_db(), scope)
+
+
+def _scope_fingerprint(scope: str) -> Optional[str]:
+    key = "ADMIN_PASSCODE_FINGERPRINT" if scope == ADMIN_SCOPE else "API_KEY_FINGERPRINT"
+    return current_app.config.get(key)
+
+
+def _grant_is_valid(scope: str, grant) -> bool:
+    if not isinstance(grant, dict):
+        return False
+    expected_fp = _scope_fingerprint(scope)
+    if not expected_fp or not hmac.compare_digest(str(grant.get("fp", "")), expected_fp):
+        return False
+    exp = grant.get("exp")
+    if not isinstance(exp, (int, float)) or _now() >= exp:
+        return False
+    return grant.get("epoch") == _current_epoch(scope)
+
+
+# ---- Session grants ----------------------------------------------------------
+
+def has_session(scope: str) -> bool:
+    """True when the signed session cookie holds a live grant for ``scope``."""
+    grants = session.get(_SESSION_KEY)
+    return isinstance(grants, dict) and _grant_is_valid(scope, grants.get(scope))
+
+
+def start_session(scope: str) -> None:
+    """Grant ``scope`` in the session cookie. Call only after verifying the secret."""
+    grants = session.get(_SESSION_KEY)
+    grants = dict(grants) if isinstance(grants, dict) else {}
+    # A fresh session on every sign-in, so a planted cookie cannot be upgraded.
+    session.clear()
+    now = int(_now())
+    grants[scope] = {
+        "iat": now,
+        "exp": now + int(current_app.config["ADMIN_SESSION_TTL_SECONDS"]),
+        "epoch": _current_epoch(scope),
+        "fp": _scope_fingerprint(scope),
+    }
+    session[_SESSION_KEY] = {s: g for s, g in grants.items() if s == scope or _grant_is_valid(s, g)}
+    session.permanent = True
+
+
+def end_session(scope: str, revoke_everywhere: bool) -> None:
+    """Drop ``scope`` from this session; with ``revoke_everywhere``, from all of them."""
+    from .db import get_db
+
+    if revoke_everywhere:
+        bump_auth_epoch(get_db(), scope)
+    grants = session.get(_SESSION_KEY)
+    if isinstance(grants, dict) and scope in grants:
+        grants = {s: g for s, g in grants.items() if s != scope}
+        if grants:
+            session[_SESSION_KEY] = grants
+        else:
+            session.pop(_SESSION_KEY, None)
+
+
+# ---- Credentials -------------------------------------------------------------
+
+def verify_admin_passcode(passcode: str) -> bool:
+    """Check ``passcode`` against the configured hash (the hash itself never works)."""
+    expected = current_app.config.get("ADMIN_PASSCODE")
+    if not expected or not passcode:
+        return False
+    try:
+        return check_password_hash(expected, str(passcode))
+    except (TypeError, ValueError):
+        return False
+
+
+def _secrets_equal(provided: str, expected: str) -> bool:
+    # Bytes, so a non-ASCII value is a mismatch rather than a TypeError.
+    return hmac.compare_digest(str(provided).encode(), str(expected).encode())
+
+
+def verify_api_key(provided: str) -> bool:
+    expected = current_app.config.get("API_KEY")
+    return bool(expected and provided) and _secrets_equal(provided, expected)
+
+
+def _token_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt=_TOKEN_SALT)
+
+
+def admin_token_header_enabled() -> bool:
+    return bool(current_app.config.get("ADMIN_TOKEN_HEADER_ENABLED"))
+
+
+def issue_admin_token() -> str:
+    """Signed admin token for non-browser clients, bound to the current epoch."""
+    return _token_serializer().dumps(
+        {"epoch": _current_epoch(ADMIN_SCOPE), "fp": _scope_fingerprint(ADMIN_SCOPE)}
+    )
+
+
+def _admin_token_is_valid(token: str) -> bool:
+    try:
+        data = _token_serializer().loads(
+            token, max_age=int(current_app.config["ADMIN_SESSION_TTL_SECONDS"])
+        )
+    except BadSignature:  # includes SignatureExpired
+        return False
+    expected_fp = _scope_fingerprint(ADMIN_SCOPE)
+    return (
+        isinstance(data, dict)
+        and bool(expected_fp)
+        and hmac.compare_digest(str(data.get("fp", "")), expected_fp)
+        and data.get("epoch") == _current_epoch(ADMIN_SCOPE)
+    )
+
+
+def has_admin_credential() -> bool:
+    """A real admin session or token (never true merely because admin mode is open)."""
+    if not current_app.config.get("ADMIN_PASSCODE"):
+        return False
+    if has_session(ADMIN_SCOPE):
+        return True
+    if admin_token_header_enabled():
+        token = request.headers.get("X-Admin-Token")
+        if token:
+            return _admin_token_is_valid(token)
+    return False
+
+
+def _api_key_from_headers() -> Optional[str]:
+    provided = request.headers.get("X-API-Key")
+    if not provided:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            provided = auth_header[7:].strip()
+    return provided or None
+
+
+def has_api_session() -> bool:
+    return has_session(API_SCOPE) or has_admin_credential()
 
 
 def is_authenticated() -> bool:
-    """Check if the current request is authenticated against Config.API_KEY."""
-    expected_key = current_app.config.get("API_KEY")
-    # Open mode: if no API key is set, all requests are permitted
-    if not expected_key:
+    """Whether the request may use the API (always, when API_KEY is unset).
+
+    Accepts the key in ``X-API-Key`` / ``Authorization: Bearer``, or a signed
+    session granted by the key sign-in or by an admin sign-in. Never reads the
+    key from the query string or a cookie value ([H6] #80).
+    """
+    if not current_app.config.get("API_KEY"):
         return True
-
-    # 1. Check X-API-Key header
-    provided_key = request.headers.get("X-API-Key")
-
-    # 2. Check Authorization: Bearer <token>
-    if not provided_key:
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            provided_key = auth_header[7:].strip()
-
-    # 3. Check query param ?api_key= (useful for SSE EventSource / media streams)
-    if not provided_key:
-        provided_key = request.args.get("api_key")
-
-    # 4. Check cookie (useful for browser sessions)
-    if not provided_key:
-        provided_key = request.cookies.get("api_key")
-
-    if not provided_key:
-        return False
-
-    return hmac.compare_digest(provided_key, expected_key)
-
-
-def create_admin_session(passcode: str, ttl_seconds: float = 86400.0) -> Optional[str]:
-    """Validate admin passcode and issue a secure session token ([E5] Issue #57)."""
-    expected = current_app.config.get("ADMIN_PASSCODE")
-    if not expected:
-        return None
-
-    from werkzeug.security import check_password_hash
-
-    if is_password_hash(expected):
-        # Hashed passcode (required in production, [H4] #78): verify against the
-        # hash only, so the hash string itself never works as a passcode.
-        try:
-            valid = check_password_hash(expected, passcode)
-        except Exception:
-            valid = False
-    else:
-        # Plaintext passcode (development only).
-        try:
-            valid = hmac.compare_digest(str(passcode), str(expected))
-        except Exception:
-            valid = False
-
-    if not valid:
-        return None
-
-    token = secrets.token_hex(32)
-    _active_admin_sessions[token] = time.time() + ttl_seconds
-    return token
-
-
-def revoke_admin_session(token: str) -> None:
-    """Revoke an active admin session token."""
-    _active_admin_sessions.pop(token, None)
+    provided = _api_key_from_headers()
+    if provided:
+        return verify_api_key(provided)
+    return has_api_session()
 
 
 def is_admin_authenticated() -> bool:
     """Check if caller holds an active admin session or if admin mode is open."""
-    expected = current_app.config.get("ADMIN_PASSCODE")
-    if not expected:
-        # Open mode: no admin protection configured
-        return True
-
-    token = (
-        request.cookies.get("admin_session")
-        or request.headers.get("X-Admin-Token")
-    )
-    if not token:
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:].strip()
-
-    if not token or token not in _active_admin_sessions:
-        return False
-
-    exp = _active_admin_sessions[token]
-    if time.time() > exp:
-        _active_admin_sessions.pop(token, None)
-        return False
-
-    return True
+    if not current_app.config.get("ADMIN_PASSCODE"):
+        return True  # Open mode: no admin protection configured
+    return has_admin_credential()
 
 
 def admin_required(fn):
@@ -156,6 +319,8 @@ ADMIN_EXEMPT_ENDPOINTS = frozenset(
     {
         "api.admin_login",
         "api.admin_logout",
+        "api.api_key_login",
+        "api.api_key_logout",
         "api.recognize",
     }
 )
@@ -193,8 +358,23 @@ def find_admin_policy_violations(app: Flask) -> list:
     return violations
 
 
+# Reachable without the API key: status probes and the sign-in/out endpoints.
+API_KEY_EXEMPT_PATHS = frozenset(
+    {
+        "/api/auth/verify",
+        "/api/auth/login",
+        "/api/auth/logout",
+        "/api/auth/status",
+        "/api/auth/key",
+        "/api/auth/key/logout",
+        "/api/health",
+    }
+)
+
+
 def register_api_auth(app: Flask) -> None:
     """Register before_request hook to enforce API key when configured."""
+    configure_auth(app)
 
     @app.before_request
     def check_api_authentication():
@@ -206,13 +386,7 @@ def register_api_auth(app: Flask) -> None:
         if request.method == "OPTIONS":
             return None
 
-        # Exclude public status, health, and login endpoints
-        if request.path in (
-            "/api/auth/verify",
-            "/api/auth/login",
-            "/api/auth/status",
-            "/api/health",
-        ):
+        if request.path in API_KEY_EXEMPT_PATHS:
             return None
 
         if not is_authenticated():
@@ -222,6 +396,8 @@ def register_api_auth(app: Flask) -> None:
                         "status": "error",
                         "error": {
                             "code": 401,
+                            # Lets the web UI open the API-key prompt ([H6] #80).
+                            "reason": "api_key_required",
                             "message": "Unauthorized. A valid API key is required to access this endpoint.",
                         },
                     }

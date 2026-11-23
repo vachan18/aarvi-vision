@@ -17,7 +17,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app
-from app.auth import create_admin_session, revoke_admin_session
+from app.auth import verify_admin_passcode
 from app.config import TestingConfig
 from app.services.consent_service import ConsentService
 from app.services.image_encryption_service import MAGIC_HEADER, ImageEncryptionService
@@ -407,8 +407,8 @@ def test_e5_admin_login_logout_flow(protected_client, dummy_face_jpeg):
     assert good_login.status_code == 200
     login_data = good_login.get_json()
     assert login_data["status"] == "ok"
-    token = login_data["token"]
-    assert len(token) == 64
+    # The session lives only in the HttpOnly cookie, never in the body ([H6] #80).
+    assert "token" not in login_data
 
     # Check status is now authenticated
     status_resp = protected_client.get("/api/auth/status")
@@ -444,11 +444,7 @@ def test_e5_hashed_passcode_support(tmp_path):
     app = create_app(HashedTestingConfig)
 
     with app.app_context():
-        # Valid passcode matching hash
-        token = create_admin_session("securepass99")
-        assert token is not None
-        revoke_admin_session(token)
-
-        # Invalid passcode
-        bad = create_admin_session("wrongpass")
-        assert bad is None
+        assert verify_admin_passcode("securepass99") is True
+        assert verify_admin_passcode("wrongpass") is False
+        # The hash string itself is never accepted as the passcode.
+        assert verify_admin_passcode(hashed) is False
