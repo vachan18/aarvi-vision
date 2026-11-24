@@ -1,7 +1,6 @@
 """JSON API endpoints for health check, person registration, and real-time face recognition."""
 import base64
 import io
-import platform
 from datetime import datetime, timezone
 
 import cv2
@@ -27,6 +26,7 @@ from app.auth import (
     admin_exempt,
     admin_required,
     admin_token_header_enabled,
+    audit_event,
     end_session,
     has_admin_credential,
     has_api_session,
@@ -85,7 +85,6 @@ def health():
             "version": current_app.config["APP_VERSION"],
             "phase": current_app.config["PHASE"],
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "python": platform.python_version(),
             "capabilities": {
                 "camera_preview": True,
                 "face_detection": True,
@@ -217,7 +216,7 @@ def create_person():
         current_app.logger.exception("Unexpected error during person creation.")
         return _error_response("Could not save person profile. Please try again.", 500)
 
-    get_event_bus().publish("person_created", {"person_id": person["id"], "name": person["name"]})
+    get_event_bus().publish("person_created", {"person_id": person["id"]})  # ids only, never names (#116)
 
     return (
         jsonify({"status": "ok", "message": "Person registered successfully.", "person": person}),
@@ -663,7 +662,8 @@ def import_database():
         if len(raw_bytes) > max_backup_bytes:
             return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
         mode = request.form.get("mode", "restore")
-        result = BackupService.import_backup(raw_bytes, mode=mode)
+        allow_unsigned = request.form.get("allow_unsigned", "").strip().lower() in {"1", "true", "yes", "on"}
+        result = BackupService.import_backup(raw_bytes, mode=mode, allow_unsigned=allow_unsigned)
         _publish_database_updated("backup_restored", count=result.get("persons_restored", 0))
         return jsonify(result), 200
     except ValidationError as exc:
@@ -681,6 +681,11 @@ def get_diagnostics():
     try:
         from app.services.diagnostics_service import DiagnosticsService
         stats = DiagnosticsService.get_system_diagnostics()
+        if not is_admin_authenticated():
+            # Runtime versions help an attacker pick exploits: admins only (#116).
+            env = stats.get("environment") or {}
+            for key in ("python", "opencv", "os", "architecture"):
+                env.pop(key, None)
         return jsonify(stats), 200
     except Exception:
         current_app.logger.exception("Error gathering diagnostics telemetry.")
@@ -731,6 +736,15 @@ def batch_register_people():
     if request.content_length and request.content_length > max_zip_size:
         return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
 
+    # The operator confirms that every person in the archive consented ([N1] #116);
+    # each new profile then gets the same consent record as POST /api/persons.
+    try:
+        validate_consent(request.form.get("consent"))
+    except ValidationError:
+        return _error_response(
+            "Confirm that every person in the archive has consented to having their face stored.", 400
+        )
+
     require_face = request.form.get("require_face", "true").lower() != "false"
     if request.args.get("require_face"):
         require_face = request.args.get("require_face", "true").lower() != "false"
@@ -740,7 +754,7 @@ def batch_register_people():
         zip_bytes = file_storage.read(max_zip_size + 1024)
         if len(zip_bytes) > max_zip_size:
             return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
-        summary = process_batch_zip(zip_bytes, require_face=require_face)
+        summary = process_batch_zip(zip_bytes, require_face=require_face, client_ip=get_client_identifier())
         counts = summary.get("summary", {})
         created = counts.get("persons_created", 0)
         updated = counts.get("persons_updated", 0)
@@ -757,8 +771,13 @@ def batch_register_people():
 # ---- Unknown Face Grouping & Enrollment Suggestions ([C14] Issue #39) -------
 
 @api_bp.get("/suggestions/unknown")
+@admin_required
 def get_unknown_suggestions():
-    """List recurring unknown face clusters recommended for enrollment."""
+    """List recurring unknown face clusters recommended for enrollment.
+
+    Admin only ([N1] #116): each suggestion carries a face crop of someone who
+    has not consented to anything, so an API-key kiosk must not read it.
+    """
     from app.services.unknown_face_service import get_unknown_tracker
     tracker = get_unknown_tracker()
     suggestions = tracker.get_suggestions()
@@ -786,7 +805,7 @@ def enroll_unknown_suggestion(cluster_id: str):
     require_face = request.args.get("require_face", "true").lower() != "false"
     try:
         person = tracker.enroll_suggestion(cluster_id, name, require_face=require_face)
-        get_event_bus().publish("person_created", {"person_id": person["id"], "name": person["name"]})
+        get_event_bus().publish("person_created", {"person_id": person["id"]})  # ids only, never names (#116)
         return jsonify({
             "status": "ok",
             "message": f"Successfully enrolled {person['name']}.",
@@ -999,11 +1018,14 @@ def admin_login():
 
     result = _guarded_sign_in("", lambda: verify_admin_passcode(passcode))
     if result is False:
+        audit_event("admin_login", "failure")
         return _error_response("Invalid admin passcode.", 401)
     if result is not True:
+        audit_event("admin_login", "locked_out")
         return result  # 429 lockout
 
     start_session(ADMIN_SCOPE)
+    audit_event("admin_login", "success")
     body = {"status": "ok", "message": "Admin authenticated successfully."}
     wants_token = request.is_json and (request.get_json(silent=True) or {}).get("issue_token") is True
     if wants_token and admin_token_header_enabled():
@@ -1022,7 +1044,9 @@ def admin_logout():
     session and token (logout everywhere). Anyone else only clears their own
     cookie, so an anonymous request cannot sign other people out.
     """
-    end_session(ADMIN_SCOPE, revoke_everywhere=has_admin_credential())
+    revoke = has_admin_credential()
+    end_session(ADMIN_SCOPE, revoke_everywhere=revoke)
+    audit_event("admin_logout", "success", revoked_all_sessions=revoke)
     resp = jsonify({"status": "ok", "message": "Logged out successfully."})
     resp.delete_cookie(LEGACY_ADMIN_COOKIE)
     return resp, 200
@@ -1045,11 +1069,14 @@ def api_key_login():
 
     result = _guarded_sign_in("api_key:", lambda: verify_api_key(provided))
     if result is False:
+        audit_event("api_key_login", "failure")
         return _error_response("Invalid API key.", 401)
     if result is not True:
+        audit_event("api_key_login", "locked_out")
         return result  # 429 lockout
 
     start_session(API_SCOPE)
+    audit_event("api_key_login", "success")
     return jsonify({"status": "ok", "message": "API key accepted."}), 200
 
 

@@ -225,6 +225,7 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `RECOGNITION_LOG_ENABLED` / `RECOGNITION_LOG_DEBOUNCE_SECONDS` | `1` / `60` | History logging and repeat suppression. |
 | `HISTORY_THUMBNAILS` | `known_only` | Which history events keep an encrypted face thumbnail: `all`, `known_only` (unknown people's faces are not kept) or `off`. Any other value stops startup. |
 | `MAX_IMAGE_SIZE_BYTES` | 10 MB | Upload size limit. |
+| `BACKUP_MAX_UNCOMPRESSED_BYTES` / `BACKUP_MAX_ENTRIES` | 512 MB / `20000` | A backup import is refused if the ZIP would expand past these limits. |
 | `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. Browsers sign in once with the key and then use the session cookie. Never accepted in the URL. |
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash (`flask --app run hash-passcode`). |
 | `ADMIN_SESSION_TTL_SECONDS` | `86400` | How long an admin or API-key sign-in lasts (minimum 60). See [Sessions](docs/admin-access-policy.md#sessions). |
@@ -240,6 +241,8 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `LOGIN_GLOBAL_FAILURE_LIMIT`, `LOGIN_GLOBAL_WINDOW_SECONDS` | `100`, `600` | 100 failed logins from all IPs within 10 min pause every login (30 s, doubling on repeats). |
 | `LOG_LEVEL` | `INFO` | Minimum log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`). An unknown name falls back to `INFO`. |
 | `LOG_FORMAT` | `json` | Each log record is written once, to stdout. `json` writes one JSON object per line; `text` writes one readable line, for local development. Both include the request's correlation id and redact face data. Any other value stops the app. |
+| `LOG_CLIENT_IP` | `hashed` | Client address in JSON request logs: `hashed` (a pseudonym keyed with `SECRET_KEY`), `raw` (the IP, only while checking `TRUSTED_PROXY_COUNT`) or `off`. Any other value stops the app. |
+| `HSTS_MAX_AGE` | `31536000` | `Strict-Transport-Security` max-age on HTTPS responses. `0` disables it. |
 | `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
 | `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams; keep it below Gunicorn `--threads`. `0` disables the cap. |
 | `SSE_STREAM_MAX_SECONDS` / `SSE_HEARTBEAT_SECONDS` / `SSE_RETRY_MS` | `300` / `15` / `5000` | Stream lifetime, keep-alive interval, browser reconnect delay. |
@@ -355,19 +358,22 @@ Runtime data (the SQLite database and face photos) lives in `data/`, which is gi
 AARVI handles biometric data, so privacy is a design requirement, not an option.
 
 - **Where processing happens:** the browser sends camera frames to the AARVI server you run, and detection, recognition and expression analysis happen there. Frames, embeddings and announcements are not sent to any third-party service. (The web UI loads its font from Google Fonts.) If you deploy AARVI to a cloud host, that host is where processing happens.
-- **Consent:** a profile cannot be created without explicit consent, and the consent record is stored with it.
-- **Photos:** face photos are stored outside the web root, served only through the API with `Cache-Control: private, no-store`, and encrypted at rest with AES-256-GCM. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`. **Back it up** ([docs/photo-encryption.md](docs/photo-encryption.md)).
+- **Consent:** a profile cannot be created without explicit consent, and the consent record is stored with it. Batch registration asks the admin to confirm consent for everyone in the archive. Registering from an unknown-face suggestion does not yet enforce consent on the server ([#162](https://github.com/vachan18/aarvi-vision/issues/162)).
+- **Photos:** face photos are stored outside the web root, served only through the API with `Cache-Control: private, no-store`, and encrypted at rest with AES-256-GCM. EXIF/GPS and other metadata are removed on upload. The key comes from `ENCRYPTION_KEY` or is generated once in `data/.encryption_key`. **Back it up** ([docs/photo-encryption.md](docs/photo-encryption.md)).
 - **History thumbnails:** the small face crop saved with a history event is encrypted with the same key and served by `GET /api/history/<id>/thumbnail`. By default (`HISTORY_THUMBNAILS=known_only`) events for unknown people are logged without a thumbnail. On the first start after upgrading, older plaintext thumbnails are encrypted, those the setting does not keep are deleted, and the database file is compacted so no plaintext copy remains (#81).
 - **Deletion:** deleting a person removes their database rows, embeddings and photo files.
 - **Expiry and retention:** a profile past its expiry date (guests default to 30 days) is no longer recognised from that moment. A purge runs automatically every hour (`RETENTION_PURGE_INTERVAL_SECONDS`) and deletes the profile, its photos, embeddings and recognition history. It also deletes history older than `DATA_RETENTION_DAYS`. Each run writes one structured audit log event (`event_type: retention_purge`, person IDs only). Admins can also run it on demand with `POST /api/retention/purge` (`?dry_run=true` to preview). If several app processes share a database, a lease row in that database ensures only one of them purges (#82).
 - **Model versions:** face data is only matched against data made by the same recognition model. After a model change, older face data is skipped until an admin re-indexes it from Diagnostics (#82).
-- **Logs:** structured logs redact embeddings, image data and credentials (API key, passcode, tokens, session cookies) (#80).
+- **Logs:** structured logs redact embeddings, image data and credentials (API key, passcode, tokens, session cookies) (#80). Client IPs are logged as a keyed pseudonym (`LOG_CLIENT_IP`), and live events and logs carry person ids, not names (#116).
+- **Audit trail:** every admin sign-in, sign-out, change, refused change and bulk download writes one `event_type: admin_action` log record with its outcome and target ids (#116). See [Audit trail](docs/admin-access-policy.md#audit-trail).
+- **Backups:** the manifest is signed with a key derived from the photo key and lists a hash of every file, so an edited backup is refused. The ZIP itself is not encrypted, so store it encrypted and off the host ([docs/photo-encryption.md](docs/photo-encryption.md)).
 - **Access control:** an optional `API_KEY` protects the API. `ADMIN_PASSCODE` protects every action that changes or bulk-exports data ([docs/admin-access-policy.md](docs/admin-access-policy.md)). Live recognition stays open.
 - **Sessions:** sign-ins live in a signed, HttpOnly, `SameSite=Lax` cookie (`Secure` in production). They survive restarts and work across workers; logging out, or changing the passcode or key, ends every session on every device (#80). See [Sessions](docs/admin-access-policy.md#sessions).
 - **Login brute-force protection:** `POST /api/auth/login` allows 10 attempts per minute per client, plus an exponential lockout after repeated failures and a global pause during a distributed attack. The client IP comes only from the socket or from declared proxies (`TRUSTED_PROXY_COUNT`), so rotating `X-Forwarded-For` does not reset the limits (#79).
-- **Hardening:** same-origin API by default, a strict Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload checks and parameterised SQL.
+- **Hardening:** same-origin API by default, a strict Content-Security-Policy, HSTS on HTTPS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload checks and parameterised SQL.
 - **Not a surveillance tool:** AARVI does not catalogue or track unregistered people. Unknown-face grouping only suggests registration, which still needs consent.
 - **Honest output:** expression labels are estimates, not statements about how someone feels. Blink detection is not liveness detection and must not be used for anti-spoofing.
+- **Threat model and reporting:** the assets, trust boundaries and every known threat, with its mitigation or accepted risk, are in [docs/threat-model.md](docs/threat-model.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), never in a public issue.
 
 ### Known limitations
 
@@ -377,6 +383,8 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 - **Blink thresholds are heuristics** and have not been evaluated on representative webcam video.
 
 ## 12. Deployment
+
+Before exposing AARVI beyond `localhost`, work through the **[production hardening checklist](docs/threat-model.md#6-production-hardening-checklist)**: secrets, `API_KEY`, TLS, proxy count, persistent data, backups and a separate backup of the encryption key.
 
 ### Production mode
 
@@ -436,7 +444,7 @@ Set it to the exact number of proxies. Neither direction is safe:
 - **Too high:** clients can choose their own IP again.
 - **Too low:** every client shares the proxy's address. One attacker can then trigger the login lockout for everyone, the admin included.
 
-`render.yaml` sets `2`. On Render, requests pass through Cloudflare, which appends the client IP, and then Render's proxy, which appends the Cloudflare edge IP. The header arrives as `client, cloudflare-edge`. This is based on community reports, not official Render documentation, so confirm it after deploying. Send one request from a known IP and check the `remote_addr` in the request log:
+`render.yaml` sets `2`. On Render, requests pass through Cloudflare, which appends the client IP, and then Render's proxy, which appends the Cloudflare edge IP. The header arrives as `client, cloudflare-edge`. This is based on community reports, not official Render documentation, so confirm it after deploying. Request logs show a pseudonym instead of the IP by default, so set `LOG_CLIENT_IP=raw` for the check. Send one request from a known IP, check the `remote_addr` in the request log, then set `LOG_CLIENT_IP` back to `hashed`:
 
 - your IP: the count is correct
 - a Cloudflare address (for example `104.x` or `172.64–71.x`): the count is too low
@@ -454,7 +462,7 @@ Planned work, tracked on the [project board](https://github.com/users/vachan18/p
 |---|---|
 | **Assistive experience** ([#97](https://github.com/vachan18/aarvi-vision/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
 | **Recognition trust** ([#91](https://github.com/vachan18/aarvi-vision/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
-| **Privacy and security** | Stronger admin sessions (#80). |
+| **Privacy and security** ([#74](https://github.com/vachan18/aarvi-vision/issues/74)) | Encrypted face embeddings and backups (#145), API-key protection for profile pages (#147), server-side consent for suggestion enrolment (#162). Open threats are listed in [docs/threat-model.md](docs/threat-model.md). |
 | **Reliability and performance** ([#83](https://github.com/vachan18/aarvi-vision/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
 | **Frontend and quality** ([#104](https://github.com/vachan18/aarvi-vision/issues/104), [#108](https://github.com/vachan18/aarvi-vision/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
 
@@ -485,7 +493,9 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs lint, the agent-rule link check, 
 | [docs/architecture.md](docs/architecture.md) | Components, data flow, API details |
 | [docs/adr/0001-sse-concurrency-model.md](docs/adr/0001-sse-concurrency-model.md) | Live-event stream concurrency decision |
 | [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) | Benchmarks, threshold analysis, accessibility audit |
-| [docs/admin-access-policy.md](docs/admin-access-policy.md) | Admin-protected endpoints and rate limits |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability, supported versions, response targets |
+| [docs/threat-model.md](docs/threat-model.md) | Biometric threat model (STRIDE) and the production hardening checklist |
+| [docs/admin-access-policy.md](docs/admin-access-policy.md) | Admin-protected endpoints, rate limits and the audit trail |
 | [docs/photo-encryption.md](docs/photo-encryption.md) | Photo key sources, backup, rotation, migration |
 | [docs/eye-blink-detection.md](docs/eye-blink-detection.md) | Optional blink detection and its privacy rules |
 | [docs/branding/AARVI_Brand_Guidelines.md](docs/branding/AARVI_Brand_Guidelines.md) | AARVI name, voice, logo, colours and accessibility rules |

@@ -31,6 +31,7 @@ NEWLY_GUARDED_ROUTES = [
     ("GET", "/api/history/export", {}),
     ("GET", "/api/analytics/presence/export", {}),
     ("POST", "/api/suggestions/unknown/no-such-cluster/dismiss", {}),
+    ("GET", "/api/suggestions/unknown", {}),  # [N1] #116
     ("POST", "/api/diagnostics/clear-cache", {}),
     ("GET", "/api/benchmark?iterations=1", {}),
     ("POST", "/api/benchmark?iterations=1", {}),

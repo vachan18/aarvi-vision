@@ -6,6 +6,8 @@ sensitive biometric data redaction, and configurable log levels.
 Every record is written exactly once, to stdout, by a single handler on the
 ``app`` logger ([I7] Issue #90). Flask's own text handler is removed.
 """
+import hashlib
+import hmac
 import json
 import logging
 import re
@@ -14,7 +16,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from flask import Flask, g, has_request_context, request
+from flask import Flask, current_app, g, has_request_context, request
 from flask.logging import default_handler
 
 # Pattern to detect raw base64 data URLs or long base64 strings
@@ -140,8 +142,27 @@ def _correlation_id(record: logging.LogRecord) -> Optional[str]:
     if explicit:
         return explicit
     if has_request_context():
-        return getattr(g, "correlation_id", None) or request.headers.get("X-Correlation-ID")
+        return getattr(g, "correlation_id", None)
     return None
+
+
+LOG_CLIENT_IP_MODES = ("hashed", "raw", "off")
+_CORRELATION_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+
+
+def pseudonymize_ip(ip: Optional[str], secret: Optional[str]) -> str:
+    """A keyed, truncated hash: stable per client, not reversible without SECRET_KEY."""
+    key = str(secret or "").encode("utf-8")
+    return hmac.new(key, str(ip or "").encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
+def _client_address_fields() -> Dict[str, str]:
+    mode = str(current_app.config.get("LOG_CLIENT_IP") or "hashed").strip().lower()
+    if mode == "off":
+        return {}
+    if mode == "raw":
+        return {"remote_addr": request.remote_addr or ""}
+    return {"client_ip_hash": pseudonymize_ip(request.remote_addr, current_app.config.get("SECRET_KEY"))}
 
 
 class JSONLogFormatter(logging.Formatter):
@@ -163,7 +184,7 @@ class JSONLogFormatter(logging.Formatter):
         if has_request_context():
             payload["method"] = request.method
             payload["path"] = request.path
-            payload["remote_addr"] = request.remote_addr
+            payload.update(_client_address_fields())
 
         # Pull any explicitly attached extras
         for extra_key in ("status_code", "duration_ms", "face_count", "client_ip", "event_type", "audit"):
@@ -199,9 +220,18 @@ def _resolve_log_format(app: Flask) -> str:
     return log_format
 
 
+def _check_client_ip_mode(app: Flask) -> None:
+    mode = str(app.config.get("LOG_CLIENT_IP") or "hashed").strip().lower()
+    if mode not in LOG_CLIENT_IP_MODES:
+        raise ValueError(
+            f"LOG_CLIENT_IP={mode!r} is not supported. Use one of: {', '.join(LOG_CLIENT_IP_MODES)}."
+        )
+
+
 def setup_structured_logging(app: Flask) -> None:
     """Configure application logging handlers, level, and request middleware."""
     log_format = _resolve_log_format(app)
+    _check_client_ip_mode(app)
     log_level_name = str(app.config.get("LOG_LEVEL") or "INFO").strip().upper()
     log_level = getattr(logging, log_level_name, None)
     if not isinstance(log_level, int):
@@ -233,11 +263,9 @@ def setup_structured_logging(app: Flask) -> None:
     @app.before_request
     def attach_correlation_id() -> None:
         import secrets
-        corr_id = (
-            request.headers.get("X-Correlation-ID")
-            or request.headers.get("X-Request-ID")
-            or secrets.token_hex(8)
-        )
+        supplied = request.headers.get("X-Correlation-ID") or request.headers.get("X-Request-ID") or ""
+        # A client-chosen id is echoed back and logged: accept only a short, plain token.
+        corr_id = supplied if _CORRELATION_ID_RE.match(supplied) else secrets.token_hex(8)
         g.correlation_id = corr_id
         g.request_start_time = time.perf_counter()
 

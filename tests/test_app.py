@@ -61,7 +61,15 @@ def test_health_ok(client):
     assert body["app"] == "AI Person Recognition"
     assert body["phase"] == 7
     assert body["version"] == "1.0.0"
-    assert {"version", "timestamp", "python", "capabilities"} <= body.keys()
+    assert {"version", "timestamp", "capabilities"} <= body.keys()
+    # No runtime versions for anonymous callers ([N1] #116).
+    assert "python" not in body
+
+
+def test_diagnostics_hides_runtime_versions_from_non_admins(protected_client):
+    env = protected_client.get("/api/diagnostics").get_json()["environment"]
+    assert not {"python", "opencv", "os", "architecture"} & env.keys()
+    assert "process_memory_mb" in env
 
 
 def test_health_reports_phase7_capabilities(client):

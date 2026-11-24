@@ -773,6 +773,7 @@
   const batchError = document.getElementById('batch-error');
   const batchProgress = document.getElementById('batch-progress');
   const batchResults = document.getElementById('batch-results');
+  const batchConsent = document.getElementById('batch-consent-checkbox');
 
   if (openBatchBtn && batchModal) {
     openBatchBtn.addEventListener('click', function () {
@@ -835,6 +836,15 @@
       e.preventDefault();
       const file = batchFileInput && batchFileInput.files ? batchFileInput.files[0] : null;
       if (!file) return;
+      // Batch enrolment stores biometric data too, so it needs consent ([N1] #116).
+      if (batchConsent && !batchConsent.checked) {
+        if (batchError) {
+          batchError.textContent = 'Confirm that everyone in the archive has consented before registering them.';
+          batchError.hidden = false;
+        }
+        batchConsent.focus();
+        return;
+      }
 
       if (batchError) batchError.hidden = true;
       if (batchProgress) batchProgress.hidden = false;
@@ -845,6 +855,7 @@
 
       const formData = new FormData();
       formData.append('batch', file);
+      formData.append('consent', 'true');
 
       try {
         const resp = await AdminAuth.fetch('/api/people/batch', {

@@ -88,10 +88,12 @@ export const peopleApi = {
     return apiRequest('/api/database/import', { method: 'POST', body: form, schema: importResultSchema });
   },
 
+  /** The caller must have confirmed that everyone in the archive consented (#116). */
   batchRegister: (file: File, requireFace: boolean) => {
     const form = new FormData();
     form.append('batch', file);
     form.append('require_face', requireFace ? 'true' : 'false');
+    form.append('consent', 'true');
     return apiRequest('/api/people/batch', { method: 'POST', body: form, schema: batchSummarySchema });
   },
 };

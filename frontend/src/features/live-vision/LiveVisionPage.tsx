@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Camera, CameraOff, ImageUp, Lock, LoaderCircle, ScanFace, ScanLine, Video } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { usePreferences } from '@/app/providers/PreferencesProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -65,13 +66,19 @@ export function LiveVisionPage() {
   const cameraOn = camera.status === 'on';
   const blink = useEyeBlink(videoRef, cameraOn, blinkEnabled);
 
+  // Suggestions carry face crops of people who never consented, so the server
+  // returns them to admins only (#116). Kiosk users never poll or see a prompt.
+  const { status: authStatus } = useAuth();
+  const canReviewSuggestions =
+    authStatus !== undefined && (authStatus.is_admin || !authStatus.admin_protection_enabled);
   const suggestions = useQuery({
     queryKey: ['suggestions', 'unknown'],
     queryFn: ({ signal }) => recognitionApi.suggestions(signal),
+    enabled: canReviewSuggestions,
     staleTime: SUGGESTION_CHECK_GAP_MS,
     refetchOnWindowFocus: false,
   });
-  const topSuggestion = suggestions.data?.suggestions[0];
+  const topSuggestion = canReviewSuggestions ? suggestions.data?.suggestions[0] : undefined;
 
   const playChimes = useCallback((outcome: ScanOutcome) => {
     chimes.current ??= new ChimePlayer();
@@ -128,12 +135,12 @@ export function LiveVisionPage() {
       }
 
       // Check for a recurring unknown visitor at most every 5 seconds.
-      if (Date.now() - lastSuggestionCheck.current >= SUGGESTION_CHECK_GAP_MS) {
+      if (canReviewSuggestions && Date.now() - lastSuggestionCheck.current >= SUGGESTION_CHECK_GAP_MS) {
         lastSuggestionCheck.current = Date.now();
         void suggestions.refetch();
       }
     },
-    [autoSnapshot, playChimes, reducedMotion, suggestions, voice],
+    [autoSnapshot, canReviewSuggestions, playChimes, reducedMotion, suggestions, voice],
   );
 
   const captureFrame = useCallback((): Frame | null => {

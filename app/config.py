@@ -134,6 +134,14 @@ class Config:
     MAX_IMAGE_SIZE_BYTES = _env_int("MAX_IMAGE_SIZE_BYTES", 10 * 1024 * 1024)
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 
+    # Backup import limits ([N1] Issue #116): the uploaded ZIP is capped at 50 MB,
+    # but a compressed archive can expand far beyond that (zip bomb).
+    BACKUP_MAX_UNCOMPRESSED_BYTES = _env_int("BACKUP_MAX_UNCOMPRESSED_BYTES", 512 * 1024 * 1024)
+    BACKUP_MAX_ENTRIES = _env_int("BACKUP_MAX_ENTRIES", 20000)
+
+    # HTTP Strict Transport Security on HTTPS responses ([N1] #116). 0 disables it.
+    HSTS_MAX_AGE = _env_int("HSTS_MAX_AGE", 31536000)
+
     # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49, [H3] Issue #77)
     # Empty (default): no CORS, same-origin only. "*": any origin, never with
     # credentials. Comma-separated exact origins: only those, with credentials.
@@ -183,6 +191,11 @@ class Config:
     # An unknown LOG_LEVEL falls back to INFO.
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
     LOG_FORMAT = os.environ.get("LOG_FORMAT", "json").strip().lower()
+    # Client address in JSON request logs ([N1] #116). "hashed" (default) logs a
+    # keyed pseudonym that still groups one client's requests; "raw" logs the IP
+    # (use it briefly to verify TRUSTED_PROXY_COUNT); "off" omits it. Any other
+    # value stops the app.
+    LOG_CLIENT_IP = os.environ.get("LOG_CLIENT_IP", "hashed").strip().lower()
 
     # Frame Queuing & Backpressure Throttling ([D4] Issue #45)
     FRAME_QUEUE_MAX_SIZE = _env_int("FRAME_QUEUE_MAX_SIZE", 16)

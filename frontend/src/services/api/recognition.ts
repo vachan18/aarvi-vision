@@ -78,7 +78,12 @@ export const recognitionApi = {
     }),
 
   suggestions: (signal?: AbortSignal) =>
-    apiRequest('/api/suggestions/unknown', { schema: suggestionsResponseSchema, ...(signal && { signal }) }),
+    // Admin only (#116). Polled in the background, so never open the passcode dialog.
+    apiRequest('/api/suggestions/unknown', {
+      schema: suggestionsResponseSchema,
+      promptForAdmin: false,
+      ...(signal && { signal }),
+    }),
 
   enrollSuggestion: (clusterId: string, name: string) =>
     apiRequest(`/api/suggestions/unknown/${encodeURIComponent(clusterId)}/enroll`, {

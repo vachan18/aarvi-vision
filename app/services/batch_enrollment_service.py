@@ -3,15 +3,15 @@ import io
 import logging
 import os
 import zipfile
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.db import get_db
 from app.services.person_service import PersonService
-from app.validators import ValidationError
+from app.validators import ValidationError, validate_image_bytes
 
 log = logging.getLogger(__name__)
 
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_ARCHIVE_SIZE = 50 * 1024 * 1024  # 50 MB max batch zip
 
 
@@ -23,8 +23,13 @@ def _is_safe_zip_path(path: str) -> bool:
     return True
 
 
-def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, Any]:
+def process_batch_zip(
+    zip_bytes: bytes, require_face: bool = True, client_ip: Optional[str] = None
+) -> Dict[str, Any]:
     """Process a ZIP archive containing images grouped by person name.
+
+    The caller must have checked consent; ``client_ip`` goes into each new
+    person's consent record.
 
     Hierarchy supported:
     1. Folders: `Person Name/photo1.jpg`, `Person Name/photo2.jpg`
@@ -86,6 +91,16 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
 
         if len(file_data) > 15 * 1024 * 1024:
             skipped.append({"filename": raw_name, "reason": "Image exceeds 15MB limit"})
+            continue
+
+        # Same checks as single uploads: real JPEG/PNG/WEBP, minimum size, and
+        # EXIF/GPS and other identifying metadata removed ([N1] #116).
+        try:
+            file_data, ext, _ = validate_image_bytes(
+                file_data, filename=base_filename, max_size_bytes=15 * 1024 * 1024
+            )
+        except ValidationError as invalid:
+            skipped.append({"filename": raw_name, "reason": str(invalid)})
             continue
 
         if person_name not in person_images:
@@ -159,6 +174,7 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
                     name=name,
                     photo_list=first_batch,
                     require_face=require_face,
+                    client_ip=client_ip,
                 )
                 person_id = new_person["id"]
                 created_count += 1
@@ -188,7 +204,7 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
                     "errors": [],
                 })
             except Exception as exc:
-                log.warning("Batch creation failed for %s: %s", name, exc)
+                log.warning("Batch creation failed for one person folder: %s", type(exc).__name__)  # no names in logs (#116)
                 # Try enrolling individual photos one by one
                 saved_any = False
                 for img in img_items:
@@ -198,6 +214,7 @@ def process_batch_zip(zip_bytes: bytes, require_face: bool = True) -> Dict[str, 
                                 name=name,
                                 photo_list=[(img["bytes"], img["ext"], {"source": "batch_upload"})],
                                 require_face=require_face,
+                                client_ip=client_ip,
                             )
                             person_id = created["id"]
                             saved_any = True

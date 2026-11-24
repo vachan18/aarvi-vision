@@ -18,3 +18,9 @@ frontend/node_modules
 frontend/dist
 frontend/test-results
 frontend/playwright-report
+# Local secrets never go into the image ([N1] #116); set them at runtime instead.
+.env
+.env.*
+!.env.example
+*.pem
+*.key

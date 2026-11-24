@@ -356,7 +356,7 @@ def test_restoring_a_pre_h7_backup_encrypts_its_thumbnails(app, tmp_path):
         zf.writestr("manifest.json", json.dumps({"format_version": 1}))
 
     with app.test_request_context():
-        BackupService.import_backup(buf.getvalue())
+        BackupService.import_backup(buf.getvalue(), allow_unsigned=True)
         rows = get_db().execute("SELECT id, thumbnail_enc FROM recognition_logs ORDER BY id").fetchall()
         assert "thumbnail" not in _columns(get_db())
         assert bytes(rows[0]["thumbnail_enc"]).startswith(MAGIC_HEADER_V2)

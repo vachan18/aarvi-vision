@@ -218,6 +218,13 @@
           <label for="batch-file-input" class="btn btn--secondary upload-trigger-btn">Browse</label>
           <input type="file" id="batch-file-input" name="batch" accept=".zip,application/zip" class="batch-file-input visually-hidden" aria-label="Upload batch registration ZIP archive" aria-describedby="batch-file-label" />
         </div>
+        <label class="checkbox" for="batch-consent-checkbox">
+          <input type="checkbox" id="batch-consent-checkbox" name="consent" value="true" class="checkbox-input" required aria-describedby="batch-consent-hint" />
+          <span>
+            <strong>Everyone in this archive has consented.</strong> Each person gave explicit permission to store and process their facial image on this device. <span class="field__required" aria-hidden="true">*</span>
+            <span id="batch-consent-hint" class="field__hint">Required before registering biometric reference data.</span>
+          </span>
+        </label>
         <div id="batch-feedback" class="feedback-region" aria-live="polite">
           <div id="batch-error" class="alert alert--danger" hidden></div>
           <div id="batch-progress" class="alert alert--info" hidden><span class="spinner" aria-hidden="true"></span>Processing batch registration…</div>
