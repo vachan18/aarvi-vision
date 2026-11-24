@@ -1,7 +1,7 @@
 """Input validation for person profile data and facial image uploads."""
 import io
 from typing import Any, Dict, Set, Tuple
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 class ValidationError(ValueError):
@@ -40,6 +40,48 @@ def validate_consent(consent: Any) -> bool:
             return True
 
     raise ValidationError("Biometric consent is required before storing facial images.")
+
+
+# Metadata keys Pillow exposes in Image.info that can identify a person, place
+# or device (EXIF incl. GPS, XMP, PNG text chunks). The ICC colour profile stays.
+_IDENTIFYING_INFO_KEYS = ("exif", "xmp", "XML:com.adobe.xmp", "comment", "photoshop")
+
+
+def _has_identifying_metadata(img: Image.Image) -> bool:
+    if any(key in img.info for key in _IDENTIFYING_INFO_KEYS):
+        return True
+    if getattr(img, "text", None):  # PNG tEXt/iTXt/zTXt chunks
+        return True
+    return len(img.getexif()) > 0
+
+
+def strip_image_metadata(data: bytes) -> bytes:
+    """Return ``data`` without EXIF/GPS, XMP or text metadata ([N1] #116).
+
+    Images without such metadata are returned unchanged, byte for byte. Others
+    are re-encoded once, after applying their EXIF orientation so they still
+    display (and are analysed) the right way up.
+    """
+    with Image.open(io.BytesIO(data)) as img:
+        if not _has_identifying_metadata(img):
+            return data
+        fmt = (img.format or "").upper()
+        icc_profile = img.info.get("icc_profile")
+        upright = ImageOps.exif_transpose(img)
+        upright.info.clear()
+        out = io.BytesIO()
+        save_kwargs: Dict[str, Any] = {}
+        if icc_profile:
+            save_kwargs["icc_profile"] = icc_profile
+        if fmt == "JPEG":
+            if upright.mode not in ("RGB", "L", "CMYK"):
+                upright = upright.convert("RGB")
+            upright.save(out, format="JPEG", quality=95, **save_kwargs)
+        elif fmt == "WEBP":
+            upright.save(out, format="WEBP", quality=95, **save_kwargs)
+        else:
+            upright.save(out, format=fmt or "PNG", **save_kwargs)
+        return out.getvalue()
 
 
 def validate_image_file(
@@ -117,7 +159,10 @@ def validate_image_file(
             # Map extension standard
             canonical_ext = "jpg" if fmt == "JPEG" else fmt.lower()
 
-            return data, canonical_ext, metadata
+        # Stored photos never keep EXIF/GPS or other identifying metadata (#116).
+        data = strip_image_metadata(data)
+        metadata["size_bytes"] = len(data)
+        return data, canonical_ext, metadata
 
     except (UnidentifiedImageError, OSError, SyntaxError) as exc:
         raise ValidationError("Uploaded file is corrupt or not a valid, decodable image.") from exc

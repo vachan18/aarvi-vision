@@ -1,7 +1,6 @@
 """JSON API endpoints for health check, person registration, and real-time face recognition."""
 import base64
 import io
-import platform
 from datetime import datetime, timezone
 
 import cv2
@@ -86,7 +85,6 @@ def health():
             "version": current_app.config["APP_VERSION"],
             "phase": current_app.config["PHASE"],
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "python": platform.python_version(),
             "capabilities": {
                 "camera_preview": True,
                 "face_detection": True,
@@ -683,6 +681,11 @@ def get_diagnostics():
     try:
         from app.services.diagnostics_service import DiagnosticsService
         stats = DiagnosticsService.get_system_diagnostics()
+        if not is_admin_authenticated():
+            # Runtime versions help an attacker pick exploits: admins only (#116).
+            env = stats.get("environment") or {}
+            for key in ("python", "opencv", "os", "architecture"):
+                env.pop(key, None)
         return jsonify(stats), 200
     except Exception:
         current_app.logger.exception("Error gathering diagnostics telemetry.")

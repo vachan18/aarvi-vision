@@ -177,7 +177,9 @@ def test_scenario_7_replace_photo(client, sample_face_bytes):
     # Image is downloadable
     img_resp = client.get(f"/api/persons/{p_id}/image")
     assert img_resp.status_code == 200
-    assert len(img_resp.data) == len(sample_face_bytes)
+    # The replacement is stored without its JPEG comment metadata (#116).
+    from app.validators import strip_image_metadata
+    assert img_resp.data == strip_image_metadata(sample_face_bytes)
 
 
 def test_scenario_8_delete_profile(client, sample_face_bytes):

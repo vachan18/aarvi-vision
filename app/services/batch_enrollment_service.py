@@ -7,11 +7,11 @@ from typing import Any, Dict, List, Optional
 
 from app.db import get_db
 from app.services.person_service import PersonService
-from app.validators import ValidationError
+from app.validators import ValidationError, validate_image_bytes
 
 log = logging.getLogger(__name__)
 
-ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_ARCHIVE_SIZE = 50 * 1024 * 1024  # 50 MB max batch zip
 
 
@@ -91,6 +91,16 @@ def process_batch_zip(
 
         if len(file_data) > 15 * 1024 * 1024:
             skipped.append({"filename": raw_name, "reason": "Image exceeds 15MB limit"})
+            continue
+
+        # Same checks as single uploads: real JPEG/PNG/WEBP, minimum size, and
+        # EXIF/GPS and other identifying metadata removed ([N1] #116).
+        try:
+            file_data, ext, _ = validate_image_bytes(
+                file_data, filename=base_filename, max_size_bytes=15 * 1024 * 1024
+            )
+        except ValidationError as invalid:
+            skipped.append({"filename": raw_name, "reason": str(invalid)})
             continue
 
         if person_name not in person_images:

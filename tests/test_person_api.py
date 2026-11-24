@@ -277,7 +277,9 @@ def test_serve_image_successfully(client, sample_face_bytes):
     assert img_resp.status_code == 200
     assert img_resp.mimetype == "image/jpeg"
     assert "no-store" in img_resp.headers["Cache-Control"]
-    assert img_resp.data == sample_face_bytes
+    # Served exactly as stored: the upload minus its JPEG comment metadata (#116).
+    from app.validators import strip_image_metadata
+    assert img_resp.data == strip_image_metadata(sample_face_bytes)
 
 
 def test_serve_image_not_found(client):
