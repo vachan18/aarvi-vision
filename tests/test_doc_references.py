@@ -32,6 +32,11 @@ def test_default_files_include_every_agent_rule_document():
         assert rel in checker.DEFAULT_FILES
 
 
+def test_default_files_include_the_security_documents():
+    for rel in ("SECURITY.md", "docs/threat-model.md"):
+        assert rel in checker.DEFAULT_FILES
+
+
 # --- the checker's behaviour --------------------------------------------------
 
 def test_missing_link_target_fails_with_file_and_line(tmp_path, capsys):

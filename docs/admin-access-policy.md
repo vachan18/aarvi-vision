@@ -109,6 +109,21 @@ Behind a TLS-terminating proxy the check compares host and port only, so an `htt
 
 `tests/test_csrf_origin_policy.py` sends a cross-site request to every state-changing `/api` route and fails if any is accepted.
 
+## Audit trail
+
+Admin actions are written to the `app.audit` logger ([N1] #116), one JSON record each, with `event_type: "admin_action"` and an `audit` object:
+
+| Field | Meaning |
+|---|---|
+| `action` | The endpoint (for example `api.delete_person`), or `admin_login`, `admin_logout`, `api_key_login`, `revoke_sessions`, `rotate_photo_key` |
+| `outcome` | `success`, `failure` (the request ran and returned 4xx/5xx), `denied` (no admin credential) or `locked_out` |
+| `status_code`, `credential`, `target` | The HTTP status; `session`, `token` or `open_mode`; the URL ids, such as `{"person_id": 7}` |
+| `method`, `path` | The request line |
+
+What gets a record: every state-changing `@admin_required` call, every refused one, every bulk download (a response with `Content-Disposition: attachment`), every sign-in attempt and sign-out, and the `auth revoke-sessions` and `photos rotate-key` commands. Refused **reads** are not recorded, because kiosks poll some admin-only reads. Records carry ids only: never names, passcodes, keys or face data. The retention purge writes its own `retention_purge` record.
+
+Records go to stdout with the other logs, so keep them in an access-controlled log sink for as long as you need them ([hardening checklist](threat-model.md#6-production-hardening-checklist)).
+
 ## Adding a new endpoint
 
 `tests/test_admin_route_policy.py` walks `app.url_map` and fails if any route breaks the rule. When you add a route:

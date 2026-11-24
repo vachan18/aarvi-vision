@@ -1,8 +1,9 @@
-"""Fail if an agent-rule document links to a file that does not exist (#118).
+"""Fail if an agent-rule or security document links to a file that does not exist (#118, #116).
 
 CLAUDE.md, AGENTS.md, GEMINI.md and the files they point to tell people and
-agents which documents to load. A broken link there silently breaks that
-workflow, so CI runs this check on every push and pull request.
+agents which documents to load. SECURITY.md and the threat model tell
+reporters and operators where the controls are documented. A broken link
+there silently breaks that, so CI runs this check on every push and pull request.
 
 Usage:
     python scripts/check_doc_references.py [--root DIR] [FILE ...]
@@ -28,6 +29,8 @@ DEFAULT_FILES = (
     ".github/copilot-instructions.md",
     ".github/pull_request_template.md",
     ".claude/skills/aarvi-workflow/SKILL.md",
+    "SECURITY.md",
+    "docs/threat-model.md",
 )
 
 # [text](target) or [text](target "title"); also <target> in the parentheses.

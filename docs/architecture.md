@@ -2,6 +2,8 @@
 
 This document provides a comprehensive architectural description of the **AI-Based Person and Facial Expression Recognition** assistive system. The application operates **100% locally on CPU** without sending images, embeddings, or audio to any external cloud or AI services.
 
+Security view: trust boundaries, assets and STRIDE threats are in [threat-model.md](threat-model.md); how to report a vulnerability is in [SECURITY.md](../SECURITY.md).
+
 ---
 
 ## 1. High-Level Architecture Overview
