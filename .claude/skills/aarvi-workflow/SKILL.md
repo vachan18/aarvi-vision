@@ -62,6 +62,7 @@ Run every check that applies, record the exact results, and say plainly which ch
 | Check | Command | Notes |
 |---|---|---|
 | Tests | `python -m pytest -q` | Record the exact pass count. All tests must pass. |
+| Coverage | `python -m pytest -q --cov --cov-report=json:coverage.json` then `python scripts/coverage_gate.py report coverage.json` | Must meet both floors in `.coveragerc`. Raise a floor when your change raises coverage; never lower one. |
 | Lint | `ruff check .` | Must be clean; CI enforces it. Use the version CI pins (`ruff==0.17.6` in `ci.yml`). |
 | JS syntax | `node --check <file>` for each changed file in `app/static/js/` | CI runs this on all JS. |
 | Agent-rule links | `python scripts/check_doc_references.py` | Run it when CLAUDE.md, AGENTS.md, GEMINI.md, this skill or `.github/` docs change. |

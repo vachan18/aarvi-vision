@@ -1,5 +1,8 @@
 -r requirements.txt
 pytest==9.2.0
+# Coverage (#111); coverage itself is pinned so the measured numbers don't drift between versions
+pytest-cov==7.1.0
+coverage==7.17.5
 beautifulsoup4==4.15.0
 
 # CI tooling (pinned so local runs match GitHub Actions)

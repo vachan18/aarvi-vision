@@ -60,6 +60,28 @@ tests\test_validators.py ............................                    [100%]
 
 ---
 
+### Code coverage
+
+CI measures line and branch coverage of `app/` on every push and pull request ([#111](https://github.com/vachan18/aarvi-vision/issues/111)). Run the same measurement locally:
+
+```bash
+python -m pytest -q --cov --cov-report=term --cov-report=json:coverage.json
+python scripts/coverage_gate.py report coverage.json
+```
+
+Plain `python -m pytest -q` does not measure coverage, so running a subset of tests never trips a threshold.
+
+| Floor | Scope | Set in `.coveragerc` | Enforced by |
+|---|---|---|---|
+| Overall | All of `app/` | `[report] fail_under` | pytest-cov (`--cov`) |
+| Critical | `app/services/` and `app/auth.py` | `[aarvi:critical] fail_under` | `scripts/coverage_gate.py report` |
+
+Both floors are the combined line + branch percentage, the same figure coverage.py prints as `TOTAL`. The test job writes a table with line, branch and combined coverage for both scopes to the run's summary page.
+
+**The floors only go up.** They started at the measured baseline, rounded down (recorded on #111). When a change raises coverage, raise the floor in the same PR. On pull requests, the lint job runs `scripts/coverage_gate.py ratchet`, which fails if either floor is lower than on `main`. Lowering a floor is the repository owner's decision, made consciously on a red check, never a way to get a PR green.
+
+The critical code is currently covered less than the rest of `app/`, so its floor sits below the overall one. Its target is 90%; raise the critical floor as tests for the services and authentication land.
+
 ## 3. Empirical Performance Measurements
 
 Measurements were collected using high-resolution timers (`time.perf_counter()`) over multiple iterations on local CPU:

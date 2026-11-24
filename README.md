@@ -477,12 +477,16 @@ Contributions are welcome. Rules for people and AI agents are in [CLAUDE.md](CLA
 
 ```bash
 python -m pytest -q                                   # tests
+python -m pytest -q --cov --cov-report=term --cov-report=json:coverage.json   # tests + line/branch coverage
+python scripts/coverage_gate.py report coverage.json  # coverage summary + critical-path floor
 ruff check .                                          # lint
 bandit -r app scripts run.py -ll                      # security scan
 pip-audit -r requirements.txt --strict                # vulnerable dependencies
 for f in app/static/js/*.js app/static/sw.js; do node --check "$f"; done   # JS syntax
 python scripts/check_doc_references.py                # agent-rule links
 ```
+
+CI fails when coverage drops below the floors in [`.coveragerc`](.coveragerc). The floors only go up: raise them when your change raises coverage. See [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md#code-coverage).
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs lint, the agent-rule link check, JS syntax, the test suite and a Docker build on every push and PR to `main`; [`security.yml`](.github/workflows/security.yml) runs `pip-audit` and `bandit`, also weekly. The full ticket and PR lifecycle is in [.claude/skills/aarvi-workflow/SKILL.md](.claude/skills/aarvi-workflow/SKILL.md), and PR descriptions follow [.github/pull_request_template.md](.github/pull_request_template.md).
 
