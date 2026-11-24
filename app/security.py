@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 from urllib.parse import urlsplit
 
-from flask import Flask, Response, g, jsonify, request
+from flask import Flask, Response, current_app, g, jsonify, request
 
 logger = logging.getLogger(__name__)
 
@@ -246,6 +246,13 @@ def register_security_headers(app: Flask) -> None:
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
         response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        # HTTPS only: browsers ignore HSTS on plain HTTP, and sending it there could
+        # pin a local http:// address. Behind a proxy, is_secure comes from the
+        # trusted X-Forwarded-Proto ([N1] #116). No includeSubDomains: other
+        # services on the parent domain are not ours to force onto HTTPS.
+        hsts_max_age = int(current_app.config.get("HSTS_MAX_AGE", 0) or 0)
+        if hsts_max_age > 0 and request.is_secure:
+            response.headers.setdefault("Strict-Transport-Security", f"max-age={hsts_max_age}")
         # Allow the camera for this origin only; deny other powerful features.
         response.headers.setdefault(
             "Permissions-Policy", "camera=(self), microphone=(), geolocation=()"

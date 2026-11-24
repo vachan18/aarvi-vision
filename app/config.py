@@ -139,6 +139,9 @@ class Config:
     BACKUP_MAX_UNCOMPRESSED_BYTES = _env_int("BACKUP_MAX_UNCOMPRESSED_BYTES", 512 * 1024 * 1024)
     BACKUP_MAX_ENTRIES = _env_int("BACKUP_MAX_ENTRIES", 20000)
 
+    # HTTP Strict Transport Security on HTTPS responses ([N1] #116). 0 disables it.
+    HSTS_MAX_AGE = _env_int("HSTS_MAX_AGE", 31536000)
+
     # Cross-Origin Resource Sharing (CORS) ([D8] Issue #49, [H3] Issue #77)
     # Empty (default): no CORS, same-origin only. "*": any origin, never with
     # credentials. Comma-separated exact origins: only those, with credentials.

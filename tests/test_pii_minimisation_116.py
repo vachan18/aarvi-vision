@@ -1,4 +1,4 @@
-"""Personal data kept out of logs and live events ([N1] #116).
+"""Personal data kept out of logs and live events, and HTTPS hardening ([N1] #116).
 
 * Request logs carry a keyed client pseudonym by default (LOG_CLIENT_IP).
 * A client-chosen correlation id is echoed only when it is a short plain token.
@@ -104,3 +104,19 @@ def test_retention_alert_names_no_one(client, app, sample_face_bytes):
 def test_visitor_suggestions_are_admin_only(protected_client):
     resp = protected_client.get("/api/suggestions/unknown")
     assert resp.status_code == 403
+
+
+# --------------------------------------------------------------------------- #
+# HSTS on HTTPS responses ([N1] #116)
+# --------------------------------------------------------------------------- #
+def test_hsts_is_sent_over_https_only(client):
+    secure = client.get("/api/health", base_url="https://localhost")
+    assert secure.headers["Strict-Transport-Security"] == "max-age=31536000"
+    plain = client.get("/api/health")
+    assert "Strict-Transport-Security" not in plain.headers
+
+
+def test_hsts_can_be_disabled(app, client):
+    app.config["HSTS_MAX_AGE"] = 0
+    resp = client.get("/api/health", base_url="https://localhost")
+    assert "Strict-Transport-Security" not in resp.headers
