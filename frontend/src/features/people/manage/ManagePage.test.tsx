@@ -159,7 +159,13 @@ describe('Manage people page', () => {
       'POST /api/people/batch': () =>
         json({
           status: 'success',
-          summary: { total_files: 1, persons_created: 1, persons_updated: 0, images_enrolled: 1, skipped_files: 0 },
+          summary: {
+            total_files: 1,
+            persons_created: 1,
+            persons_updated: 0,
+            images_enrolled: 1,
+            skipped_files: 0,
+          },
           results: [{ person: 'Asha', person_id: 9, action: 'created', images_enrolled: 1, errors: [] }],
           skipped: [],
         }),
@@ -171,7 +177,9 @@ describe('Manage people page', () => {
     await user.upload(within(dialog).getByLabelText('ZIP archive'), zip);
 
     await user.click(within(dialog).getByRole('button', { name: 'Process batch' }));
-    expect(await within(dialog).findByText(/Confirm that everyone in the archive has consented/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(/Confirm that everyone in the archive has consented/),
+    ).toBeInTheDocument();
     expect(within(dialog).getByLabelText(/Everyone in this archive has consented/)).toHaveFocus();
     expect(calls.some((call) => call.path === '/api/people/batch')).toBe(false);
 
