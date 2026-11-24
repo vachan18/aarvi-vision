@@ -1,0 +1,28 @@
+# Coverage settings for pytest-cov / coverage.py (#111).
+#
+# Run:  python -m pytest -q --cov --cov-report=term --cov-report=json:coverage.json
+#       python scripts/coverage_gate.py report coverage.json
+#
+# Both fail_under values are a ratchet: raise them when coverage goes up, never
+# lower them. CI (scripts/coverage_gate.py ratchet) fails a pull request that
+# lowers either one compared with main. See docs/testing-and-evaluation.md.
+
+[run]
+source = app
+branch = True
+
+[report]
+# Overall line + branch coverage floor, enforced by pytest-cov.
+fail_under = 85
+show_missing = True
+skip_covered = True
+precision = 1
+
+[aarvi:critical]
+# Separate floor for the security-critical code, enforced by scripts/coverage_gate.py,
+# so weak coverage here cannot hide behind well-covered files elsewhere. Target: 90.
+# Paths are prefixes relative to the repository root, separated by whitespace.
+paths =
+    app/services/
+    app/auth.py
+fail_under = 83

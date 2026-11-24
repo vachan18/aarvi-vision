@@ -42,3 +42,6 @@ faces/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Coverage report written by CI and local coverage runs (#111)
+coverage.json

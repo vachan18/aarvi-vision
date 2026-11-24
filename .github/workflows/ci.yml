@@ -41,6 +41,16 @@ jobs:
       - name: Check agent-rule references
         run: python scripts/check_doc_references.py
 
+      # Coverage floors in .coveragerc only go up (#111): fail a PR that lowers one.
+      - name: Coverage threshold ratchet
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git show FETCH_HEAD:.coveragerc > "$RUNNER_TEMP/base.coveragerc" 2>/dev/null || rm -f "$RUNNER_TEMP/base.coveragerc"
+          python scripts/coverage_gate.py ratchet --base "$RUNNER_TEMP/base.coveragerc"
+
       - name: JavaScript syntax check
         run: |
           for f in app/static/js/*.js app/static/sw.js; do
@@ -68,8 +78,16 @@ jobs:
       - name: Verify model weights are present
         run: python scripts/download_models.py
 
-      - name: Run tests
-        run: python -m pytest -q --durations=10
+      # Line + branch coverage of app/ (#111). pytest-cov fails the run when the
+      # overall total is below [report] fail_under in .coveragerc.
+      - name: Run tests with coverage
+        run: python -m pytest -q --durations=10 --cov --cov-report=term --cov-report=json:coverage.json
+
+      - name: Coverage summary and critical-path floor
+        if: ${{ !cancelled() && hashFiles('coverage.json') != '' }}
+        run: |
+          set -o pipefail
+          python scripts/coverage_gate.py report coverage.json | tee -a "$GITHUB_STEP_SUMMARY"
 
   frontend:
     name: Frontend (types, lint, unit tests, build)
