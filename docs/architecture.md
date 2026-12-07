@@ -100,7 +100,7 @@ graph TD
 - **Face Recognizer (`app/services/face_recognizer.py`):**
   - Implements OpenCV Zoo SFace (`cv2.FaceRecognizerSF`) in ONNX format (`face_recognition_sface_2021dec.onnx`).
   - Aligns face crops using the 5 detected landmarks (`alignCrop`) and extracts 128-dimensional L2-normalized float32 feature embeddings (`feature`).
-  - Computes cosine similarity against registered gallery representations (`compute_similarity`).
+  - Computes cosine similarity between two embeddings (`compute_similarity`). Live matching uses the identity gallery below.
   - Threshold rule: $\ge 0.363$ &rarr; Recognized, $0.300 \dots 0.363$ &rarr; Uncertain, $< 0.300$ &rarr; Unknown.
 - **Facial Expression Classifier (`app/services/expressions.py`):**
   - Implements OpenCV Zoo MobileFaceNet (`cv2.dnn.readNetFromONNX`) in ONNX format (`facial_expression_recognition_mobilefacenet_2022july.onnx`).
@@ -112,6 +112,11 @@ graph TD
 - **Recognition Orchestrator (`app/services/recognition_service.py`):**
   - Coordinates detection, gallery retrieval, identity matching, and expression analysis into a structured JSON payload with execution latency metrics.
   - The gallery (`PersonService.get_registered_identities_gallery`) holds only matchable identities: profiles whose `expires_at` has not passed, and only embeddings whose `model_signature` equals the active model's. Embeddings from another model are never compared; Diagnostics counts them and offers *Re-index now* ([H8] #82).
+- **Identity gallery cache (`app/services/identity_gallery.py`, [I2] #85):**
+  - Holds the gallery as matrices: unit-length exemplars grouped by person, and one centroid per person. All faces in a frame are matched in one step: each person's score is the higher of the similarity to their centroid and to their nearest exemplar, and the best person wins (the lowest id on a tie).
+  - The snapshot is reused until something that affects matching changes. Database triggers (migration 10) give `gallery_state.token` a new random value on any insert, update or delete of an embedding, and on a person's rename, expiry change or deletion, so every write path is covered, including re-index, retention purge and raw SQL. A frame reads only that token; a cache hit runs no embeddings query.
+  - Expiry needs no write, so the snapshot also keeps the earliest future `expires_at` and is rebuilt once that time passes. A restored backup brings its own token, and the restore also drops the snapshot.
+  - `/api/benchmark` reports `matching_stage`: p50 and p95 matching time for one face at 1, 50 and 500 identities × 5 photos.
 - **Recognition history (`app/services/recognition_log_service.py`):**
   - `/api/recognize` logs each face as a debounced row in `recognition_logs`. Its face thumbnail, when `HISTORY_THUMBNAILS` keeps one (default: registered people only), is stored AES-256-GCM encrypted in `thumbnail_enc` with the photo key and served by `GET /api/history/<id>/thumbnail`; API responses carry only `thumbnail_url` ([H7] #81).
   - Migration 9 adds the column; after the photo key loads, startup (and backup restore) encrypts any pre-#81 plaintext thumbnails, drops the old column and runs `VACUUM`.
@@ -123,6 +128,21 @@ graph TD
   - Expiry instants are stored as canonical UTC ISO-8601 (`2026-12-01T10:00:00+00:00`); caller input is normalised and invalid input is a 400, so SQL string comparison is chronological.
 
 ---
+
+### 2.4 Concurrency and thread safety
+
+Gunicorn runs one process with 4 request threads, and recognition frames run on 2 frame-queue workers (`app/services/frame_queue.py`). Shared in-memory state is protected as follows ([I6] #89, [I8] #148):
+
+| Shared state | Used by | Protection |
+|---|---|---|
+| YuNet, SFace and expression nets (`face_detector.py`, `face_recognizer.py`, `expressions.py`) | Frame workers, enrolment, benchmark | A lock per model around each inference call. OpenCV nets are not safe to call from two threads at once. |
+| Frame queue (`FrameQueueManager`) | Request threads | Lock. A full queue raises `FrameQueueFullError`; `/api/recognize` answers `503` with `Retry-After: 1` and `reason: recognition_busy`. Size: `FRAME_QUEUE_MAX_SIZE`. |
+| Unknown-face clusters (`UnknownFaceTracker`) | Frame workers, suggestion endpoints | Re-entrant lock on every method. Enrolling a suggestion claims the cluster first, so two clicks register one person; a failed registration puts the cluster back. |
+| Recognition-log debounce (`_LAST_LOGGED`) | Request threads | Lock; the window check and the timestamp are one step. A failed insert releases its claim. |
+| Identity gallery snapshot (`identity_gallery.py`) | Frame workers | Immutable snapshot replaced in one assignment; rebuilds take a lock so only one thread rebuilds. |
+| Event bus, rate limiters, analytics metrics cache | Request threads | Locks (already in place). |
+| Latency history (`_LATENCY_HISTORY`, a bounded `deque`) | Frame workers | Needs no lock: `append` and `list()` are atomic under the GIL. |
+| WebSocket server (`websocket_service.py`) | Nothing: never started | Dead code; removal is tracked in #88. |
 
 ## 3. Data Flow Diagram
 

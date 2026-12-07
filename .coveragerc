@@ -25,4 +25,4 @@ precision = 1
 paths =
     app/services/
     app/auth.py
-fail_under = 83
+fail_under = 84
