@@ -363,6 +363,7 @@
 .unknown-suggestion__title { font-weight: 600; }
 .unknown-suggestion__detail { color: var(--c-text-2); font-size: var(--text-sm); }
 .unknown-suggestion__actions { display: flex; flex: 1 1 280px; align-items: center; gap: var(--s-2); }
+.unknown-suggestion__consent { flex: 1 1 100%; font-size: var(--text-sm); }
 .input--sm { min-height: var(--control-sm); font-size: var(--text-sm); }
 
 /* Results panel */

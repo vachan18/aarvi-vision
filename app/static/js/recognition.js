@@ -1199,6 +1199,22 @@
   const unknownQuickName = document.getElementById('unknown-quick-name');
   const unknownQuickEnrollBtn = document.getElementById('unknown-quick-enroll-btn');
   const unknownDismissBtn = document.getElementById('unknown-dismiss-btn');
+  const unknownQuickConsent = document.getElementById('unknown-quick-consent');
+  const unknownQuickConsentError = document.getElementById('unknown-quick-consent-error');
+
+  function setUnknownConsentError(show) {
+    if (unknownQuickConsentError) unknownQuickConsentError.hidden = !show;
+    if (unknownQuickConsent) {
+      if (show) unknownQuickConsent.setAttribute('aria-invalid', 'true');
+      else unknownQuickConsent.removeAttribute('aria-invalid');
+    }
+  }
+
+  if (unknownQuickConsent) {
+    unknownQuickConsent.addEventListener('change', function () {
+      if (unknownQuickConsent.checked) setUnknownConsentError(false);
+    });
+  }
 
   let activeUnknownClusterId = null;
   let lastCheckSuggestionTime = 0;
@@ -1224,6 +1240,11 @@
       const suggestions = data.suggestions || [];
       if (suggestions.length > 0 && unknownBanner) {
         const top = suggestions[0];
+        if (top.cluster_id !== activeUnknownClusterId && unknownQuickConsent) {
+          // Consent belongs to one person: a different visitor starts unticked.
+          unknownQuickConsent.checked = false;
+          setUnknownConsentError(false);
+        }
         activeUnknownClusterId = top.cluster_id;
         if (unknownDetail) {
           unknownDetail.textContent = `Seen ${top.sightings_count} times recently. Would you like to register this person?`;
@@ -1246,6 +1267,14 @@
     unknownQuickEnrollBtn.addEventListener('click', async function () {
       const name = unknownQuickName.value.trim();
       if (!name || !activeUnknownClusterId) return;
+      // The server refuses enrolment without consent ([H12] #162); say why here first.
+      if (!unknownQuickConsent || !unknownQuickConsent.checked) {
+        setUnknownConsentError(true);
+        if (announcement) announcement.textContent = 'Confirm that this person has agreed to be registered.';
+        if (unknownQuickConsent) unknownQuickConsent.focus();
+        return;
+      }
+      setUnknownConsentError(false);
 
       unknownQuickEnrollBtn.disabled = true;
       unknownQuickEnrollBtn.textContent = 'Registering...';
@@ -1254,7 +1283,7 @@
         const resp = await AdminAuth.fetch(`/api/suggestions/unknown/${activeUnknownClusterId}/enroll`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name }),
+          body: JSON.stringify({ name: name, consent: true }),
         });
         if (resp.status === 429) {
         // [D3] API Rate Limiting & DoS Protection
@@ -1270,6 +1299,7 @@
         if (resp.ok && data.status === 'ok') {
           if (unknownBanner) unknownBanner.hidden = true;
           unknownQuickName.value = '';
+          if (unknownQuickConsent) unknownQuickConsent.checked = false;
           speakAnnouncement(`Successfully registered ${data.person.name}.`);
           if (window.AIAudioFeedback) {
             window.AIAudioFeedback.playMatch(data.person.id);

@@ -156,7 +156,7 @@ def test_enroll_unknown_suggestion_publishes_person_created(client, events):
     events()
 
     resp = client.post(
-        f"/api/suggestions/unknown/{cid}/enroll?require_face=false", json={"name": "Visitor One"}
+        f"/api/suggestions/unknown/{cid}/enroll?require_face=false", json={"name": "Visitor One", "consent": True}
     )
     assert resp.status_code == 201
     pid = resp.get_json()["person"]["id"]

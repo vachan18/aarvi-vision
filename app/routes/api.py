@@ -800,24 +800,37 @@ def get_unknown_suggestions():
 @api_bp.post("/suggestions/unknown/<cluster_id>/enroll")
 @admin_required
 def enroll_unknown_suggestion(cluster_id: str):
-    """Enroll a recurring unknown face cluster with a name."""
+    """Enroll a recurring unknown face cluster with a name and the person's consent.
+
+    Requires ``consent: true`` and records it like ``POST /api/persons`` ([H12] #162).
+    Validation runs before the cluster is claimed, so a refused request leaves
+    the suggestion in place.
+    """
     from app.services.unknown_face_service import get_unknown_tracker
     tracker = get_unknown_tracker()
 
-    data = request.get_json(silent=True) or {}
-    name = data.get("name") or request.form.get("name")
-    if not name:
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        name_raw = data.get("name")
+        consent_raw = data.get("consent")
+    else:
+        name_raw = request.form.get("name")
+        consent_raw = request.form.get("consent")
+
+    if not name_raw:
         return _error_response("A name is required for registration.", 400)
 
     try:
-        from app.validators import validate_person_name
-        name = validate_person_name(name)
+        name = validate_person_name(name_raw)
+        validate_consent(consent_raw)
     except ValidationError as val_err:
         return _error_response(str(val_err), 400)
 
     require_face = request.args.get("require_face", "true").lower() != "false"
     try:
-        person = tracker.enroll_suggestion(cluster_id, name, require_face=require_face)
+        person = tracker.enroll_suggestion(
+            cluster_id, name, require_face=require_face, client_ip=get_client_identifier()
+        )
         get_event_bus().publish("person_created", {"person_id": person["id"]})  # ids only, never names (#116)
         return jsonify({
             "status": "ok",

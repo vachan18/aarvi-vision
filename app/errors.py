@@ -8,6 +8,7 @@ log = logging.getLogger(__name__)
 
 _MESSAGES = {
     400: "The request could not be understood.",
+    401: "Sign in with the API key to view this page.",
     404: "The page or resource you asked for was not found.",
     405: "That method is not allowed for this address.",
     413: "The request is too large.",

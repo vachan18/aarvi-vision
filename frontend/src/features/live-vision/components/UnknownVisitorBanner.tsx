@@ -29,7 +29,7 @@ export function UnknownVisitorBanner({ suggestion, onRegistered }: Props) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['suggestions', 'unknown'] });
 
   const enroll = useMutation({
-    mutationFn: () => recognitionApi.enrollSuggestion(suggestion.cluster_id, name.trim()),
+    mutationFn: () => recognitionApi.enrollSuggestion(suggestion.cluster_id, name.trim(), consent),
     onSuccess: async (data) => {
       setName('');
       setConsent(false);

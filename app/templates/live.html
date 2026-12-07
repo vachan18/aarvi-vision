@@ -93,6 +93,14 @@
         <button type="button" class="btn btn--primary btn--sm" id="unknown-quick-enroll-btn">Register</button>
         <button type="button" class="icon-btn icon-btn--sm" id="unknown-dismiss-btn" aria-label="Dismiss recommendation">{{ icon('x') }}</button>
       </div>
+      <!-- Registration needs the person's consent, like the registration wizard ([H12] #162) -->
+      <div class="unknown-suggestion__consent">
+        <label class="checkbox" for="unknown-quick-consent">
+          <input type="checkbox" id="unknown-quick-consent" aria-describedby="unknown-quick-consent-error" />
+          <span><strong>I have this person’s consent.</strong> They agreed to have their face stored and recognised on this device.</span>
+        </label>
+        <p id="unknown-quick-consent-error" class="field__error" hidden>Confirm that this person has agreed to be registered.</p>
+      </div>
     </aside>
 
     <div class="stage-footer">
