@@ -147,7 +147,28 @@ describe('apiRequest', () => {
       (e: unknown) => e,
     )) as ApiError;
     expect(error.isRateLimited).toBe(true);
+    expect(error.isBusy).toBe(true);
     expect(error.options.retryAfter).toBe(3);
+  });
+
+  it('treats 503 recognition_busy as busy, but not other 503s (#148)', async () => {
+    mockFetch({
+      'POST /api/recognize': [
+        () => apiError(503, 'AARVI is busy.', { reason: 'recognition_busy' }, { 'Retry-After': '1' }),
+        () => apiError(503, 'Model not loaded.'),
+      ],
+    });
+    const busy = (await apiRequest('/api/recognize', { method: 'POST', schema: okSchema }).catch(
+      (e: unknown) => e,
+    )) as ApiError;
+    expect(busy.isBusy).toBe(true);
+    expect(busy.isRateLimited).toBe(false);
+    expect(busy.options.retryAfter).toBe(1);
+
+    const down = (await apiRequest('/api/recognize', { method: 'POST', schema: okSchema }).catch(
+      (e: unknown) => e,
+    )) as ApiError;
+    expect(down.isBusy).toBe(false);
   });
 });
 

@@ -983,8 +983,8 @@
         signal: abortController.signal,
       });
 
-      if (resp.status === 429) {
-        // [D3] API Rate Limiting & DoS Protection
+      if (resp.status === 429 || resp.status === 503) {
+        // [D3] Rate limiting, and [I8] #148 a full recognition queue (503 + Retry-After)
         const retryAfterHeader = resp.headers.get('Retry-After');
         const retrySec = retryAfterHeader ? parseInt(retryAfterHeader, 10) : 2;
         rateLimitBackoffMs = Math.min((retrySec || 2) * 1000, 10000);

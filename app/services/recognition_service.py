@@ -1,15 +1,15 @@
 """Recognition pipeline combining face detection, embedding extraction, and identity matching."""
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from flask import current_app
 
+from app.services import identity_gallery
 from app.services.expressions import get_expression_classifier
 from app.services.face_detector import get_face_detector
 from app.services.face_recognizer import get_face_recognizer
-from app.services.person_service import PersonService
 
 log = logging.getLogger(__name__)
 
@@ -68,24 +68,17 @@ class RecognitionService:
                 "message": "No faces detected in the provided image.",
             }
 
-        # 2. Retrieve the matchable gallery (unexpired, current-model embeddings only) ([H8] #82)
-        registered_gallery = PersonService.get_registered_identities_gallery(
-            model_signature=recognizer.get_model_signature()
-        )
+        # 2. The matchable gallery (unexpired, current-model embeddings only, [H8] #82),
+        # cached as matrices until the data, model or time changes it ([I2] #85).
+        gallery = identity_gallery.get_gallery(recognizer.get_model_signature())
 
-        results: List[Dict[str, Any]] = []
-
-        # 3. Process each detected face independently
+        # 3. Expression and embedding for each detected face
+        prepared: List[Tuple[Dict[str, Any], Dict[str, Any], Optional[np.ndarray]]] = []
         for face_info in detected_faces:
-            box = face_info["box"]
-            detect_confidence = face_info["confidence"]
-            raw_face = face_info["raw_face"]
-            landmarks = face_info.get("landmarks")
-
             # A. Independent facial expression classification
             try:
                 expression_info = exp_classifier.classify_face(
-                    image_bgr, landmarks=landmarks, box=box
+                    image_bgr, landmarks=face_info.get("landmarks"), box=face_info["box"]
                 )
             except Exception as exc:
                 log.warning("Expression classification error: %s", exc)
@@ -97,11 +90,23 @@ class RecognitionService:
                     "warning": "Expression classification failed.",
                 }
 
-            # B. Independent identity feature extraction and matching
+            # B. Independent identity feature extraction
             try:
-                probe_embedding = recognizer.extract_feature(image_bgr, raw_face)
+                probe_embedding = recognizer.extract_feature(image_bgr, face_info["raw_face"])
             except Exception as exc:
                 log.warning("Feature extraction failed for a detected face: %s", exc)
+                probe_embedding = None
+            prepared.append((face_info, expression_info, probe_embedding))
+
+        # 4. Match every probe against the gallery in one step
+        probes = [probe for _, _, probe in prepared if probe is not None]
+        matches = iter(gallery.match(np.vstack(probes)) if probes else [])
+
+        results: List[Dict[str, Any]] = []
+        for face_info, expression_info, probe_embedding in prepared:
+            box = face_info["box"]
+            detect_confidence = face_info["confidence"]
+            if probe_embedding is None:
                 results.append(
                     {
                         "box": box,
@@ -116,37 +121,17 @@ class RecognitionService:
                 )
                 continue
 
-            # Compare probe against registered gallery using multi-embedding matching
-            best_person_id: Optional[int] = None
-            best_person_name: Optional[str] = None
-            highest_similarity: float = -1.0
-            best_match_meta: Dict[str, Any] = {}
-
-            for candidate in registered_gallery:
-                # 1. Similarity to normalized mean centroid
-                sim_centroid = recognizer.compute_similarity(
-                    probe_embedding, candidate["centroid"]
-                )
-
-                # 2. Similarity to individual exemplar photos (handles off-angles & expressions)
-                exemplar_sims = [
-                    recognizer.compute_similarity(probe_embedding, emb)
-                    for emb in candidate["embeddings"]
-                ]
-                sim_exemplar_max = max(exemplar_sims) if exemplar_sims else sim_centroid
-
-                # 3. Multi-embedding similarity: maximum of centroid and nearest exemplar
-                candidate_sim = max(sim_centroid, sim_exemplar_max)
-
-                if candidate_sim > highest_similarity:
-                    highest_similarity = candidate_sim
-                    best_person_id = candidate["person_id"]
-                    best_person_name = candidate["name"]
-                    best_match_meta = {
-                        "photos_count": candidate["photos_count"],
-                        "centroid_sim": round(float(sim_centroid), 4),
-                        "exemplar_sim": round(float(sim_exemplar_max), 4),
-                    }
+            match = next(matches)
+            if match is None:  # empty gallery
+                highest_similarity = -1.0
+                best_person_id: Optional[int] = None
+                best_person_name: Optional[str] = None
+                best_photos_count = 1
+            else:
+                highest_similarity = match.similarity
+                best_person_id = gallery.person_ids[match.index]
+                best_person_name = gallery.names[match.index]
+                best_photos_count = gallery.photos_count[match.index]
 
             # Classification based on validated threshold
             # SFace cosine threshold: >= 0.363 -> recognized
@@ -154,11 +139,11 @@ class RecognitionService:
             # < 0.30 -> unknown
             sim_rounded = round(max(0.0, highest_similarity), 4)
 
-            if registered_gallery and highest_similarity >= cosine_threshold:
+            if len(gallery) and highest_similarity >= cosine_threshold:
                 face_status = "recognized"
                 matched_id = best_person_id
                 matched_name = best_person_name
-            elif registered_gallery and highest_similarity >= uncertain_threshold:
+            elif len(gallery) and highest_similarity >= uncertain_threshold:
                 face_status = "uncertain"
                 matched_id = None
                 matched_name = "Uncertain"
@@ -206,8 +191,8 @@ class RecognitionService:
                     "name": matched_name,
                     "similarity": sim_rounded,
                     "expression": expression_info,
-                    "multi_photo": best_match_meta.get("photos_count", 1) > 1,
-                    "photos_count": best_match_meta.get("photos_count", 1),
+                    "multi_photo": best_photos_count > 1,
+                    "photos_count": best_photos_count,
                 }
             )
 

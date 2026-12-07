@@ -9,12 +9,16 @@ import os
 import platform
 import statistics
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 import cv2
 import numpy as np
 
 logger = logging.getLogger(__name__)
+
+MATCHING_GALLERY_SIZES = (1, 50, 500)
+MATCHING_PHOTOS_PER_IDENTITY = 5
+MATCHING_RUNS = 50
 
 
 class BenchmarkService:
@@ -32,6 +36,52 @@ class BenchmarkService:
         # Draw smile
         cv2.ellipse(img, (320, 275), (40, 20), 0, 0, 180, (80, 50, 50), 3)
         return img
+
+    @classmethod
+    def benchmark_matching(
+        cls,
+        sizes: Sequence[int] = MATCHING_GALLERY_SIZES,
+        photos_per_identity: int = MATCHING_PHOTOS_PER_IDENTITY,
+        runs: int = MATCHING_RUNS,
+    ) -> Dict[str, Any]:
+        """Time gallery matching for one face on synthetic galleries ([I2] #85).
+
+        Uses random unit embeddings, so it measures the matching step alone,
+        independent of how many people are enrolled on this server.
+        """
+        from app.services.identity_gallery import EMBEDDING_DIM, GallerySnapshot
+
+        rng = np.random.default_rng(85)
+        results = []
+        for size in sizes:
+            identities = []
+            for pid in range(1, size + 1):
+                embs = list(rng.normal(size=(photos_per_identity, 1, EMBEDDING_DIM)).astype(np.float32))
+                mean = np.mean(np.vstack(embs), axis=0, keepdims=True)
+                identities.append({
+                    "person_id": pid,
+                    "name": f"benchmark-{pid}",
+                    "embeddings": embs,
+                    "centroid": mean / np.linalg.norm(mean),
+                    "photos_count": photos_per_identity,
+                })
+            snapshot = GallerySnapshot.from_identities(
+                identities, token=None, model_signature="benchmark", database_path="", next_expiry=None
+            )
+            probe = rng.normal(size=(1, EMBEDDING_DIM)).astype(np.float32)
+            snapshot.match(probe)  # warm-up
+            timings = []
+            for _ in range(runs):
+                start = time.perf_counter()
+                snapshot.match(probe)
+                timings.append((time.perf_counter() - start) * 1000.0)
+            results.append({
+                "identities": size,
+                "embeddings": size * photos_per_identity,
+                "p50_ms": round(float(np.percentile(timings, 50)), 3),
+                "p95_ms": round(float(np.percentile(timings, 95)), 3),
+            })
+        return {"photos_per_identity": photos_per_identity, "faces_per_frame": 1, "runs": runs, "galleries": results}
 
     @classmethod
     def run_benchmark(cls, iterations: int = 5) -> Dict[str, Any]:
@@ -142,6 +192,7 @@ class BenchmarkService:
                 "face_embedding": _stats(embedding_times),
                 "expression_classification": _stats(expression_times),
             },
+            "matching_stage": cls.benchmark_matching(),
             "system_info": {
                 "os": platform.system(),
                 "os_release": platform.release(),

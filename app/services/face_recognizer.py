@@ -20,6 +20,9 @@ class FaceRecognizer:
         self.model_path = model_path
         self._recognizer: Optional[cv2.FaceRecognizerSF] = None
         self._model_signature: Optional[str] = None
+        # One cv2.FaceRecognizerSF is shared by the frame workers and request threads;
+        # its net is not thread-safe, so every call into it is serialised (#148).
+        self._lock = threading.Lock()
         self._load_model()
 
     def get_model_signature(self) -> str:
@@ -70,13 +73,17 @@ class FaceRecognizer:
         if image_bgr is None or raw_face is None:
             raise ValueError("image_bgr and raw_face must not be None.")
 
-        # 1. Align and crop face
-        aligned_face = self._recognizer.alignCrop(image_bgr, raw_face)
-        if aligned_face is None or aligned_face.size == 0:
-            raise ValueError("Face alignment failed on the provided face coordinates.")
+        with self._lock:
+            # 1. Align and crop face
+            aligned_face = self._recognizer.alignCrop(image_bgr, raw_face)
+            if aligned_face is None or aligned_face.size == 0:
+                raise ValueError("Face alignment failed on the provided face coordinates.")
 
-        # 2. Extract feature representation (128-d float32)
-        feature = self._recognizer.feature(aligned_face)
+            # 2. Extract feature representation (128-d float32); copy so the
+            # result never aliases the net's output buffer.
+            feature = self._recognizer.feature(aligned_face)
+            if isinstance(feature, np.ndarray):
+                feature = feature.copy()
 
         if feature is None or not isinstance(feature, np.ndarray):
             raise ValueError("Feature extraction returned an invalid result.")
@@ -106,7 +113,8 @@ class FaceRecognizer:
 
         try:
             # OpenCV FaceRecognizerSF_FR_COSINE comparison
-            score = self._recognizer.match(f1, f2, cv2.FaceRecognizerSF_FR_COSINE)
+            with self._lock:
+                score = self._recognizer.match(f1, f2, cv2.FaceRecognizerSF_FR_COSINE)
             return float(score)
         except Exception:
             # Fallback to standard numpy cosine similarity

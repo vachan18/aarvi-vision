@@ -243,7 +243,7 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `LOG_FORMAT` | `json` | Each log record is written once, to stdout. `json` writes one JSON object per line; `text` writes one readable line, for local development. Both include the request's correlation id and redact face data. Any other value stops the app. |
 | `LOG_CLIENT_IP` | `hashed` | Client address in JSON request logs: `hashed` (a pseudonym keyed with `SECRET_KEY`), `raw` (the IP, only while checking `TRUSTED_PROXY_COUNT`) or `off`. Any other value stops the app. |
 | `HSTS_MAX_AGE` | `31536000` | `Strict-Transport-Security` max-age on HTTPS responses. `0` disables it. |
-| `FRAME_QUEUE_MAX_SIZE` | `16` | Backpressure queue size. |
+| `FRAME_QUEUE_MAX_SIZE` | `16` | Frames that may wait for a recognition worker (minimum 1). When the queue is full, `/api/recognize` answers `503` with `Retry-After` and `reason: recognition_busy`, and the app waits before sending the next frame. |
 | `SSE_MAX_SUBSCRIBERS` | `2` | Max open live-event streams; keep it below Gunicorn `--threads`. `0` disables the cap. |
 | `SSE_STREAM_MAX_SECONDS` / `SSE_HEARTBEAT_SECONDS` / `SSE_RETRY_MS` | `300` / `15` / `5000` | Stream lifetime, keep-alive interval, browser reconnect delay. |
 | `WS_ENABLED` / `WS_PORT` | `1` / `5001` | WebSocket settings (the server is not started; see [Known limitations](#known-limitations)). |

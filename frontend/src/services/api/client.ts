@@ -42,6 +42,11 @@ export class ApiError extends Error {
     return this.status === 429;
   }
 
+  /** Rate-limited, or the recognition queue is full (503 recognition_busy, #148): wait and resend. */
+  get isBusy(): boolean {
+    return this.isRateLimited || (this.status === 503 && this.options.reason === 'recognition_busy');
+  }
+
   /** The sign-in that would fix this error, if any. */
   get signInKind(): SignInKind | null {
     if (this.needsApiKey) return 'key';

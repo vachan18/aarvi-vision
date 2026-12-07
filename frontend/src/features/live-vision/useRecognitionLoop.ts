@@ -130,7 +130,7 @@ export class RecognitionLoop {
       this.set({ scanState: 'idle' });
     } catch (error) {
       if (seq !== this.seq || (error instanceof DOMException && error.name === 'AbortError')) return;
-      if (error instanceof ApiError && error.isRateLimited) {
+      if (error instanceof ApiError && error.isBusy) {
         const seconds = error.options.retryAfter ?? DEFAULT_BACKOFF_S;
         this.backoffUntil = this.now() + Math.min(seconds * 1000, MAX_BACKOFF_MS);
         this.set({ scanState: 'backoff' });

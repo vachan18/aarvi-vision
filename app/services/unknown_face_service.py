@@ -1,6 +1,7 @@
 """Service for grouping recurrent unknown faces and recommending proactive enrollment ([C14] Issue #39)."""
 import base64
 import logging
+import threading
 import time
 import uuid
 from typing import Any, Dict, List, Optional
@@ -19,17 +20,23 @@ CLUSTER_TTL_SECONDS = 900  # 15 minutes TTL
 
 
 class UnknownFaceTracker:
-    """In-memory sliding tracker for unrecognized faces seen by the camera."""
+    """In-memory sliding tracker for unrecognized faces seen by the camera.
+
+    Frame-worker threads add faces while request threads list, dismiss, enroll
+    and clear, so every access to ``_clusters`` holds ``_lock`` ([I6] #89).
+    """
 
     def __init__(self):
         self._clusters: Dict[str, Dict[str, Any]] = {}
+        self._lock = threading.RLock()
 
     def cleanup_expired(self) -> None:
         """Remove clusters past their TTL. Also run by the maintenance scheduler ([H8] #82)."""
-        self._cleanup_expired()
+        with self._lock:
+            self._cleanup_expired()
 
     def _cleanup_expired(self) -> None:
-        """Remove clusters older than TTL."""
+        """Remove clusters older than TTL. Caller holds ``_lock``."""
         now = time.time()
         expired_ids = [
             cid for cid, c in self._clusters.items()
@@ -48,13 +55,19 @@ class UnknownFaceTracker:
         if embedding is None:
             return None
 
-        self._cleanup_expired()
-
         emb = np.array(embedding, dtype=np.float32).reshape(1, -1)
         norm = np.linalg.norm(emb)
         if norm > 1e-6:
             emb = emb / norm
 
+        with self._lock:
+            return self._add_normalised(emb, crop_bytes, crop_b64)
+
+    def _add_normalised(
+        self, emb: np.ndarray, crop_bytes: Optional[bytes], crop_b64: Optional[str]
+    ) -> Dict[str, Any]:
+        """Match ``emb`` to a cluster or start a new one. Caller holds ``_lock``."""
+        self._cleanup_expired()
         now = time.time()
         best_match_id = None
         best_sim = -1.0
@@ -93,7 +106,7 @@ class UnknownFaceTracker:
                 "Unknown cluster %s incremented to %d sightings (sim: %.3f)",
                 best_match_id, cluster["sightings_count"], best_sim
             )
-            return cluster
+            return dict(cluster)
 
         # Create new cluster
         new_id = f"unk_{uuid.uuid4().hex[:8]}"
@@ -111,35 +124,57 @@ class UnknownFaceTracker:
             "dismissed": False,
         }
         self._clusters[new_id] = new_cluster
-        return new_cluster
+        return dict(new_cluster)
 
     def get_suggestions(self) -> List[Dict[str, Any]]:
         """Return active unknown clusters that meet the minimum sightings threshold."""
-        self._cleanup_expired()
         suggestions = []
-        for cid, cluster in self._clusters.items():
-            if cluster.get("dismissed"):
-                continue
-            if cluster["sightings_count"] >= SUGGESTION_MIN_SIGHTINGS:
-                suggestions.append({
-                    "cluster_id": cid,
-                    "sightings_count": cluster["sightings_count"],
-                    "first_seen": cluster["first_seen_str"],
-                    "last_seen": cluster["last_seen_str"],
-                    "thumbnail": cluster.get("crop_b64"),
-                    "has_thumbnail": bool(cluster.get("crop_b64") or cluster.get("crop_bytes")),
-                })
+        with self._lock:
+            self._cleanup_expired()
+            for cid, cluster in self._clusters.items():
+                if cluster.get("dismissed"):
+                    continue
+                if cluster["sightings_count"] >= SUGGESTION_MIN_SIGHTINGS:
+                    suggestions.append({
+                        "cluster_id": cid,
+                        "sightings_count": cluster["sightings_count"],
+                        "first_seen": cluster["first_seen_str"],
+                        "last_seen": cluster["last_seen_str"],
+                        "thumbnail": cluster.get("crop_b64"),
+                        "has_thumbnail": bool(cluster.get("crop_b64") or cluster.get("crop_bytes")),
+                    })
         # Sort descending by sighting count
         suggestions.sort(key=lambda s: s["sightings_count"], reverse=True)
         return suggestions
 
     def enroll_suggestion(self, cluster_id: str, name: str, require_face: bool = True) -> Dict[str, Any]:
-        """Convert an unknown cluster directly into a registered person profile."""
-        cluster = self._clusters.get(cluster_id)
+        """Convert an unknown cluster directly into a registered person profile.
+
+        The cluster is claimed (removed) under the lock before the slow
+        registration runs outside it, so two concurrent enrolls of one cluster
+        create one person, not two ([I6] #89). If registration fails, the
+        cluster is put back so the user can try again.
+        """
+        clean_name = validate_person_name(name)
+
+        with self._lock:
+            cluster = self._clusters.pop(cluster_id, None)
         if not cluster:
             raise ValidationError("Unknown face cluster not found or expired.")
 
-        clean_name = validate_person_name(name)
+        try:
+            new_person = self._register_cluster(cluster_id, cluster, clean_name, require_face)
+        except BaseException:
+            with self._lock:
+                self._clusters.setdefault(cluster_id, cluster)
+            raise
+        return new_person
+
+    @staticmethod
+    def _register_cluster(
+        cluster_id: str, cluster: Dict[str, Any], clean_name: str, require_face: bool
+    ) -> Dict[str, Any]:
+        """Register ``cluster`` as a person. Runs without the lock (DB, encryption, model)."""
 
         # Prepare photo bytes
         photo_bytes = cluster.get("crop_bytes")
@@ -167,29 +202,26 @@ class UnknownFaceTracker:
             {"source": "unknown_suggestion", "cluster_id": cluster_id, "sightings": cluster["sightings_count"]},
         )]
 
-        # Register person
-        new_person = PersonService.create_person(
+        return PersonService.create_person(
             name=clean_name,
             photo_list=photo_list,
             require_face=require_face,
         )
 
-        # Remove the cluster from unknown memory
-        del self._clusters[cluster_id]
-        return new_person
-
     def dismiss_suggestion(self, cluster_id: str) -> bool:
         """Dismiss a suggestion cluster so it won't be shown again."""
-        if cluster_id in self._clusters:
-            self._clusters[cluster_id]["dismissed"] = True
-            return True
-        return False
+        with self._lock:
+            if cluster_id in self._clusters:
+                self._clusters[cluster_id]["dismissed"] = True
+                return True
+            return False
 
     def clear(self) -> int:
         """Clear all stored unknown clusters."""
-        count = len(self._clusters)
-        self._clusters.clear()
-        return count
+        with self._lock:
+            count = len(self._clusters)
+            self._clusters.clear()
+            return count
 
 
 # Singleton instance
