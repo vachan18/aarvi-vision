@@ -15,6 +15,7 @@ import csv
 import io
 import logging
 import sqlite3
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -29,6 +30,44 @@ log = logging.getLogger(__name__)
 
 # In-memory debounce cache: key -> float timestamp of last log
 _LAST_LOGGED: Dict[str, float] = {}
+# Request threads log in parallel; check-and-record must be one step or two
+# threads both pass the debounce and log the same person twice ([I6] #89).
+_DEBOUNCE_LOCK = threading.Lock()
+_DEBOUNCE_MAX_KEYS = 200
+_DEBOUNCE_EVICT_AFTER_S = 3600
+
+
+def _debounce_key(person_id: Optional[int]) -> str:
+    return f"person:{person_id}" if person_id is not None else "person:unknown"
+
+
+def _claim_debounce(key: str, debounce_seconds: float, force: bool) -> tuple:
+    """Atomically check the debounce window and record this event's time.
+
+    Returns ``(claimed, previous, claimed_at)``; release with ``_release_debounce``
+    if the event is not stored after all.
+    """
+    with _DEBOUNCE_LOCK:
+        now = time.time()
+        previous = _LAST_LOGGED.get(key)
+        if not force and previous is not None and (now - previous) < debounce_seconds:
+            return False, previous, now
+        _LAST_LOGGED[key] = now
+        if len(_LAST_LOGGED) > _DEBOUNCE_MAX_KEYS:
+            for stale in [k for k, t in _LAST_LOGGED.items() if (now - t) > _DEBOUNCE_EVICT_AFTER_S]:
+                del _LAST_LOGGED[stale]
+        return True, previous, now
+
+
+def _release_debounce(key: str, previous: Optional[float], claimed_at: float) -> None:
+    """Undo a claim whose event was not stored, unless a newer claim replaced it."""
+    with _DEBOUNCE_LOCK:
+        if _LAST_LOGGED.get(key) != claimed_at:
+            return
+        if previous is None:
+            del _LAST_LOGGED[key]
+        else:
+            _LAST_LOGGED[key] = previous
 
 THUMBNAIL_POLICIES = ("all", "known_only", "off")
 _JPEG_MAGIC = b"\xff\xd8\xff"
@@ -173,7 +212,8 @@ class RecognitionLogService:
     @classmethod
     def reset_debounce_tracker(cls) -> None:
         """Clear the in-memory debounce cache (primarily for tests)."""
-        _LAST_LOGGED.clear()
+        with _DEBOUNCE_LOCK:
+            _LAST_LOGGED.clear()
 
     @classmethod
     def encode_thumbnail(
@@ -267,9 +307,10 @@ class RecognitionLogService:
         if debounce_seconds is None:
             debounce_seconds = current_app.config.get("RECOGNITION_LOG_DEBOUNCE_SECONDS", 60)
 
-        key = f"person:{person_id}" if person_id is not None else "person:unknown"
+        key = _debounce_key(person_id)
         now = time.time()
-        last_time = _LAST_LOGGED.get(key, 0.0)
+        with _DEBOUNCE_LOCK:
+            last_time = _LAST_LOGGED.get(key, 0.0)
 
         if (now - last_time) < debounce_seconds:
             return False
@@ -303,9 +344,28 @@ class RecognitionLogService:
         """
         debounce_seconds = current_app.config.get("RECOGNITION_LOG_DEBOUNCE_SECONDS", 60)
 
-        if not force and not cls.should_log(person_id, debounce_seconds):
+        key = _debounce_key(person_id)
+        claimed, previous, claimed_at = _claim_debounce(key, debounce_seconds, force)
+        if not claimed:
             return None
+        try:
+            log_id = cls._insert_log(person_id, confidence, expression, image_bgr, box, thumbnail_data)
+        except BaseException:
+            _release_debounce(key, previous, claimed_at)
+            raise
+        return cls.get_log(log_id)
 
+    @classmethod
+    def _insert_log(
+        cls,
+        person_id: Optional[int],
+        confidence: Optional[float],
+        expression: Optional[str],
+        image_bgr: Optional[np.ndarray],
+        box: Optional[List[int]],
+        thumbnail_data: Optional[str],
+    ) -> int:
+        """Store one recognition event and return its row id."""
         iso_timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         conf_rounded = round(float(confidence), 4) if confidence is not None else None
         expr_clean = str(expression).strip() if expression else "unavailable"
@@ -351,18 +411,7 @@ class RecognitionLogService:
         except Exception:
             pass
 
-        log_id = cursor.lastrowid
-        key = f"person:{person_id}" if person_id is not None else "person:unknown"
-        _LAST_LOGGED[key] = time.time()
-
-        # Evict old debounce records to prevent unbounded dictionary growth
-        if len(_LAST_LOGGED) > 200:
-            now_ts = time.time()
-            expired_keys = [k for k, t in _LAST_LOGGED.items() if (now_ts - t) > 3600]
-            for k in expired_keys:
-                _LAST_LOGGED.pop(k, None)
-
-        return cls.get_log(log_id)
+        return cursor.lastrowid
 
     @staticmethod
     def _public_row(row) -> Dict[str, Any]:
