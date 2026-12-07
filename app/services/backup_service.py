@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional, Tuple
 from flask import current_app
 
 from app.db import SCHEMA_SQL, get_db, close_db
+from app.services import identity_gallery
 from app.services.image_encryption_service import ImageEncryptionService, PhotoKey
 from app.services.migration_service import MigrationService
 from app.services.recognition_log_service import run_thumbnail_migration
@@ -319,6 +320,8 @@ class BackupService:
                     _keep_newest_auth_epochs(live_conn, live_epochs)
                 live_conn.close()
                 run_thumbnail_migration(current_app._get_current_object(), live_db_path)
+                # The restored DB carries its own gallery token; drop the snapshot anyway ([I2] #85).
+                identity_gallery.invalidate()
 
                 # Extract faces cleanly
                 os.makedirs(live_upload_dir, exist_ok=True)

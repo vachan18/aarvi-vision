@@ -125,6 +125,30 @@ MIGRATIONS: List[Tuple[int, str, Any]] = [
         "add_recognition_log_thumbnail_enc",
         _add_recognition_log_thumbnail_enc,
     ),
+    (
+        # Identity gallery cache invalidation ([I2] #85): any change that affects
+        # matching gives gallery_state a new random token. A random token, not a
+        # counter, so a restored backup can never collide with the cached value.
+        10,
+        "add_gallery_state",
+        """
+        CREATE TABLE IF NOT EXISTS gallery_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            token TEXT NOT NULL
+        );
+        INSERT OR IGNORE INTO gallery_state (id, token) VALUES (1, lower(hex(randomblob(8))));
+        CREATE TRIGGER IF NOT EXISTS gallery_on_embedding_insert AFTER INSERT ON face_embeddings
+        BEGIN UPDATE gallery_state SET token = lower(hex(randomblob(8))) WHERE id = 1; END;
+        CREATE TRIGGER IF NOT EXISTS gallery_on_embedding_update AFTER UPDATE ON face_embeddings
+        BEGIN UPDATE gallery_state SET token = lower(hex(randomblob(8))) WHERE id = 1; END;
+        CREATE TRIGGER IF NOT EXISTS gallery_on_embedding_delete AFTER DELETE ON face_embeddings
+        BEGIN UPDATE gallery_state SET token = lower(hex(randomblob(8))) WHERE id = 1; END;
+        CREATE TRIGGER IF NOT EXISTS gallery_on_person_update AFTER UPDATE OF name, expires_at ON persons
+        BEGIN UPDATE gallery_state SET token = lower(hex(randomblob(8))) WHERE id = 1; END;
+        CREATE TRIGGER IF NOT EXISTS gallery_on_person_delete AFTER DELETE ON persons
+        BEGIN UPDATE gallery_state SET token = lower(hex(randomblob(8))) WHERE id = 1; END;
+        """,
+    ),
 ]
 
 
