@@ -40,7 +40,7 @@ Without a session, a protected endpoint returns `403`:
 | Backup | `GET /api/database/export`, `POST /api/database/import` |
 | History | `DELETE /api/history`, `DELETE /api/history/<id>`, `GET /api/history/export` |
 | Analytics | `GET /api/analytics/presence/export` |
-| Unknown faces | `GET /api/suggestions/unknown` (it returns face crops of people who have not consented, [N1] #116), `POST /api/suggestions/unknown/<id>/enroll`, `.../dismiss`, `POST /api/suggestions/unknown/clear` |
+| Unknown faces | `GET /api/suggestions/unknown` (it returns face crops of people who have not consented, [N1] #116), `POST /api/suggestions/unknown/<id>/enroll` (also requires `consent: true`, [H12] #162), `.../dismiss`, `POST /api/suggestions/unknown/clear` |
 | Maintenance | `POST /api/diagnostics/recompute`, `/reindex-embeddings`, `/clear-cache`, `POST /api/retention/purge`, `GET/POST /api/benchmark` |
 
 ### Rate limits

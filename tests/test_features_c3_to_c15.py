@@ -417,7 +417,7 @@ def test_c14_unknown_face_grouping_and_suggestions(client):
     # Quick enrollment from suggestion
     enroll_resp = client.post(
         f"/api/suggestions/unknown/{cid}/enroll?require_face=false",
-        json={"name": "Unknown VIP Visitor"},
+        json={"name": "Unknown VIP Visitor", "consent": True},
     )
     assert enroll_resp.status_code == 201
     person = enroll_resp.get_json()["person"]

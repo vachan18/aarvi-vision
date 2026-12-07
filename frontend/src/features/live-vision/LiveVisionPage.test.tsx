@@ -124,7 +124,7 @@ describe('Live Vision page', () => {
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/api/suggestions/unknown/c1/enroll')).toBe(true);
     });
-    expect(calls.find((c) => c.path.endsWith('/enroll'))?.body).toEqual({ name: 'Dana' });
+    expect(calls.find((c) => c.path.endsWith('/enroll'))?.body).toEqual({ name: 'Dana', consent: true });
     // Confirmed twice on purpose: a toast, and the voice panel's latest update.
     expect(await screen.findAllByText('Registered Dana.')).toHaveLength(2);
   });

@@ -116,7 +116,7 @@ def test_concurrent_enrolls_of_one_cluster_create_one_person(monkeypatch):
     created = []
     gate = threading.Barrier(THREADS)
 
-    def fake_create_person(name, photo_list, require_face):
+    def fake_create_person(name, photo_list, require_face, client_ip=None):
         created.append(name)
         return {"id": len(created), "name": name}
 

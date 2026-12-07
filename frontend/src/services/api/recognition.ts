@@ -85,10 +85,11 @@ export const recognitionApi = {
       ...(signal && { signal }),
     }),
 
-  enrollSuggestion: (clusterId: string, name: string) =>
+  /** The server refuses enrolment unless the person's consent is confirmed (#162). */
+  enrollSuggestion: (clusterId: string, name: string, consent: boolean) =>
     apiRequest(`/api/suggestions/unknown/${encodeURIComponent(clusterId)}/enroll`, {
       method: 'POST',
-      body: { name },
+      body: { name, consent },
       schema: enrollResponseSchema,
     }),
 

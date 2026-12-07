@@ -39,10 +39,20 @@ def history():
 
 @pages_bp.get("/person/<int:person_id>")
 def person_detail(person_id: int):
-    """Individual person profile dossier view ([C8] Issue #33)."""
+    """Individual person profile dossier view ([C8] Issue #33).
+
+    The page renders the profile and history on the server, so it applies the
+    same API_KEY check as GET /api/persons/<id> ([H11] #147), before the lookup
+    so an unauthenticated caller cannot tell which ids exist. The 401 page loads
+    admin_auth.js, which asks for the key and reloads.
+    """
     from flask import abort
+    from app.auth import is_authenticated
     from app.services.person_service import PersonService
     from app.services.recognition_log_service import RecognitionLogService
+
+    if not is_authenticated():
+        abort(401)
 
     person = PersonService.get_person(person_id)
     if not person:

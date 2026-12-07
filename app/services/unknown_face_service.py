@@ -147,8 +147,17 @@ class UnknownFaceTracker:
         suggestions.sort(key=lambda s: s["sightings_count"], reverse=True)
         return suggestions
 
-    def enroll_suggestion(self, cluster_id: str, name: str, require_face: bool = True) -> Dict[str, Any]:
+    def enroll_suggestion(
+        self,
+        cluster_id: str,
+        name: str,
+        require_face: bool = True,
+        client_ip: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Convert an unknown cluster directly into a registered person profile.
+
+        The caller must have checked consent ([H12] #162). ``client_ip`` goes into
+        the new person's consent record, as in ``POST /api/persons``.
 
         The cluster is claimed (removed) under the lock before the slow
         registration runs outside it, so two concurrent enrolls of one cluster
@@ -163,7 +172,7 @@ class UnknownFaceTracker:
             raise ValidationError("Unknown face cluster not found or expired.")
 
         try:
-            new_person = self._register_cluster(cluster_id, cluster, clean_name, require_face)
+            new_person = self._register_cluster(cluster_id, cluster, clean_name, require_face, client_ip)
         except BaseException:
             with self._lock:
                 self._clusters.setdefault(cluster_id, cluster)
@@ -172,7 +181,11 @@ class UnknownFaceTracker:
 
     @staticmethod
     def _register_cluster(
-        cluster_id: str, cluster: Dict[str, Any], clean_name: str, require_face: bool
+        cluster_id: str,
+        cluster: Dict[str, Any],
+        clean_name: str,
+        require_face: bool,
+        client_ip: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Register ``cluster`` as a person. Runs without the lock (DB, encryption, model)."""
 
@@ -206,6 +219,7 @@ class UnknownFaceTracker:
             name=clean_name,
             photo_list=photo_list,
             require_face=require_face,
+            client_ip=client_ip,
         )
 
     def dismiss_suggestion(self, cluster_id: str) -> bool:
