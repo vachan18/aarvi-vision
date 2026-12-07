@@ -11,11 +11,17 @@ from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_MAX_QUEUE_SIZE = 16
+
+
+class FrameQueueFullError(RuntimeError):
+    """Raised when the queue is saturated; the API answers 503 with Retry-After (#148)."""
+
 
 class FrameQueueManager:
     """Bounded worker queue that throttles incoming frames and drops stale tasks."""
 
-    def __init__(self, max_queue_size: int = 16, num_workers: int = 2) -> None:
+    def __init__(self, max_queue_size: int = DEFAULT_MAX_QUEUE_SIZE, num_workers: int = 2) -> None:
         self.max_queue_size = max_queue_size
         self._executor = ThreadPoolExecutor(max_workers=num_workers, thread_name_prefix="frame-worker")
         self._lock = threading.Lock()
@@ -57,7 +63,7 @@ class FrameQueueManager:
             if active_queued >= self.max_queue_size:
                 self._dropped_frames += 1
                 logger.warning("Frame queue full (%d items); dropping frame from %s", active_queued, client_id)
-                raise RuntimeError("Frame queue full. Server is experiencing high load.")
+                raise FrameQueueFullError("Frame queue full. Server is experiencing high load.")
 
             started_event = threading.Event()
             self._pending_tasks[client_id] = {
@@ -127,11 +133,31 @@ _frame_queue_instance: Optional[FrameQueueManager] = None
 _frame_queue_lock = threading.Lock()
 
 
+def _configured_max_queue_size() -> int:
+    """``FRAME_QUEUE_MAX_SIZE`` from the app config, or the default outside an app context."""
+    try:
+        from flask import current_app
+
+        value = int(current_app.config.get("FRAME_QUEUE_MAX_SIZE", DEFAULT_MAX_QUEUE_SIZE))
+    except (RuntimeError, TypeError, ValueError):
+        return DEFAULT_MAX_QUEUE_SIZE
+    return max(1, value)
+
+
 def get_frame_queue() -> FrameQueueManager:
     global _frame_queue_instance
     if _frame_queue_instance is None:
         with _frame_queue_lock:
             if _frame_queue_instance is None:
-                _frame_queue_instance = FrameQueueManager()
+                _frame_queue_instance = FrameQueueManager(max_queue_size=_configured_max_queue_size())
     return _frame_queue_instance
+
+
+def reset_frame_queue() -> None:
+    """Drop the shared queue so the next call re-reads the config (tests only)."""
+    global _frame_queue_instance
+    with _frame_queue_lock:
+        old, _frame_queue_instance = _frame_queue_instance, None
+    if old is not None:
+        old._executor.shutdown(wait=False)
 

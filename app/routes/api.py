@@ -41,7 +41,7 @@ from app.auth import (
 from app.services.benchmark_service import BenchmarkService
 from app.services.consent_service import ConsentService
 from app.services.event_bus import SubscriberLimitReached, get_event_bus
-from app.services.frame_queue import get_frame_queue
+from app.services.frame_queue import FrameQueueFullError, get_frame_queue
 from app.services.image_encryption_service import ImageEncryptionService
 from app.services.migration_service import MigrationService
 from app.services.rate_limiter import (
@@ -488,6 +488,19 @@ def recognize():
                     current_app.logger.warning("Could not record recognition event: %s", log_exc)
 
         return jsonify(result), 200
+    except FrameQueueFullError:
+        # Back-pressure, not a server fault: clients wait Retry-After and resend (#148).
+        response = jsonify({
+            "status": "error",
+            "error": {
+                "code": 503,
+                "reason": "recognition_busy",
+                "message": "AARVI is busy recognising other frames. Try again in a moment.",
+            },
+        })
+        response.status_code = 503
+        response.headers["Retry-After"] = "1"
+        return response
     except (ModelNotLoadedError, FERModelNotLoadedError) as err:
         return _error_response(str(err), 503)
     except Exception as exc:

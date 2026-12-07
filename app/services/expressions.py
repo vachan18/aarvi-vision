@@ -75,6 +75,8 @@ class ExpressionClassifier:
         self.model_path = model_path
         self.confidence_threshold = float(confidence_threshold)
         self.min_face_size = int(min_face_size)
+        # setInput + forward on a shared cv2.dnn.Net is not thread-safe (#148).
+        self._lock = threading.Lock()
 
         try:
             self._net = cv2.dnn.readNetFromONNX(self.model_path)
@@ -188,8 +190,9 @@ class ExpressionClassifier:
             blob = cv2.dnn.blobFromImage(norm_img)
 
             # 4. Forward pass
-            self._net.setInput(blob, "data")
-            raw_output = self._net.forward("label")
+            with self._lock:
+                self._net.setInput(blob, "data")
+                raw_output = self._net.forward("label").copy()
 
             logits = raw_output[0].flatten()
 

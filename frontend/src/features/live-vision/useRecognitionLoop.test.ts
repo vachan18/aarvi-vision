@@ -153,6 +153,30 @@ describe('useRecognitionLoop', () => {
     });
   });
 
+  it('backs off on 503 recognition_busy like a 429 (#148)', async () => {
+    const server = fakeServer();
+    const { hook, onError } = setup();
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    await server.answer(
+      { status: 'error', error: { code: 503, reason: 'recognition_busy', message: 'AARVI is busy.' } },
+      503,
+      { 'Retry-After': '3' },
+    );
+    expect(onError).toHaveBeenCalledWith('AARVI is busy. Scanning resumes in 3 seconds.');
+    expect(hook.result.current.scanState).toBe('backoff');
+
+    await advance(2900);
+    expect(server.calls).toBe(1);
+    await advance(200);
+    expect(server.calls).toBe(2);
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
   it('ignores frames the server dropped', async () => {
     const server = fakeServer();
     const { hook, onResult } = setup();
