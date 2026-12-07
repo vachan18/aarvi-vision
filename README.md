@@ -426,11 +426,14 @@ The image runs Gunicorn (1 worker, 4 threads) as a non-root user.
 
 - **Build:** `pip install -r requirements.txt && python scripts/download_models.py`
 - **Start:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
+- **Instance type:** `starter`. A persistent disk needs a paid instance type.
+- **Persistent disk:** `aarvi-data`, 1 GB, mounted at `/var/data`, with `DATA_DIR=/var/data`. The SQLite database, the encrypted enrolment photos and the recognition history live there. Render's own filesystem is wiped on every deploy and restart, so without the disk every enrolled person is lost. Render snapshots the disk daily; for your own copy, use **Export** (`/api/database/export`).
+- A service with a disk runs a single instance and has no zero-downtime deploys: each deploy stops the old instance before the new one starts, so the site is briefly unavailable. AARVI already runs one Gunicorn worker, so nothing else changes.
 - Keep `SSE_MAX_SUBSCRIBERS` below `--threads`. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
 
 The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_KEY` and `ADMIN_PASSCODE` (see [Production mode](#production-mode)). Set them under **Environment** as secret values **before** deploying this version. Otherwise the new deploy fails to boot and Render keeps the previous one running. If the service already has an `ENCRYPTION_KEY`, keep it unchanged; to replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
 
-Add a persistent disk for `data/` (or set `DATA_DIR`). Keep `ALLOWED_ORIGINS` empty unless another site must call the API. Serve over HTTPS: browsers block the camera on plain HTTP outside localhost.
+Keep `ALLOWED_ORIGINS` empty unless another site must call the API. Serve over HTTPS: browsers block the camera on plain HTTP outside localhost.
 
 ### Client IP behind a proxy
 
