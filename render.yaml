@@ -4,26 +4,16 @@ services:
     # name can make Render create a new service with a new URL instead of updating this one.
     name: ai-person-recognition
     env: python
-    # Persistent disks need a paid instance type; on the free plan the filesystem is
-    # wiped on every deploy and restart, taking the database and photos with it (#185).
-    plan: starter
+    # Free plan: no persistent disk, so the filesystem (database, photos, history) is
+    # wiped on every deploy and restart (#185). Export a backup before redeploying.
+    plan: free
     buildCommand: "pip install -r requirements.txt && python scripts/download_models.py"
     startCommand: "gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app"
-    # SQLite database, encrypted enrolment photos and history live here (#185). Only
-    # this path survives deploys. A service with a disk runs one instance and has no
-    # zero-downtime deploys; AARVI already runs a single Gunicorn worker.
-    disk:
-      name: aarvi-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.15.2
       - key: FLASK_DEBUG
         value: "0"
-      # Must equal disk.mountPath above, or data is written to the ephemeral filesystem.
-      - key: DATA_DIR
-        value: /var/data
       # Production mode refuses to start without the three secrets below ([H4] #78).
       # sync: false makes Render ask for each value; set them in the dashboard.
       - key: APP_ENV

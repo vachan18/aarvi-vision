@@ -256,18 +256,3 @@ def test_render_blueprint_runs_in_production_mode_and_asks_for_secrets():
     assert re.search(r"- key: APP_ENV\s+value: production", text)
     for name in ("SECRET_KEY", "ENCRYPTION_KEY", "ADMIN_PASSCODE"):
         assert re.search(rf"- key: {name}\s+sync: false", text), name
-
-
-def test_render_blueprint_keeps_data_on_a_persistent_disk():
-    """Render's filesystem is wiped on deploy and restart; data must live on the disk (#185)."""
-    text = (ROOT / "render.yaml").read_text()
-    disk = re.search(r"^    disk:\n((?:      .*\n)+)", text, re.MULTILINE)
-    assert disk, "render.yaml must attach a persistent disk"
-    mount = re.search(r"mountPath: (\S+)", disk.group(1))
-    assert mount and mount.group(1).startswith("/")
-    assert re.search(r"sizeGB: [1-9]", disk.group(1))
-    data_dir = re.search(r"- key: DATA_DIR\s+value: (\S+)", text)
-    assert data_dir and data_dir.group(1) == mount.group(1), "DATA_DIR must point at the disk mount path"
-    # Persistent disks are not available on Render's free plan.
-    plan = re.search(r"^    plan: (\S+)", text, re.MULTILINE)
-    assert plan and plan.group(1) != "free"
