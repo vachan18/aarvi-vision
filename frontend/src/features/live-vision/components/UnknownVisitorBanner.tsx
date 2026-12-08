@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { UserRound, X } from 'lucide-react';
+import { UserIcon, XIcon } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 
 import { useToast } from '@/app/providers/ToastProvider';
@@ -75,7 +75,7 @@ export function UnknownVisitorBanner({ suggestion, onRegistered }: Props) {
           />
         ) : (
           <span className="flex size-14 shrink-0 items-center justify-center rounded-md border border-border-2 bg-raised">
-            <UserRound aria-hidden="true" className="size-6 text-text-3" />
+            <UserIcon aria-hidden="true" className="size-6 text-text-3" />
           </span>
         )}
         <div className="min-w-0 flex-1">
@@ -86,7 +86,7 @@ export function UnknownVisitorBanner({ suggestion, onRegistered }: Props) {
         </div>
         <IconButton
           label="Dismiss this suggestion"
-          icon={<X />}
+          icon={<XIcon />}
           disabled={dismiss.isPending}
           onClick={() => {
             dismiss.mutate();

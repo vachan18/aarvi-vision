@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
+import { CheckCircleIcon, InfoIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -19,7 +19,7 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TOAST_MS = 6000;
-const ICONS = { success: CircleCheck, error: CircleAlert, info: Info } as const;
+const ICONS = { success: CheckCircleIcon, error: WarningCircleIcon, info: InfoIcon } as const;
 
 /**
  * Short status messages. Two live regions keep announcements reliable: errors
@@ -82,7 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               className="rounded-sm p-1 text-text-2 hover:bg-hover hover:text-text"
               aria-label="Dismiss notification"
             >
-              <X aria-hidden="true" className="size-4" />
+              <XIcon aria-hidden="true" className="size-4" />
             </button>
           </motion.div>
         );

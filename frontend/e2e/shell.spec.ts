@@ -13,6 +13,12 @@ function watchProblems(page: Page): string[] {
   return problems;
 }
 
+/** Sign-in, sign-out, the API key and the theme switch live in the carer menu. */
+async function openCarerMenu(page: Page) {
+  await page.getByRole('button', { name: /^Carer/ }).click();
+  return page.getByRole('region', { name: 'Carer' });
+}
+
 async function cspViolations(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? []);
 }
@@ -35,12 +41,12 @@ test('serves the app under the production CSP with no violations or console erro
   expect(csp).toContain("script-src 'self' 'nonce-");
   expect(csp).not.toContain('unsafe-inline');
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Home:/ })).toBeVisible();
   // Live data from the real API.
-  await expect(page.getByText(/AARVI is running, version/)).toBeVisible();
+  await expect(page.getByText('All systems ready')).toBeVisible();
 
   // The sign-in dialog uses Radix's scroll lock, which injects a <style> tag: it must carry the nonce.
-  await page.getByRole('button', { name: 'Admin sign-in' }).click();
+  await (await openCarerMenu(page)).getByRole('button', { name: 'Admin sign-in' }).click();
   await expect(page.getByRole('dialog', { name: 'Admin sign-in' })).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -49,12 +55,17 @@ test('serves the app under the production CSP with no violations or console erro
 });
 
 test('deep links load directly and unknown pages show a 404 page', async ({ page }) => {
-  await page.goto('/app/history');
-  await expect(page.getByRole('heading', { level: 1, name: 'Recognition history' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Open Recognition history/ })).toHaveAttribute(
-    'href',
-    '/history',
-  );
+  for (const [path, heading] of [
+    ['/app/history', 'History'],
+    ['/app/analytics', 'This week'],
+    ['/app/accessibility', 'Comfort'],
+    ['/app/privacy', 'Privacy & data'],
+    ['/app/diagnostics', 'AARVI is healthy'],
+    ['/app/live', "Who's here"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeAttached();
+  }
 
   await page.goto('/app/no-such-page');
   await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
@@ -62,7 +73,7 @@ test('deep links load directly and unknown pages show a 404 page', async ({ page
 
 test('admin sign-in and sign-out work against the real API', async ({ page }) => {
   await page.goto('/app/');
-  await page.getByRole('button', { name: 'Admin sign-in' }).click();
+  await (await openCarerMenu(page)).getByRole('button', { name: 'Admin sign-in' }).click();
   const dialog = page.getByRole('dialog', { name: 'Admin sign-in' });
   const input = dialog.getByLabel('Admin passcode');
   await expect(input).toBeFocused();
@@ -74,58 +85,58 @@ test('admin sign-in and sign-out work against the real API', async ({ page }) =>
   await input.fill(E2E_PASSCODE);
   await input.press('Enter');
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Signed in/);
   const status = await page.evaluate(async () => (await fetch('/api/auth/status')).json());
   expect(status).toMatchObject({ is_admin: true });
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('button', { name: 'Admin sign-in' })).toBeVisible();
+  await (await openCarerMenu(page)).getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Not signed in/);
   const after = await page.evaluate(async () => (await fetch('/api/auth/status')).json());
   expect(after).toMatchObject({ is_admin: false });
 });
 
 test('keyboard: the skip link is first and moves focus to the main content', async ({ page }) => {
   await page.goto('/app/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Home:/ })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main')).toBeFocused();
 });
 
-test('mobile drawer traps focus and returns it to the menu button', async ({ page }) => {
-  for (const motion of ['no-preference', 'reduce'] as const) {
-    await page.emulateMedia({ reducedMotion: motion });
-    await page.setViewportSize({ width: 375, height: 760 });
-    await page.goto('/app/');
-    const menu = page.getByRole('button', { name: 'Open navigation menu' });
-    await menu.click();
-    const drawer = page.getByRole('dialog', { name: 'Navigation' });
-    await expect(drawer).toBeVisible();
-    for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('Tab');
-      expect(
-        await drawer.evaluate((el) => el.contains(document.activeElement)),
-        `${motion}: focus left the drawer`,
-      ).toBe(true);
-    }
-    await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
-    await expect(menu).toBeFocused();
-  }
+test('phones get the tabs at the bottom with Who’s here in the middle; search opens with Ctrl K', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto('/app/');
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  const tabs = page.getByRole('navigation', { name: 'Tabs' });
+  await expect(tabs).toBeVisible();
+  await tabs.getByRole('link', { name: 'Activity' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('dialog', { name: 'Search' });
+  await search.getByRole('combobox').fill('privacy');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy & data' })).toBeVisible();
 });
 
 test('the theme choice is shared with the classic pages', async ({ page }) => {
+  // Day is the React default (#190); choosing Night is saved with the classic key.
   await page.goto('/app/');
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await (await openCarerMenu(page)).getByRole('button', { name: 'Switch to Night theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.goto('/app/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await (await openCarerMenu(page)).getByRole('button', { name: 'Switch to Day theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 });
 
 for (const width of [375, 768, 1280]) {
@@ -135,9 +146,19 @@ for (const width of [375, 768, 1280]) {
         localStorage.setItem('theme-preference', t);
       }, theme);
       await page.setViewportSize({ width, height: 900 });
-      for (const path of ['/app/', '/app/live']) {
+      for (const path of [
+        '/app/',
+        '/app/live',
+        '/app/history',
+        '/app/analytics',
+        '/app/accessibility',
+        '/app/privacy',
+        '/app/diagnostics',
+      ]) {
         await page.goto(path);
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+        // Let each page's data arrive, so the audit sees the finished page rather than "Loading…".
+        await page.waitForLoadState('networkidle');
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         // Audit the settled page: text mid-fade has lower contrast than the finished design.
         await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
@@ -148,9 +169,47 @@ for (const width of [375, 768, 1280]) {
           results.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`),
           path,
         ).toEqual([]);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-        expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
+        const overflow = await page.evaluate(() => {
+          const width = document.documentElement.scrollWidth - window.innerWidth;
+          // Name the widest culprits, so a failure says what to fix.
+          const culprits = [...document.querySelectorAll('body *')]
+            .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+            .slice(-3)
+            .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 40)}"`);
+          return { width, culprits };
+        });
+        expect(
+          overflow.width,
+          `${path} scrolls sideways: ${overflow.culprits.join(', ')}`,
+        ).toBeLessThanOrEqual(0);
       }
     });
   }
 }
+
+test('every button is at least 48px tall (Signature foundations, #190)', async ({ page }) => {
+  for (const path of [
+    '/app/',
+    '/app/manage',
+    '/app/register',
+    '/app/history',
+    '/app/analytics',
+    '/app/accessibility',
+    '/app/privacy',
+    '/app/diagnostics',
+    '/app/live',
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+    await page.waitForLoadState('networkidle');
+    const short = await page.locator('button:visible').evaluateAll((buttons) =>
+      buttons
+        .map((b) => ({
+          name: b.getAttribute('aria-label') ?? b.textContent?.trim(),
+          h: b.getBoundingClientRect().height,
+        }))
+        .filter((b) => b.h < 47.5),
+    );
+    expect(short, `${path}: ${JSON.stringify(short)}`).toEqual([]);
+  }
+});

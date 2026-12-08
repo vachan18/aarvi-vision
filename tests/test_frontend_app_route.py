@@ -115,18 +115,3 @@ def test_missing_build_returns_a_clear_503(tmp_path):
 def test_classic_pages_and_api_are_unaffected(frontend_client):
     assert frontend_client.get("/").status_code == 200
     assert frontend_client.get("/api/health").get_json()["status"] == "ok"
-
-
-# ---- Design tokens: the React copy must match the classic stylesheet ------------------------
-
-def test_frontend_tokens_match_the_classic_stylesheet():
-    """frontend/src/styles/tokens.css is a verbatim copy of the token section of aarvi.css.
-
-    Regenerate with: sed -n '8,197p' app/static/css/aarvi.css > frontend/src/styles/tokens.css
-    (until the classic pages are removed in O5 #144 and only one copy remains).
-    """
-    classic = (ROOT / "app" / "static" / "css" / "aarvi.css").read_text(encoding="utf-8")
-    react = (ROOT / "frontend" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8")
-    start = classic.index("/* 1. Tokens")
-    end = classic.index("/* 2. Base")
-    assert react.strip() == classic[start:end].strip()

@@ -51,7 +51,7 @@ The mark is an open eye on a deep navy tile: AARVI sees on the user's behalf. It
 Rules:
 
 - Keep clear space of at least a quarter of the mark's width on every side.
-- Do not recolour, stretch, rotate, outline or add effects to the mark.
+- Do not recolour, stretch, rotate, outline or add effects to the mark. The one approved colourway besides navy and cyan is the **Signature** mark used by the React app (`frontend/src/components/layout/BrandMark.tsx`): an aubergine `#1E1A2E` tile with a marigold `#FFC233` eye, approved by the owner on 8 December 2026 (#189). The classic pages and the static assets above keep navy and cyan until the O5 cutover (#144).
 - **Do not animate the mark.** AARVI uses no idle or looping logo motion, which helps users with low vision, vestibular disorders or attention difficulties.
 - In the interface the mark is decorative (`aria-hidden="true"`), because the visible "AARVI" wordmark next to it already names the product. Standalone SVG files carry a `<title>` for when they are used on their own.
 

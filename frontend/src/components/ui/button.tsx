@@ -5,24 +5,28 @@ import { cn } from '@/lib/cn';
 
 export const buttonVariants = cva(
   [
-    'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none',
-    'transition-colors duration-150 ease-standard',
-    'disabled:cursor-not-allowed disabled:opacity-50',
-    '[&_svg]:size-4 [&_svg]:shrink-0',
+    'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap select-none',
+    // Press: a 90ms settle on the Signature curve (docs/design-architecture.md, Motion).
+    'transition-[background-color,border-color,color,transform] duration-[90ms] ease-standard active:scale-[0.97]',
+    'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
+    '[&_svg]:size-5 [&_svg]:shrink-0',
   ],
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-text-inverse hover:bg-accent-hover',
-        secondary: 'border border-border-2 bg-raised text-text hover:border-border-3 hover:bg-overlay',
+        // Marigold with an ink label; the inner bottom shade keeps its edge visible on the warm ground.
+        primary:
+          'bg-accent font-bold text-on-accent shadow-[inset_0_-2px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover',
+        secondary: 'border border-border-2 bg-raised text-text hover:border-border-3 hover:bg-subtle',
         ghost: 'text-text-2 hover:bg-hover hover:text-text',
-        danger: 'bg-danger text-text-inverse hover:opacity-90',
+        danger: 'bg-danger font-bold text-text-inverse hover:opacity-90',
       },
       size: {
-        sm: 'h-8 px-3 text-sm',
-        md: 'h-10 px-4 text-base',
-        lg: 'h-12 px-5 text-md',
-        icon: 'size-10 p-0',
+        // 48px is the smallest target in Care (S1 #190); sm only tightens the padding.
+        sm: 'h-12 px-3.5 text-sm',
+        md: 'h-12 px-4 text-base',
+        lg: 'h-14 px-5 text-md',
+        icon: 'size-12 p-0',
       },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },

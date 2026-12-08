@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleCheck,
-  ShieldCheck,
-  TriangleAlert,
-  UserPlus,
-} from 'lucide-react';
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ShieldCheckIcon,
+  UserPlusIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -196,278 +196,333 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <PageHeader
-        eyebrow="Workspace"
-        title="Register a person"
-        icon={UserPlus}
-        lead="Add someone with their consent and a few reference photos. AARVI then recognises them and says their name."
-      />
-
-      {step !== 'done' && (
-        <nav aria-label="Registration steps" className="mb-6">
-          <ol className="grid grid-cols-3 gap-2">
-            {STEPS.map(({ step: n, label }) => {
-              const current = step === n;
-              const complete = typeof step === 'number' && n < step;
-              return (
-                <li
-                  key={n}
-                  aria-current={current ? 'step' : undefined}
-                  className={cn(
-                    'flex items-center gap-2 rounded-md border px-3 py-2 text-sm',
-                    current ? 'border-accent bg-accent-soft text-accent-text' : 'border-border text-text-2',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)_18rem]">
+      <aside aria-label="Progress" className="flex flex-col gap-4 lg:sticky lg:top-28 lg:self-start">
+        <div>
+          <p className="text-text-2">Introducing</p>
+          <p className="mt-1 flex items-center gap-3 font-heading text-xl font-semibold text-text">
+            {slots[0] ? (
+              <img
+                src={slots[0].previewUrl}
+                alt=""
+                className="size-12 rounded-full object-cover ring-2 ring-accent"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="grid size-12 place-items-center rounded-full border-2 border-dashed border-border-3 text-text-3"
+              >
+                <UserPlusIcon className="size-5" />
+              </span>
+            )}
+            <span className="min-w-0 truncate">{name.trim() || 'Someone new'}</span>
+          </p>
+        </div>
+        {step !== 'done' && (
+          <nav aria-label="Registration steps">
+            <ol className="flex flex-row gap-1.5 lg:flex-col">
+              {STEPS.map(({ step: n, label }) => {
+                const current = step === n;
+                const complete = typeof step === 'number' && n < step;
+                return (
+                  <li
+                    key={n}
+                    aria-current={current ? 'step' : undefined}
                     className={cn(
-                      'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
-                      complete ? 'border-success bg-success-soft text-success' : 'border-current',
+                      'flex min-h-12 flex-1 items-center gap-3 rounded-md px-3 font-semibold',
+                      current ? 'bg-surface text-text shadow-card' : complete ? 'text-text' : 'text-text-3',
                     )}
                   >
-                    {complete ? <Check className="size-3.5" /> : n}
-                  </span>
-                  {complete ? (
-                    <button
-                      type="button"
-                      className="truncate text-left underline-offset-2 hover:underline"
-                      onClick={() => {
-                        goTo(n);
-                      }}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold',
+                        complete
+                          ? 'bg-success text-text-inverse'
+                          : current
+                            ? 'bg-text text-surface'
+                            : 'border-2 border-border-3',
+                      )}
                     >
-                      <span className="sr-only">Completed: </span>
-                      {label}
-                    </button>
-                  ) : (
-                    <span className="truncate">{label}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      )}
+                      {complete ? <CheckIcon weight="bold" className="size-4" /> : n}
+                    </span>
+                    {complete ? (
+                      <button
+                        type="button"
+                        className="truncate text-left underline-offset-2 hover:underline"
+                        onClick={() => {
+                          goTo(n);
+                        }}
+                      >
+                        <span className="sr-only">Completed: </span>
+                        {label}
+                      </button>
+                    ) : (
+                      <span className="truncate">{label}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        )}
+      </aside>
 
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (step === 1) void continueFromDetails();
-          else if (step === 2) continueFromPhotos();
-          else if (step === 3 && !create.isPending) void submit();
-        }}
-      >
-        {step === 1 && (
-          <StepPanel headingRef={headingRef} title="Person details" subtitle="Step 1 of 3: name and consent">
-            <ErrorSummary problems={detailProblems} focusKey={detailsAttempted} />
-            <TextField
-              id={detailFieldId('name')}
-              label="Full name"
-              required
-              autoComplete="off"
-              maxLength={100}
-              hint="Spoken announcements use this exact name when the person is recognised."
-              error={errors.name?.message}
-              {...register('name')}
-            />
-            {duplicate && (
-              <p role="status" className="flex gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-text">
-                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
-                <span>
-                  A person named “{duplicate.name}” is already registered (ID #{duplicate.id}).{' '}
-                  <Link to={`/person/${duplicate.id}`} className="font-medium text-accent-text underline">
-                    View their profile
-                  </Link>{' '}
-                  or continue to register a separate profile.
-                </span>
-              </p>
-            )}
-            <CheckboxField
-              id={detailFieldId('consent')}
-              required
-              label={
-                <>
-                  <strong>I have this person’s consent.</strong> They have given explicit permission to store
-                  and process their facial image on this device.
-                </>
-              }
-              error={errors.consent?.message}
-              {...register('consent')}
-            />
-            <CheckboxField
-              id="register-isGuest"
-              label={<strong>Temporary visitor</strong>}
-              hint="The profile, photos and face data are deleted automatically after the number of days you choose."
-              {...register('isGuest')}
-            />
-            {isGuest && (
-              <TextField
-                id={detailFieldId('expiresInDays')}
-                label="Delete after (days)"
-                type="number"
-                inputMode="numeric"
-                min={RETENTION_MIN_DAYS}
-                max={RETENTION_MAX_DAYS}
-                required
-                className="max-w-48"
-                error={errors.expiresInDays?.message}
-                {...register('expiresInDays')}
-              />
-            )}
-            <aside
-              aria-labelledby="privacy-heading"
-              className="flex gap-3 rounded-lg border border-border bg-sunken p-4"
+      <div className="min-w-0">
+        <PageHeader
+          title="Introduce someone"
+          lead="With their consent and a few clear photos, AARVI learns to recognise them and says their name."
+        />
+
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (step === 1) void continueFromDetails();
+            else if (step === 2) continueFromPhotos();
+            else if (step === 3 && !create.isPending) void submit();
+          }}
+        >
+          {step === 1 && (
+            <StepPanel
+              headingRef={headingRef}
+              title="Person details"
+              subtitle="Step 1 of 3: name and consent"
             >
-              <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent-text" />
-              <div>
-                <h3 id="privacy-heading" className="font-semibold text-text">
-                  Biometric data &amp; privacy
-                </h3>
-                <p className="mt-1 text-sm text-text-2">
-                  Facial images are sensitive biometric data. Registered photos are encrypted, stored by AARVI
-                  and used only to recognise this person. They are never sent to a third-party service.
-                  Deleting the person from Manage people removes their photos and face data.
+              <ErrorSummary problems={detailProblems} focusKey={detailsAttempted} />
+              <TextField
+                id={detailFieldId('name')}
+                label="Full name"
+                required
+                autoComplete="off"
+                maxLength={100}
+                hint="Spoken announcements use this exact name when the person is recognised."
+                error={errors.name?.message}
+                {...register('name')}
+              />
+              {duplicate && (
+                <p
+                  role="status"
+                  className="flex gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-text"
+                >
+                  <WarningIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+                  <span>
+                    A person named “{duplicate.name}” is already registered (ID #{duplicate.id}).{' '}
+                    <Link to={`/person/${duplicate.id}`} className="font-medium text-accent-text underline">
+                      View their profile
+                    </Link>{' '}
+                    or continue to register a separate profile.
+                  </span>
                 </p>
-              </div>
-            </aside>
-            <StepActions>
-              <Link to="/manage" className={buttonVariants({ variant: 'ghost' })}>
-                Cancel
-              </Link>
-              <Button type="submit" variant="primary">
-                Continue
-                <ArrowRight aria-hidden="true" />
-              </Button>
-            </StepActions>
-          </StepPanel>
-        )}
+              )}
+              <CheckboxField
+                id={detailFieldId('consent')}
+                required
+                label={
+                  <>
+                    <strong>I have this person’s consent.</strong> They have given explicit permission to
+                    store and process their facial image on this device.
+                  </>
+                }
+                error={errors.consent?.message}
+                {...register('consent')}
+              />
+              <CheckboxField
+                id="register-isGuest"
+                label={<strong>Temporary visitor</strong>}
+                hint="The profile, photos and face data are deleted automatically after the number of days you choose."
+                {...register('isGuest')}
+              />
+              {isGuest && (
+                <TextField
+                  id={detailFieldId('expiresInDays')}
+                  label="Delete after (days)"
+                  type="number"
+                  inputMode="numeric"
+                  min={RETENTION_MIN_DAYS}
+                  max={RETENTION_MAX_DAYS}
+                  required
+                  className="max-w-48"
+                  error={errors.expiresInDays?.message}
+                  {...register('expiresInDays')}
+                />
+              )}
+              <aside
+                aria-label="Biometric data and privacy"
+                className="flex gap-3 rounded-lg border border-border bg-sunken p-4 xl:hidden"
+              >
+                <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent-text" />
+                <div>
+                  <h3 className="font-semibold text-text">Biometric data &amp; privacy</h3>
+                  <p className="mt-1 text-sm text-text-2">
+                    Facial images are sensitive biometric data. Registered photos are encrypted, stored by
+                    AARVI and used only to recognise this person. They are never sent to a third-party
+                    service. Deleting the person from Manage people removes their photos and face data.
+                  </p>
+                </div>
+              </aside>
+              <StepActions>
+                <Link to="/manage" className={buttonVariants({ variant: 'ghost' })}>
+                  Cancel
+                </Link>
+                <Button type="submit" variant="primary">
+                  Continue
+                  <ArrowRightIcon aria-hidden="true" />
+                </Button>
+              </StepActions>
+            </StepPanel>
+          )}
 
-        {step === 2 && (
-          <StepPanel
-            headingRef={headingRef}
-            title="Reference photos"
-            subtitle="Step 2 of 3: one clear frontal photo is needed. Three or four angles give the most reliable recognition."
-          >
-            <ErrorSummary problems={photoProblems} focusKey={photoAttempt} />
-            <PoseSlots
-              slots={slots}
-              cameraAvailable={cameraAvailable}
-              onPhoto={(index, file) => {
-                setPhotoProblems([]);
-                addPhoto(index, file, file.name, 'upload');
-              }}
-              onRemove={clear}
-              onOpenCamera={setStudioIndex}
-              onProblems={(messages) => {
-                setPhotoProblems(messages.map((message) => ({ fieldId: 'photo-bulk-input', message })));
-                if (messages.length) setPhotoAttempt((n) => n + 1);
-              }}
-            />
-            <StepActions>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  goTo(1);
+          {step === 2 && (
+            <StepPanel
+              headingRef={headingRef}
+              title="Reference photos"
+              subtitle="Step 2 of 3: one clear frontal photo is needed. Three or four angles give the most reliable recognition."
+            >
+              <ErrorSummary problems={photoProblems} focusKey={photoAttempt} />
+              <PoseSlots
+                slots={slots}
+                cameraAvailable={cameraAvailable}
+                onPhoto={(index, file) => {
+                  setPhotoProblems([]);
+                  addPhoto(index, file, file.name, 'upload');
                 }}
-              >
-                <ArrowLeft aria-hidden="true" />
-                Back
-              </Button>
-              <Button type="submit" variant="primary">
-                Continue
-                <ArrowRight aria-hidden="true" />
-              </Button>
-            </StepActions>
-          </StepPanel>
-        )}
-
-        {step === 3 && (
-          <StepPanel
-            headingRef={headingRef}
-            title="Review & register"
-            subtitle="Step 3 of 3: check everything before saving"
-          >
-            {submitError && (
-              <div
-                role="alert"
-                className="flex gap-2 rounded-lg border-2 border-danger bg-danger-soft p-4 text-danger"
-              >
-                <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-                <p className="font-medium">{submitError}</p>
-              </div>
-            )}
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
-              <dt className="font-medium text-text-2">Name</dt>
-              <dd className="text-text">{name.trim()}</dd>
-              <dt className="font-medium text-text-2">Consent</dt>
-              <dd className="text-text">Given</dd>
-              <dt className="font-medium text-text-2">Profile</dt>
-              <dd className="text-text">
-                {isGuest
-                  ? `Temporary visitor, deleted after ${plural(Number(expiresInDays), 'day')}`
-                  : 'Standard (kept until you delete it)'}
-              </dd>
-              <dt className="font-medium text-text-2">Photos</dt>
-              <dd>
-                <ul className="flex flex-wrap gap-3">
-                  {POSE_SLOTS.map(({ index, pose, label }) => {
-                    const slot = slots[index];
-                    return slot ? (
-                      <li key={pose} className="flex flex-col items-center gap-1">
-                        <img src={slot.previewUrl} alt="" className="size-20 rounded-md object-cover" />
-                        <span className="text-xs text-text-2">{label}</span>
-                      </li>
-                    ) : null;
-                  })}
-                </ul>
-              </dd>
-            </dl>
-            <StepActions>
-              <Button
-                variant="ghost"
-                disabled={create.isPending}
-                onClick={() => {
-                  goTo(2);
+                onRemove={clear}
+                onOpenCamera={setStudioIndex}
+                onProblems={(messages) => {
+                  setPhotoProblems(messages.map((message) => ({ fieldId: 'photo-bulk-input', message })));
+                  if (messages.length) setPhotoAttempt((n) => n + 1);
                 }}
-              >
-                <ArrowLeft aria-hidden="true" />
-                Back
-              </Button>
-              <Button type="submit" variant="primary" disabled={create.isPending}>
-                {create.isPending ? 'Registering…' : `Register ${plural(photoCount, 'photo')}`}
-              </Button>
-            </StepActions>
-          </StepPanel>
-        )}
-      </form>
+              />
+              <StepActions>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    goTo(1);
+                  }}
+                >
+                  <ArrowLeftIcon aria-hidden="true" />
+                  Back
+                </Button>
+                <Button type="submit" variant="primary">
+                  Continue
+                  <ArrowRightIcon aria-hidden="true" />
+                </Button>
+              </StepActions>
+            </StepPanel>
+          )}
 
-      {step === 'done' && registered && (
-        <Panel>
-          <div role="status" className="flex flex-col items-center gap-3 py-6 text-center">
-            <CircleCheck aria-hidden="true" className="size-12 text-success" />
-            <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-text">
-              {registered.name} is registered
-            </h2>
-            <p className="text-text-2">
-              Saved with {plural(registered.images_count, 'photo')}.{' '}
-              {registered.is_guest ? <Badge tone="warning">Temporary visitor</Badge> : null}
-            </p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <Button variant="primary" onClick={registerAnother}>
-                <UserPlus aria-hidden="true" />
-                Register another
-              </Button>
-              <Link to={`/person/${registered.id}`} className={buttonVariants({ variant: 'secondary' })}>
-                View profile
-              </Link>
-              <Link to="/manage" className={buttonVariants({ variant: 'ghost' })}>
-                Manage people
-              </Link>
+          {step === 3 && (
+            <StepPanel
+              headingRef={headingRef}
+              title="Review & register"
+              subtitle="Step 3 of 3: check everything before saving"
+            >
+              {submitError && (
+                <div
+                  role="alert"
+                  className="flex gap-2 rounded-lg border-2 border-danger bg-danger-soft p-4 text-danger"
+                >
+                  <WarningIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                  <p className="font-medium">{submitError}</p>
+                </div>
+              )}
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
+                <dt className="font-medium text-text-2">Name</dt>
+                <dd className="text-text">{name.trim()}</dd>
+                <dt className="font-medium text-text-2">Consent</dt>
+                <dd className="text-text">Given</dd>
+                <dt className="font-medium text-text-2">Profile</dt>
+                <dd className="text-text">
+                  {isGuest
+                    ? `Temporary visitor, deleted after ${plural(Number(expiresInDays), 'day')}`
+                    : 'Standard (kept until you delete it)'}
+                </dd>
+                <dt className="font-medium text-text-2">Photos</dt>
+                <dd>
+                  <ul className="flex flex-wrap gap-3">
+                    {POSE_SLOTS.map(({ index, pose, label }) => {
+                      const slot = slots[index];
+                      return slot ? (
+                        <li key={pose} className="flex flex-col items-center gap-1">
+                          <img src={slot.previewUrl} alt="" className="size-20 rounded-md object-cover" />
+                          <span className="text-xs text-text-2">{label}</span>
+                        </li>
+                      ) : null;
+                    })}
+                  </ul>
+                </dd>
+              </dl>
+              <StepActions>
+                <Button
+                  variant="ghost"
+                  disabled={create.isPending}
+                  onClick={() => {
+                    goTo(2);
+                  }}
+                >
+                  <ArrowLeftIcon aria-hidden="true" />
+                  Back
+                </Button>
+                <Button type="submit" variant="primary" disabled={create.isPending}>
+                  {create.isPending ? 'Registering…' : `Register ${plural(photoCount, 'photo')}`}
+                </Button>
+              </StepActions>
+            </StepPanel>
+          )}
+        </form>
+
+        {step === 'done' && registered && (
+          <Panel>
+            <div role="status" className="flex flex-col items-center gap-3 py-6 text-center">
+              <CheckCircleIcon aria-hidden="true" className="size-12 text-success" />
+              <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-text">
+                {registered.name} is registered
+              </h2>
+              <p className="text-text-2">
+                Saved with {plural(registered.images_count, 'photo')}.{' '}
+                {registered.is_guest ? <Badge tone="warning">Temporary visitor</Badge> : null}
+              </p>
+              <div className="mt-2 flex flex-wrap justify-center gap-2">
+                <Button variant="primary" onClick={registerAnother}>
+                  <UserPlusIcon aria-hidden="true" />
+                  Register another
+                </Button>
+                <Link to={`/person/${registered.id}`} className={buttonVariants({ variant: 'secondary' })}>
+                  View profile
+                </Link>
+                <Link to="/manage" className={buttonVariants({ variant: 'ghost' })}>
+                  Manage people
+                </Link>
+              </div>
             </div>
-          </div>
-        </Panel>
-      )}
+          </Panel>
+        )}
+      </div>
+
+      <aside
+        aria-labelledby="privacy-heading"
+        className="hidden flex-col gap-4 xl:sticky xl:top-28 xl:flex xl:self-start"
+      >
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-card">
+          <h2 id="privacy-heading" className="flex items-center gap-2 text-lg font-semibold text-text">
+            <ShieldCheckIcon aria-hidden="true" className="size-5 text-accent-text" />
+            Their face, their say
+          </h2>
+          <p className="mt-2 text-sm text-text-2">
+            Photos are encrypted, stay on this computer and are used only to recognise them. They can ask for
+            everything to be removed at any time.
+          </p>
+        </div>
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-card">
+          <h2 className="text-lg font-semibold text-text">Good photos</h2>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-text-2">
+            <li>One face in the picture</li>
+            <li>Good light from the front</li>
+            <li>Straight on first, then a little to each side</li>
+          </ul>
+        </div>
+      </aside>
 
       <CameraStudio
         startIndex={studioIndex}
@@ -496,19 +551,22 @@ function StepPanel({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby="register-step-heading" className="rounded-lg border border-border bg-surface">
-      <header className="border-b border-border px-5 py-4">
+    <section
+      aria-labelledby="register-step-heading"
+      className="rounded-lg border border-border bg-surface shadow-card"
+    >
+      <header className="px-5 pt-5 md:px-6">
         <h2
           id="register-step-heading"
           ref={headingRef}
           tabIndex={-1}
-          className="text-lg font-semibold text-text"
+          className="text-2xl font-semibold text-text"
         >
           {title}
         </h2>
         <p className="mt-0.5 text-sm text-text-2">{subtitle}</p>
       </header>
-      <div className="flex flex-col gap-5 px-5 py-5">{children}</div>
+      <div className="flex flex-col gap-5 px-5 py-5 md:px-6">{children}</div>
     </section>
   );
 }

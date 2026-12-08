@@ -40,6 +40,13 @@ const PEOPLE = [
 ];
 const list = (persons = PEOPLE) => json({ status: 'ok', count: persons.length, persons });
 
+/** Last-seen times and "someone new" suggestions, which the page reads beside the people list. */
+const EXTRAS = {
+  'GET /api/analytics/presence': () =>
+    json({ status: 'ok', total_persons: 3, present_today_count: 0, persons: [] }),
+  'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
+};
+
 function renderManage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: ['/manage'] });
@@ -63,31 +70,30 @@ afterEach(() => {
 
 describe('Manage people page', () => {
   it('lists people A–Z with totals and has no axe violations', async () => {
-    mockFetch({ 'GET /api/auth/status': AUTH, 'GET /api/persons': () => list() });
+    mockFetch({ ...EXTRAS, 'GET /api/auth/status': AUTH, 'GET /api/persons': () => list() });
     renderManage();
     await screen.findByRole('list', { name: 'People' });
     expect(names()).toEqual(['asha', 'Meera', 'Ravi']);
-    expect(screen.getByText('Registered people', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
-      '3',
-    );
-    expect(screen.getByText('Temporary visitors', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
-      '1',
-    );
+    expect(screen.getByText('3 people AARVI can recognise · 1 visitor')).toBeInTheDocument();
+    const show = screen.getByRole('group', { name: 'Show' });
+    expect(within(show).getByRole('button', { name: 'All 3' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(show).getByRole('button', { name: 'Visitors 1' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Meera' })).toHaveAttribute('href', '/person/3');
     expect(await axe(document.body)).toHaveNoViolations();
   });
 
   it('searches on the server, filters and sorts on the client', async () => {
     const { calls } = mockFetch({
+      ...EXTRAS,
       'GET /api/auth/status': AUTH,
       'GET /api/persons': (_init, url) => (url.includes('q=me') ? list([PEOPLE[2]!]) : list()),
     });
     const { user } = renderManage();
     await screen.findByRole('list', { name: 'People' });
 
-    await user.selectOptions(screen.getByLabelText('Profile type'), 'guest');
+    await user.click(screen.getByRole('button', { name: 'Visitors 1' }));
     expect(names()).toEqual(['asha']);
-    await user.selectOptions(screen.getByLabelText('Profile type'), 'all');
+    await user.click(screen.getByRole('button', { name: 'All 3' }));
     await user.selectOptions(screen.getByLabelText('Sort by'), 'newest');
     expect(names()).toEqual(['Meera', 'asha', 'Ravi']);
 
@@ -96,24 +102,24 @@ describe('Manage people page', () => {
       expect(names()).toEqual(['Meera']);
     });
     expect(calls.some((call) => call.path === '/api/persons?q=me')).toBe(true);
-    expect(screen.getByText('Matching people')).toBeInTheDocument();
+    expect(screen.getByText(/1 person match “me”/)).toBeInTheDocument();
   });
 
   it('remembers the list layout under the classic key', async () => {
-    mockFetch({ 'GET /api/auth/status': AUTH, 'GET /api/persons': () => list() });
+    mockFetch({ ...EXTRAS, 'GET /api/auth/status': AUTH, 'GET /api/persons': () => list() });
     const { user } = renderManage();
     await screen.findByRole('list', { name: 'People' });
-    expect(screen.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Faces' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
     expect(window.localStorage.getItem(VIEW_STORAGE_KEY)).toBe('list');
   });
 
   it('shows the empty state with a link to register', async () => {
-    mockFetch({ 'GET /api/auth/status': AUTH, 'GET /api/persons': () => list([]) });
+    mockFetch({ ...EXTRAS, 'GET /api/auth/status': AUTH, 'GET /api/persons': () => list([]) });
     renderManage();
     expect(await screen.findByText('No one is registered yet.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Register the first person' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Introduce the first person' })).toHaveAttribute(
       'href',
       '/register',
     );
@@ -121,6 +127,7 @@ describe('Manage people page', () => {
 
   it('shows a load error with a retry', async () => {
     mockFetch({
+      ...EXTRAS,
       'GET /api/auth/status': AUTH,
       'GET /api/persons': [() => apiError(500, 'Database is busy.'), () => list()],
     });
@@ -133,12 +140,14 @@ describe('Manage people page', () => {
 
   it('deletes a person after confirmation and refreshes the list', async () => {
     const { calls } = mockFetch({
+      ...EXTRAS,
       'GET /api/auth/status': AUTH,
       'GET /api/persons': [() => list(), () => list([PEOPLE[0]!, PEOPLE[1]!])],
       'DELETE /api/persons/3': () => json({ status: 'ok', message: 'Person deleted successfully.' }),
     });
     const { user } = renderManage();
-    await user.click(await screen.findByRole('button', { name: 'Delete Meera' }));
+    await user.click(await screen.findByRole('button', { name: 'More for Meera' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Meera' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete Meera?' });
     // Cancel is focused first so Enter never deletes by accident.
     await waitFor(() => {
@@ -154,6 +163,7 @@ describe('Manage people page', () => {
 
   it('batch upload sends nothing until consent for everyone in the archive is confirmed', async () => {
     const { calls } = mockFetch({
+      ...EXTRAS,
       'GET /api/auth/status': AUTH,
       'GET /api/persons': () => list(),
       'POST /api/people/batch': () =>
@@ -171,7 +181,7 @@ describe('Manage people page', () => {
         }),
     });
     const { user } = renderManage();
-    await user.click(await screen.findByRole('button', { name: /Batch upload/ }));
+    await user.click(await screen.findByRole('button', { name: /Add many people/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Batch registration' });
     const zip = new File(['zip'], 'people.zip', { type: 'application/zip' });
     await user.upload(within(dialog).getByLabelText('ZIP archive'), zip);
@@ -194,6 +204,7 @@ describe('Manage people page', () => {
 
   it('renames a person and shows the server error in the field', async () => {
     mockFetch({
+      ...EXTRAS,
       'GET /api/auth/status': AUTH,
       'GET /api/persons': () => list(),
       'PUT /api/persons/1': [
@@ -202,7 +213,8 @@ describe('Manage people page', () => {
       ],
     });
     const { user } = renderManage();
-    await user.click(await screen.findByRole('button', { name: 'Edit name of Ravi' }));
+    await user.click(await screen.findByRole('button', { name: 'More for Ravi' }));
+    await user.click(screen.getByRole('button', { name: 'Edit name of Ravi' }));
     const field = within(await screen.findByRole('dialog', { name: 'Edit name' })).getByLabelText(
       /Full name/,
     );

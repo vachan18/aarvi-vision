@@ -41,6 +41,8 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
                 priority: 20,
               },
+              // Icons (Phosphor ships every weight per icon) change with the UI, not with the framework.
+              { name: 'icons', test: /node_modules[\\/]@phosphor-icons[\\/]/, priority: 15 },
               // Form libraries stay out: they load with the sign-in dialog, on demand.
               { name: 'vendor', test: /node_modules[\\/](?!react-hook-form|@hookform)/, priority: 10 },
             ],

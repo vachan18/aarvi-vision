@@ -1,4 +1,4 @@
-import { Camera, ImagePlus, Trash2, Upload } from 'lucide-react';
+import { CameraIcon, ImagesSquareIcon, TrashIcon, UploadSimpleIcon } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -99,7 +99,7 @@ export function PoseSlots({
           dragging && 'border-accent bg-accent-soft',
         )}
       >
-        <ImagePlus aria-hidden="true" className="size-8 text-text-3" />
+        <ImagesSquareIcon aria-hidden="true" className="size-8 text-text-3" />
         <div>
           <p className="font-medium text-text">Drop up to 4 photos to fill the poses automatically</p>
           <p id="photo-requirements" className="mt-1 text-sm text-text-2">
@@ -110,7 +110,7 @@ export function PoseSlots({
           htmlFor={BULK_INPUT_ID}
           className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-border-2 bg-raised px-4 font-medium text-text hover:bg-overlay has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
         >
-          <Upload aria-hidden="true" className="size-4" />
+          <UploadSimpleIcon aria-hidden="true" className="size-4" />
           Choose photos
           <input
             id={BULK_INPUT_ID}
@@ -170,7 +170,7 @@ export function PoseSlots({
                     className="size-full object-cover"
                   />
                 ) : (
-                  <ImagePlus aria-hidden="true" className="size-8 text-text-3" />
+                  <ImagesSquareIcon aria-hidden="true" className="size-8 text-text-3" />
                 )}
               </div>
 
@@ -179,7 +179,7 @@ export function PoseSlots({
                   htmlFor={inputId}
                   className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border-2 bg-raised px-3 text-sm font-medium text-text hover:bg-overlay has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
                 >
-                  <Upload aria-hidden="true" className="size-4" />
+                  <UploadSimpleIcon aria-hidden="true" className="size-4" />
                   {photo ? 'Replace' : 'Upload'}
                   <span className="sr-only"> {slot.label.toLowerCase()} photo</span>
                   <input
@@ -208,14 +208,14 @@ export function PoseSlots({
                       onOpenCamera(slot.index);
                     }}
                   >
-                    <Camera aria-hidden="true" />
+                    <CameraIcon aria-hidden="true" />
                     Camera<span className="sr-only"> for the {slot.label.toLowerCase()} pose</span>
                   </Button>
                 )}
                 {photo && (
                   <IconButton
                     label={`Remove ${slot.label.toLowerCase()} photo`}
-                    icon={<Trash2 />}
+                    icon={<TrashIcon />}
                     className="ml-auto size-8"
                     onClick={() => {
                       onRemove(slot.index);

@@ -15,14 +15,14 @@ export function Panel({ title, description, actions, className, children, ...pro
   return (
     <section
       aria-labelledby={title ? headingId : undefined}
-      className={cn('rounded-lg border border-border bg-surface', className)}
+      className={cn('rounded-lg border border-border bg-surface shadow-card', className)}
       {...props}
     >
       {(title ?? actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 md:px-6">
           <div className="min-w-0">
             {title && (
-              <h2 id={headingId} className="text-lg font-semibold text-text">
+              <h2 id={headingId} className="text-xl font-semibold text-text">
                 {title}
               </h2>
             )}
@@ -31,7 +31,7 @@ export function Panel({ title, description, actions, className, children, ...pro
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className="px-5 py-4">{children}</div>
+      <div className="px-5 pt-4 pb-5 md:px-6">{children}</div>
     </section>
   );
 }

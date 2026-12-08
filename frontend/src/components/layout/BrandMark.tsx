@@ -1,28 +1,21 @@
-/** The AARVI mark (same artwork as the classic brand_mark macro). Decorative: the link around it is labelled. */
+/**
+ * The AARVI mark in the Signature colours: an aubergine tile with a marigold eye (#190).
+ * The classic pages keep the navy and cyan artwork until O5 (#144).
+ * Decorative: the link around it is labelled.
+ */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-      <rect width="512" height="512" rx="128" fill="#0B1A2C" />
-      <rect
-        x="8"
-        y="8"
-        width="496"
-        height="496"
-        rx="120"
-        fill="none"
-        stroke="#48DDEB"
-        strokeOpacity=".28"
-        strokeWidth="16"
-      />
+    <svg className={className} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <rect width="64" height="64" rx="16" fill="#1E1A2E" />
       <path
-        d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z"
+        d="M10 32C18 19 46 19 54 32C46 45 18 45 10 32Z"
         fill="none"
-        stroke="#48DDEB"
-        strokeWidth="30"
+        stroke="#FFC233"
+        strokeWidth="4.5"
         strokeLinejoin="round"
       />
-      <circle cx="256" cy="256" r="58" fill="#45D6BC" />
-      <circle cx="278" cy="234" r="16" fill="#0B1A2C" />
+      <circle cx="32" cy="32" r="8" fill="#FFC233" />
+      <circle cx="35" cy="29" r="2.4" fill="#1E1A2E" />
     </svg>
   );
 }

@@ -1,4 +1,9 @@
-import { Accessibility, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowRightIcon,
+  PersonArmsSpreadIcon,
+  SpeakerHighIcon,
+} from '@phosphor-icons/react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +20,8 @@ const RATE_LABELS: Record<number, string> = {
 };
 
 /** Spoken feedback controls: what was said last, mute, repeat, and how AARVI speaks. */
-export function VoicePanel() {
+/** `quickControls`: Who's here shows Mute and Repeat beside the answer, so the panel can leave them out. */
+export function VoicePanel({ quickControls = true }: { quickControls?: boolean } = {}) {
   const { status, muted, settings, lastMessage, messageId, voices, available, voice } = useVoice();
   const speaking = status === 'speaking';
   const tone =
@@ -51,40 +57,42 @@ export function VoicePanel() {
             ))}
           </div>
           <div className="min-w-0">
-            <p className="font-mono text-xs tracking-wider text-text-3 uppercase">Latest update</p>
+            <p className="text-sm font-semibold text-text-3">Latest update</p>
             <p className="text-base text-text" key={messageId}>
               {lastMessage || 'Start the camera to begin. Recognition updates appear here.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {/* Fixed label with a pressed state, rather than a label that flips. */}
-          <Button
-            size="sm"
-            aria-pressed={muted}
-            disabled={!available || settings.mode === 'aria'}
-            onClick={() => {
-              voice.setMuted(!muted);
-            }}
-          >
-            <Volume2 aria-hidden="true" />
-            Mute voice
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!lastMessage}
-            onClick={() => {
-              voice.repeat();
-            }}
-          >
-            <RotateCcw aria-hidden="true" />
-            Repeat
-          </Button>
-        </div>
+        {quickControls && (
+          <div className="flex flex-wrap gap-2">
+            {/* Fixed label with a pressed state, rather than a label that flips. */}
+            <Button
+              size="sm"
+              aria-pressed={muted}
+              disabled={!available || settings.mode === 'aria'}
+              onClick={() => {
+                voice.setMuted(!muted);
+              }}
+            >
+              <SpeakerHighIcon aria-hidden="true" />
+              Mute voice
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!lastMessage}
+              onClick={() => {
+                voice.repeat();
+              }}
+            >
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
+              Repeat
+            </Button>
+          </div>
+        )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SelectField
             label="Feedback mode"
             value={settings.mode}
@@ -135,7 +143,7 @@ export function VoicePanel() {
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="speech-volume" className="text-sm font-medium text-text-2">
-            Speech volume: <span className="font-mono text-text">{Math.round(settings.volume * 100)}%</span>
+            Speech volume: <span className="tabular text-text">{Math.round(settings.volume * 100)}%</span>
           </label>
           <input
             id="speech-volume"
@@ -160,9 +168,9 @@ export function VoicePanel() {
           href="/accessibility"
           className="inline-flex items-center gap-2 self-start rounded-md text-sm font-medium text-accent-text hover:underline"
         >
-          <Accessibility aria-hidden="true" className="size-4" />
+          <PersonArmsSpreadIcon aria-hidden="true" className="size-4" />
           More voice and accessibility settings
-          <ArrowRight aria-hidden="true" className="size-4" />
+          <ArrowRightIcon aria-hidden="true" className="size-4" />
         </a>
       </div>
     </section>

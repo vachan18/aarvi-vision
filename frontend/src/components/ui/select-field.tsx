@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { CaretDownIcon } from '@phosphor-icons/react';
 import { useId, type SelectHTMLAttributes } from 'react';
 
 import { cn } from '@/lib/cn';
@@ -31,7 +31,7 @@ export function SelectField({ label, hideLabel, options, className, id, ...props
             </option>
           ))}
         </select>
-        <ChevronDown
+        <CaretDownIcon
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-text-3"
         />

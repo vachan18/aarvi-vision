@@ -9,7 +9,7 @@ import {
 } from './preferences';
 
 describe('preferences shared with the classic pages', () => {
-  it('defaults to dark-first when nothing is stored', () => {
+  it('defaults to Day (light) when nothing is stored', () => {
     expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
 
@@ -24,14 +24,22 @@ describe('preferences shared with the classic pages', () => {
       textSize: 'larger',
       contrast: 'high',
       motion: 'reduce',
+      colorIntensity: 'vivid',
       sidebarCollapsed: true,
     });
+  });
+
+  it('reads the React-only colour intensity and ignores unknown values', () => {
+    localStorage.setItem('aarvi_color_intensity', 'calm');
+    expect(loadPreferences().colorIntensity).toBe('calm');
+    localStorage.setItem('aarvi_color_intensity', 'neon');
+    expect(loadPreferences().colorIntensity).toBe('vivid');
   });
 
   it('ignores invalid stored values instead of applying them', () => {
     localStorage.setItem('theme-preference', 'purple');
     localStorage.setItem('ai_person_text_size', '300%');
-    expect(loadPreferences().theme).toBe('dark');
+    expect(loadPreferences().theme).toBe('light');
     expect(loadPreferences().textSize).toBe('default');
   });
 
@@ -51,17 +59,26 @@ describe('preferences shared with the classic pages', () => {
   it('sets data attributes like theme.js and removes them for default values', () => {
     const root = document.documentElement;
     applyPreferences(
-      { theme: 'light', textSize: 'large', contrast: 'high', motion: 'reduce', sidebarCollapsed: true },
+      {
+        theme: 'light',
+        textSize: 'large',
+        contrast: 'high',
+        motion: 'reduce',
+        colorIntensity: 'calm',
+        sidebarCollapsed: true,
+      },
       false,
     );
     expect(root.dataset.theme).toBe('light');
     expect(root.dataset.textSize).toBe('large');
     expect(root.dataset.contrast).toBe('high');
     expect(root.dataset.motion).toBe('reduce');
+    expect(root.dataset.intensity).toBe('calm');
     expect(root.dataset.sidebar).toBe('collapsed');
 
     applyPreferences(DEFAULT_PREFERENCES, false);
-    expect(root.dataset.theme).toBe('dark');
+    expect(root.dataset.theme).toBe('light');
+    expect(root.hasAttribute('data-intensity')).toBe(false);
     expect(root.hasAttribute('data-text-size')).toBe(false);
     expect(root.hasAttribute('data-contrast')).toBe(false);
     expect(root.hasAttribute('data-motion')).toBe(false);

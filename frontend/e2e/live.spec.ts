@@ -57,8 +57,12 @@ test('recognises an enrolled person from the camera and says their name', async 
   await ensureEnrolled(page);
   await startCamera(page);
 
-  await page.getByRole('button', { name: 'Recognize faces' }).click();
+  await page.getByRole('button', { name: "Who's here?" }).click();
 
+  // The answer card names them in big type.
+  await expect(page.getByRole('region', { name: 'Answer' })).toContainText(PERSON, { timeout: 15_000 });
+  // Details and the voice panel are behind More.
+  await page.getByRole('button', { name: 'More' }).click();
   const results = page.getByRole('region', { name: 'Recognition' });
   await expect(results.getByText(new RegExp(`${PERSON} \\(\\d+%\\)`)).first()).toBeVisible({
     timeout: 15_000,
@@ -92,10 +96,10 @@ test('continuous mode never has more than one recognition request in flight', as
   page.on('requestfinished', (r) => done(r.url()));
   page.on('requestfailed', (r) => done(r.url()));
 
-  await page.getByRole('switch', { name: 'Recognize continuously' }).check();
-  await expect(page.getByText('Continuous recognition on')).toBeVisible();
+  await page.getByRole('switch', { name: /Keep watching/ }).check();
+  await expect(page.getByText('Keep watching is on').first()).toBeVisible();
   await page.waitForTimeout(6000);
-  await page.getByRole('switch', { name: 'Recognize continuously' }).uncheck();
+  await page.getByRole('switch', { name: /Keep watching/ }).uncheck();
 
   expect(sent).toBeGreaterThanOrEqual(3);
   expect(maxInFlight).toBe(1);
@@ -112,7 +116,7 @@ test('stopping the camera releases it and clears the results', async ({ page }) 
       : false;
   });
   expect(tracksLive).toBe(false);
-  await expect(page.getByRole('button', { name: 'Recognize faces' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: "Who's here?" })).toBeDisabled();
 });
 
 test('keyboard: Space scans and M mutes when no control has focus', async ({ page }) => {
@@ -128,6 +132,7 @@ test('keyboard: Space scans and M mutes when no control has focus', async ({ pag
 
 test('on-device blink detection loads its worker under the CSP', async ({ page }) => {
   await startCamera(page);
+  await page.getByRole('button', { name: 'More' }).click();
   await page.getByText('Eye blink detection').click();
   await page.getByRole('switch', { name: 'Detect blinks on this device' }).check();
   await expect(

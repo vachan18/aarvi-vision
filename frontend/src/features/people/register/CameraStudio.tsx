@@ -1,4 +1,4 @@
-import { Aperture } from 'lucide-react';
+import { ApertureIcon } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -183,7 +183,7 @@ function StudioBody({
           disabled={camera.status !== 'on' || busy}
           onClick={() => void capture()}
         >
-          <Aperture aria-hidden="true" />
+          <ApertureIcon aria-hidden="true" />
           Capture {slot.label.toLowerCase()}
         </Button>
       </div>

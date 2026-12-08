@@ -21,9 +21,10 @@ export function Switch({ label, description, className, id, disabled, ...props }
         disabled={disabled}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'peer relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full border border-border-2 bg-sunken transition-colors',
-          'after:absolute after:top-0.5 after:left-0.5 after:size-[18px] after:rounded-full after:bg-text-3 after:transition-transform',
-          'checked:border-accent checked:bg-accent checked:after:translate-x-5 checked:after:bg-text-inverse',
+          // Off: a pale track with a white knob. On: an ink track with a marigold knob.
+          'peer relative mt-0.5 h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full border border-border-3 bg-sunken transition-colors',
+          'after:absolute after:top-[3px] after:left-[3px] after:size-5 after:rounded-full after:bg-surface after:shadow-sm after:transition-transform after:duration-[200ms] after:ease-standard',
+          'checked:border-text checked:bg-text checked:after:translate-x-5 checked:after:bg-accent',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}
         {...props}

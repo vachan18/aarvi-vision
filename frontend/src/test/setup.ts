@@ -38,6 +38,7 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-contrast');
   document.documentElement.removeAttribute('data-motion');
   document.documentElement.removeAttribute('data-sidebar');
+  document.documentElement.removeAttribute('data-intensity');
   mockMatchMedia();
 });
 

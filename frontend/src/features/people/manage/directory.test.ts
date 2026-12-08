@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PersonSummary } from '@/services/api/schemas';
 
-import { arrangeDirectory, readView, VIEW_STORAGE_KEY, writeView } from './directory';
+import { arrangeDirectory, matchesFilter, readView, VIEW_STORAGE_KEY, writeView } from './directory';
 
 function person(id: number, name: string, created_at: string | null, is_guest = false): PersonSummary {
   return {
@@ -28,6 +28,16 @@ const PEOPLE = [
   person(3, 'Carol', '2026-11-21T08:00:00'),
   person(4, 'alice', null),
 ];
+
+describe('matchesFilter', () => {
+  it('finds people with too few photos', () => {
+    const few = { ...person(5, 'Dev', null), images_count: 2 };
+    expect(matchesFilter(few, 'needs-photos')).toBe(true);
+    expect(matchesFilter({ ...few, images_count: 3 }, 'needs-photos')).toBe(false);
+    expect(matchesFilter(person(6, 'Ena', null, true), 'guest')).toBe(true);
+    expect(matchesFilter(person(6, 'Ena', null, true), 'standard')).toBe(false);
+  });
+});
 
 describe('arrangeDirectory', () => {
   it('sorts by name ignoring case and accents', () => {

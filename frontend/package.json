@@ -19,9 +19,10 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource-variable/lexend": "5.3.1",
     "@hookform/resolvers": "7.0.10",
+    "@phosphor-icons/react": "2.1.10",
     "@radix-ui/react-dialog": "1.3.1",
     "@radix-ui/react-tooltip": "1.4.1",
     "@radix-ui/react-visually-hidden": "1.2.13",
@@ -29,7 +30,6 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "get-nonce": "1.0.1",
-    "lucide-react": "1.84.0",
     "motion": "14.14.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

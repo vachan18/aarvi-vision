@@ -104,7 +104,7 @@ test('registering in one tab updates the directory in another tab without a relo
     { timeout: 20_000 },
   );
   await directory.goto('/app/manage');
-  await expect(directory.getByRole('heading', { level: 1, name: 'Manage people' })).toBeVisible();
+  await expect(directory.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
   await streamOpen;
   await directory.evaluate(() => {
     (window as unknown as { __noReload: boolean }).__noReload = true;
@@ -215,10 +215,12 @@ adminTest('a profile can be renamed, lose a photo and be deleted', async ({ page
   await expect(page.getByRole('dialog', { name: 'Consent certificate' })).toContainText(`CERT-BIO-${id}-`);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await page.getByRole('button', { name: 'Delete person' }).click();
+  // Removal asks in place; Keep takes focus first so Enter never removes by accident.
+  await page.getByRole('button', { name: `Remove ${renamed}`, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Keep' })).toBeFocused();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/manage$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Manage people' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
   await expect(page.getByRole('link', { name: renamed })).toHaveCount(0);
 });
 
@@ -229,7 +231,10 @@ adminTest('the directory searches, filters, sorts and remembers grid or list', a
 
   await page.getByLabel('Search by name').fill(name);
   await expect(page.getByRole('list', { name: 'People' }).getByRole('listitem')).toHaveCount(1);
-  await page.getByLabel('Profile type').selectOption('guest');
+  await page
+    .getByRole('group', { name: 'Show' })
+    .getByRole('button', { name: /^Visitors/ })
+    .click();
   await expect(page.getByText('No people match')).toBeVisible();
   await page.getByRole('button', { name: 'Clear search and filter' }).click();
   await page.getByLabel('Sort by').selectOption('name-desc');
@@ -243,7 +248,7 @@ adminTest('the directory searches, filters, sorts and remembers grid or list', a
 adminTest('registration works with the keyboard alone', async ({ page }) => {
   const name = uniqueName('Keyboard');
   await page.goto('/app/register');
-  await expect(page.getByRole('heading', { level: 1, name: 'Register a person' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Introduce someone' })).toBeVisible();
 
   await tabTo(page, '#register-name');
   await page.keyboard.type(name);
@@ -278,7 +283,7 @@ for (const theme of ['dark', 'light'] as const) {
         await page.setViewportSize({ width, height: 900 });
 
         await page.goto('/app/register');
-        await expect(page.getByRole('heading', { level: 1, name: 'Register a person' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'Introduce someone' })).toBeVisible();
         await page.getByRole('button', { name: 'Continue' }).click();
         await expectNoAxeViolations(page, `register step 1 with errors @${width}`);
         await page.getByLabel(/Full name/).fill('Axe Check');

@@ -1,3 +1,4 @@
+import { IconContext, type IconProps } from '@phosphor-icons/react';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
@@ -9,6 +10,9 @@ import { retryDelay, shouldRetry } from '@/services/api/client';
 import { AuthProvider } from './AuthProvider';
 import { PreferencesProvider, usePreferences } from './PreferencesProvider';
 import { ToastProvider } from './ToastProvider';
+
+/** Phosphor bold for every icon; icons are decorative because a word always sits beside them. */
+const ICON_DEFAULTS: IconProps = { weight: 'bold', 'aria-hidden': true };
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -38,15 +42,17 @@ export function AppProviders({ children, queryClient }: { children: ReactNode; q
   const [client] = useState(() => queryClient ?? createQueryClient());
   return (
     <QueryClientProvider client={client}>
-      <PreferencesProvider>
-        <MotionPreferences>
-          <TooltipPrimitive.Provider delayDuration={300}>
-            <ToastProvider>
-              <AuthProvider>{children}</AuthProvider>
-            </ToastProvider>
-          </TooltipPrimitive.Provider>
-        </MotionPreferences>
-      </PreferencesProvider>
+      <IconContext.Provider value={ICON_DEFAULTS}>
+        <PreferencesProvider>
+          <MotionPreferences>
+            <TooltipPrimitive.Provider delayDuration={300}>
+              <ToastProvider>
+                <AuthProvider>{children}</AuthProvider>
+              </ToastProvider>
+            </TooltipPrimitive.Provider>
+          </MotionPreferences>
+        </PreferencesProvider>
+      </IconContext.Provider>
     </QueryClientProvider>
   );
 }
