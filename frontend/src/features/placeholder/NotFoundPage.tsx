@@ -1,4 +1,4 @@
-import { SearchX } from 'lucide-react';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { Link } from 'react-router';
 
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -10,7 +10,7 @@ export function NotFoundPage() {
       <PageHeader
         eyebrow="Error 404"
         title="Page not found"
-        icon={SearchX}
+        icon={MagnifyingGlassIcon}
         lead="This address does not match any AARVI page."
       />
       <Link to="/" className={buttonVariants({ variant: 'primary' })}>

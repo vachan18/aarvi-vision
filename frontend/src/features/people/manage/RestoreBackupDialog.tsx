@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
+import { WarningIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { useToast } from '@/app/providers/ToastProvider';
@@ -73,7 +73,7 @@ export function RestoreBackupDialog({ open, onClose }: RestoreBackupDialogProps)
           }}
         >
           <p className="flex gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-text">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+            <WarningIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
             Restoring replaces every profile registered now with the ones in the backup. Export a backup first
             if you may need the current data.
           </p>

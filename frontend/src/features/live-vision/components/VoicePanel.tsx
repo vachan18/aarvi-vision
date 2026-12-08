@@ -1,4 +1,9 @@
-import { Accessibility, ArrowRight, RotateCcw, Volume2 } from 'lucide-react';
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowRightIcon,
+  PersonArmsSpreadIcon,
+  SpeakerHighIcon,
+} from '@phosphor-icons/react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,7 +56,7 @@ export function VoicePanel() {
             ))}
           </div>
           <div className="min-w-0">
-            <p className="font-mono text-xs tracking-wider text-text-3 uppercase">Latest update</p>
+            <p className="text-sm font-semibold text-text-3">Latest update</p>
             <p className="text-base text-text" key={messageId}>
               {lastMessage || 'Start the camera to begin. Recognition updates appear here.'}
             </p>
@@ -68,7 +73,7 @@ export function VoicePanel() {
               voice.setMuted(!muted);
             }}
           >
-            <Volume2 aria-hidden="true" />
+            <SpeakerHighIcon aria-hidden="true" />
             Mute voice
           </Button>
           <Button
@@ -79,7 +84,7 @@ export function VoicePanel() {
               voice.repeat();
             }}
           >
-            <RotateCcw aria-hidden="true" />
+            <ArrowCounterClockwiseIcon aria-hidden="true" />
             Repeat
           </Button>
         </div>
@@ -135,7 +140,7 @@ export function VoicePanel() {
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="speech-volume" className="text-sm font-medium text-text-2">
-            Speech volume: <span className="font-mono text-text">{Math.round(settings.volume * 100)}%</span>
+            Speech volume: <span className="tabular text-text">{Math.round(settings.volume * 100)}%</span>
           </label>
           <input
             id="speech-volume"
@@ -160,9 +165,9 @@ export function VoicePanel() {
           href="/accessibility"
           className="inline-flex items-center gap-2 self-start rounded-md text-sm font-medium text-accent-text hover:underline"
         >
-          <Accessibility aria-hidden="true" className="size-4" />
+          <PersonArmsSpreadIcon aria-hidden="true" className="size-4" />
           More voice and accessibility settings
-          <ArrowRight aria-hidden="true" className="size-4" />
+          <ArrowRightIcon aria-hidden="true" className="size-4" />
         </a>
       </div>
     </section>

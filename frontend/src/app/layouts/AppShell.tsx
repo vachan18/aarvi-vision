@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { CaretDoubleLeftIcon, CaretDoubleRightIcon, XIcon } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
@@ -19,10 +19,8 @@ function Brand() {
     <Link to="/" className="flex min-w-0 items-center gap-3 rounded-md">
       <BrandMark className="size-9 shrink-0" />
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="text-lg font-bold tracking-wide text-text">AARVI</span>
-        <span className="truncate font-mono text-xs tracking-wider text-text-3 uppercase">
-          Assistive vision
-        </span>
+        <span className="font-heading text-xl font-semibold tracking-tight text-text">AARVI</span>
+        <span className="truncate text-sm font-semibold text-text-3">Assistive vision</span>
       </span>
     </Link>
   );
@@ -49,7 +47,7 @@ export function AppShell() {
     <div className="min-h-dvh bg-canvas text-text">
       <a
         href="#main"
-        className="sr-only z-200 rounded-md bg-accent px-4 py-2 font-semibold text-text-inverse focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-200 rounded-md bg-accent px-4 py-2 font-semibold text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to main content
       </a>
@@ -74,7 +72,7 @@ export function AppShell() {
               {!collapsed && <Brand />}
               <IconButton
                 label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+                icon={collapsed ? <CaretDoubleRightIcon /> : <CaretDoubleLeftIcon />}
                 onClick={() => {
                   setPreference('sidebarCollapsed', !collapsed);
                 }}
@@ -100,7 +98,7 @@ export function AppShell() {
                 <div className="flex h-16 items-center justify-between border-b border-border px-4">
                   <Brand />
                   <DialogPrimitive.Close asChild>
-                    <IconButton label="Close navigation menu" icon={<X />} />
+                    <IconButton label="Close navigation menu" icon={<XIcon />} />
                   </DialogPrimitive.Close>
                 </div>
                 <SidebarNav

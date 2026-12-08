@@ -1,4 +1,13 @@
-import { ChevronRight, KeyRound, LogIn, LogOut, Menu, Moon, ShieldCheck, Sun } from 'lucide-react';
+import {
+  CaretRightIcon,
+  KeyIcon,
+  ListIcon,
+  MoonIcon,
+  ShieldCheckIcon,
+  SignInIcon,
+  SignOutIcon,
+  SunIcon,
+} from '@phosphor-icons/react';
 import type { Ref } from 'react';
 import { Link } from 'react-router';
 
@@ -27,7 +36,7 @@ export function Topbar({ pageTitle, onOpenMenu, menuButtonRef, menuOpen = false 
         <IconButton
           ref={menuButtonRef}
           label="Open navigation menu"
-          icon={<Menu />}
+          icon={<ListIcon />}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onClick={onOpenMenu}
@@ -42,7 +51,7 @@ export function Topbar({ pageTitle, onOpenMenu, menuButtonRef, menuOpen = false 
             </Link>
           </li>
           <li aria-hidden="true" className="hidden text-text-3 sm:block">
-            <ChevronRight className="size-4" />
+            <CaretRightIcon className="size-4" />
           </li>
           <li className="truncate font-medium text-text" aria-current="page">
             {pageTitle}
@@ -58,7 +67,7 @@ export function Topbar({ pageTitle, onOpenMenu, menuButtonRef, menuOpen = false 
 
         {status?.api_key_required && !status.api_authenticated && (
           <Button variant="ghost" size="sm" onClick={() => void requestSignIn('key')}>
-            <KeyRound aria-hidden="true" />
+            <KeyIcon aria-hidden="true" />
             <span>Enter API key</span>
           </Button>
         )}
@@ -67,25 +76,25 @@ export function Topbar({ pageTitle, onOpenMenu, menuButtonRef, menuOpen = false 
           (status.is_admin ? (
             <>
               <Badge tone="accent" className="hidden sm:inline-flex">
-                <ShieldCheck aria-hidden="true" />
+                <ShieldCheckIcon aria-hidden="true" />
                 Admin
               </Badge>
               <Button variant="ghost" size="sm" onClick={() => void signOut()}>
-                <LogOut aria-hidden="true" />
+                <SignOutIcon aria-hidden="true" />
                 <span>Sign out</span>
               </Button>
             </>
           ) : (
             <Button variant="ghost" size="sm" onClick={() => void requestSignIn()}>
-              <LogIn aria-hidden="true" />
+              <SignInIcon aria-hidden="true" />
               <span>Admin sign-in</span>
             </Button>
           ))}
 
         {/* The label names the action; no aria-pressed, since the label already changes (#139). */}
         <IconButton
-          label={`Switch to ${nextTheme} theme`}
-          icon={resolvedTheme === 'dark' ? <Sun /> : <Moon />}
+          label={`Switch to ${nextTheme === 'dark' ? 'Night' : 'Day'} theme`}
+          icon={resolvedTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
           onClick={() => {
             setPreference('theme', nextTheme);
           }}

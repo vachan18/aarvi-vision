@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { LockKeyhole } from 'lucide-react';
+import { LockKeyIcon } from '@phosphor-icons/react';
 import { useEffect, useId, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -77,7 +77,7 @@ export function PasscodeDialog({ open, kind = 'admin', onOpenChange, onSubmit }:
               {copy.label}
             </label>
             <div className="relative">
-              <LockKeyhole
+              <LockKeyIcon
                 aria-hidden="true"
                 className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-3"
               />

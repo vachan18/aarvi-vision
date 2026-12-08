@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CircleAlert, CircleCheck, LayoutDashboard, RefreshCw } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  ArrowsClockwiseIcon,
+  CheckCircleIcon,
+  HouseIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react';
 import { Link } from 'react-router';
 
 import { NAV_ITEMS } from '@/app/router/navigation';
@@ -25,7 +31,7 @@ function ServerStatus() {
   if (health.isPending) {
     return (
       <p role="status" className="flex items-center gap-2 text-text-2">
-        <RefreshCw aria-hidden="true" className="size-4 animate-spin" />
+        <ArrowsClockwiseIcon aria-hidden="true" className="size-4 animate-spin" />
         Checking AARVI…
       </p>
     );
@@ -36,11 +42,11 @@ function ServerStatus() {
     return (
       <div role="alert" className="flex flex-col items-start gap-3">
         <p className="flex items-center gap-2 text-danger">
-          <CircleAlert aria-hidden="true" className="size-5" />
+          <WarningCircleIcon aria-hidden="true" className="size-5" />
           {message}
         </p>
         <Button size="sm" onClick={() => void health.refetch()}>
-          <RefreshCw aria-hidden="true" />
+          <ArrowsClockwiseIcon aria-hidden="true" />
           Try again
         </Button>
       </div>
@@ -51,9 +57,9 @@ function ServerStatus() {
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap items-center gap-2 text-text">
-        <CircleCheck aria-hidden="true" className="size-5 text-success" />
+        <CheckCircleIcon aria-hidden="true" className="size-5 text-success" />
         <span>
-          {data.product} is running, version <span className="font-mono">{data.version}</span>.
+          {data.product} is running, version <span className="tabular">{data.version}</span>.
         </span>
       </p>
       <ul className="flex flex-wrap gap-2" aria-label="Capabilities">
@@ -81,7 +87,7 @@ export function HomePage() {
       <PageHeader
         eyebrow="New interface · preview"
         title="Dashboard"
-        icon={LayoutDashboard}
+        icon={HouseIcon}
         lead="AARVI's new interface is being built page by page. Until a page moves here, its link opens the current version, which keeps working exactly as before."
       />
 
@@ -106,7 +112,7 @@ export function HomePage() {
                     className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-accent-text hover:bg-hover"
                   >
                     Open<span className="sr-only"> {item.label}</span>
-                    <ArrowRight aria-hidden="true" className="size-4" />
+                    <ArrowRightIcon aria-hidden="true" className="size-4" />
                   </Link>
                 </li>
               );

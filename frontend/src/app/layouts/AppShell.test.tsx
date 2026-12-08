@@ -121,13 +121,14 @@ describe('AppShell', () => {
   it('toggles the theme with an action label, no aria-pressed, and the shared storage key', async () => {
     mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
     const { user } = renderApp('/');
-    const toggle = await screen.findByRole('button', { name: 'Switch to light theme' });
+    // Day is the default (#190), so the first toggle goes to Night.
+    const toggle = await screen.findByRole('button', { name: 'Switch to Night theme' });
     expect(toggle).not.toHaveAttribute('aria-pressed');
 
     await user.click(toggle);
-    expect(document.documentElement.dataset.theme).toBe('light');
-    expect(localStorage.getItem('theme-preference')).toBe('light');
-    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('theme-preference')).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to Day theme' })).toBeInTheDocument();
   });
 
   it('collapses the desktop sidebar to a rail and remembers it with the classic key', async () => {

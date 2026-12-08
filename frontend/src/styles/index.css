@@ -1,8 +1,7 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
-/* Shared AARVI design tokens, copied verbatim from app/static/css/aarvi.css
-   (tests/test_frontend_tokens_in_sync.py fails if they drift). */
+@import '@fontsource-variable/lexend';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+/* Signature design tokens (React only; contrast-tested by tests/test_frontend_signature_tokens.py). */
 @import './tokens.css';
 
 /* Make the data-theme attribute (set by theme-init.js) drive Tailwind's dark: variant. */
@@ -11,8 +10,8 @@
 /* AARVI's 16px reading size (--text-md in tokens.css) is not a Tailwind default, so declare the
    utility here; the other sizes reuse Tailwind's names and take AARVI's values from tokens.css. */
 @theme {
-  --text-md: 1rem;
-  --text-md--line-height: 1.5;
+  --text-md: 1.0625rem;
+  --text-md--line-height: 1.55;
 }
 
 /* Map AARVI tokens to Tailwind utilities: bg-surface, text-text-2, border-border, rounded-lg … */
@@ -20,6 +19,10 @@
   --color-canvas: var(--c-canvas);
   --color-sunken: var(--c-sunken);
   --color-surface: var(--c-surface);
+  --color-subtle: var(--c-subtle);
+  --color-deep: var(--c-deep);
+  --color-on-deep: var(--c-on-deep);
+  --color-on-deep-2: var(--c-on-deep-2);
   --color-raised: var(--c-raised);
   --color-overlay: var(--c-overlay);
   --color-hover: var(--c-hover);
@@ -33,6 +36,7 @@
   --color-text-inverse: var(--c-text-inverse);
   --color-accent: var(--c-accent);
   --color-accent-hover: var(--c-accent-hover);
+  --color-on-accent: var(--c-on-accent);
   --color-accent-soft: var(--c-accent-soft);
   --color-accent-line: var(--c-accent-line);
   --color-accent-text: var(--c-accent-text);
@@ -47,6 +51,21 @@
   --color-info: var(--c-info);
   --color-info-soft: var(--c-info-soft);
   --color-scrim: var(--c-scrim);
+  --color-on-sig: var(--c-on-sig);
+  --color-sig-rose: var(--sig-rose);
+  --color-sig-mint: var(--sig-mint);
+  --color-sig-sky: var(--sig-sky);
+  --color-sig-apricot: var(--sig-apricot);
+  --color-sig-lilac: var(--sig-lilac);
+  --color-sig-aqua: var(--sig-aqua);
+  --color-sig-lemon: var(--sig-lemon);
+  --color-sig-sand: var(--sig-sand);
+  --color-sig-unsure: var(--sig-unsure);
+
+  --font-heading: var(--font-display);
+  --shadow-card: var(--shadow-1);
+  --shadow-raised: var(--shadow-2);
+  --shadow-float: var(--shadow-3);
 
   --radius-xs: var(--r-xs);
   --radius-sm: var(--r-sm);
@@ -88,11 +107,7 @@
   }
 }
 
-/* Self-hosted variable fonts (no font CDN: works offline and under the CSP). */
-:root {
-  --font-sans: 'Geist Variable', 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
-}
+/* Fonts are self-hosted (no font CDN: works offline and under the CSP); families are set in tokens.css. */
 
 @layer base {
   html {
@@ -105,23 +120,32 @@
     color: var(--c-text);
     font-family: var(--font-sans);
     font-size: var(--text-base);
-    line-height: 1.5;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* One visible, consistent focus ring for keyboard users. */
+  /* One visible, consistent focus ring: marigold with an ink halo, so it shows on every surface. */
   :focus-visible {
-    outline: 2px solid var(--c-accent);
+    outline: 3px solid var(--c-focus);
     outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--c-focus-halo);
   }
   [tabindex='-1']:focus {
     outline: none;
   }
   h1,
   h2,
-  h3 {
-    letter-spacing: -0.01em;
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.025em;
     text-wrap: balance;
+  }
+  /* Figures line up in tables and counters. */
+  table,
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 

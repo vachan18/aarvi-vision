@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleCheck,
-  ShieldCheck,
-  TriangleAlert,
-  UserPlus,
-} from 'lucide-react';
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ShieldCheckIcon,
+  UserPlusIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
@@ -200,7 +200,7 @@ export function RegisterPage() {
       <PageHeader
         eyebrow="Workspace"
         title="Register a person"
-        icon={UserPlus}
+        icon={UserPlusIcon}
         lead="Add someone with their consent and a few reference photos. AARVI then recognises them and says their name."
       />
 
@@ -226,7 +226,7 @@ export function RegisterPage() {
                       complete ? 'border-success bg-success-soft text-success' : 'border-current',
                     )}
                   >
-                    {complete ? <Check className="size-3.5" /> : n}
+                    {complete ? <CheckIcon className="size-3.5" /> : n}
                   </span>
                   {complete ? (
                     <button
@@ -273,7 +273,7 @@ export function RegisterPage() {
             />
             {duplicate && (
               <p role="status" className="flex gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-text">
-                <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+                <WarningIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
                 <span>
                   A person named “{duplicate.name}” is already registered (ID #{duplicate.id}).{' '}
                   <Link to={`/person/${duplicate.id}`} className="font-medium text-accent-text underline">
@@ -319,7 +319,7 @@ export function RegisterPage() {
               aria-labelledby="privacy-heading"
               className="flex gap-3 rounded-lg border border-border bg-sunken p-4"
             >
-              <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent-text" />
+              <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent-text" />
               <div>
                 <h3 id="privacy-heading" className="font-semibold text-text">
                   Biometric data &amp; privacy
@@ -337,7 +337,7 @@ export function RegisterPage() {
               </Link>
               <Button type="submit" variant="primary">
                 Continue
-                <ArrowRight aria-hidden="true" />
+                <ArrowRightIcon aria-hidden="true" />
               </Button>
             </StepActions>
           </StepPanel>
@@ -371,12 +371,12 @@ export function RegisterPage() {
                   goTo(1);
                 }}
               >
-                <ArrowLeft aria-hidden="true" />
+                <ArrowLeftIcon aria-hidden="true" />
                 Back
               </Button>
               <Button type="submit" variant="primary">
                 Continue
-                <ArrowRight aria-hidden="true" />
+                <ArrowRightIcon aria-hidden="true" />
               </Button>
             </StepActions>
           </StepPanel>
@@ -393,7 +393,7 @@ export function RegisterPage() {
                 role="alert"
                 className="flex gap-2 rounded-lg border-2 border-danger bg-danger-soft p-4 text-danger"
               >
-                <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                <WarningIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
                 <p className="font-medium">{submitError}</p>
               </div>
             )}
@@ -431,7 +431,7 @@ export function RegisterPage() {
                   goTo(2);
                 }}
               >
-                <ArrowLeft aria-hidden="true" />
+                <ArrowLeftIcon aria-hidden="true" />
                 Back
               </Button>
               <Button type="submit" variant="primary" disabled={create.isPending}>
@@ -445,7 +445,7 @@ export function RegisterPage() {
       {step === 'done' && registered && (
         <Panel>
           <div role="status" className="flex flex-col items-center gap-3 py-6 text-center">
-            <CircleCheck aria-hidden="true" className="size-12 text-success" />
+            <CheckCircleIcon aria-hidden="true" className="size-12 text-success" />
             <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold text-text">
               {registered.name} is registered
             </h2>
@@ -455,7 +455,7 @@ export function RegisterPage() {
             </p>
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               <Button variant="primary" onClick={registerAnother}>
-                <UserPlus aria-hidden="true" />
+                <UserPlusIcon aria-hidden="true" />
                 Register another
               </Button>
               <Link to={`/person/${registered.id}`} className={buttonVariants({ variant: 'secondary' })}>

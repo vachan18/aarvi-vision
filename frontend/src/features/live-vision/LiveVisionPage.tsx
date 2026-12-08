@@ -1,5 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { Camera, CameraOff, ImageUp, Lock, LoaderCircle, ScanFace, ScanLine, Video } from 'lucide-react';
+import {
+  CameraIcon,
+  CameraSlashIcon,
+  CircleNotchIcon,
+  ImageSquareIcon,
+  LockIcon,
+  ScanIcon,
+  UserFocusIcon,
+  VideoCameraIcon,
+} from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -221,7 +230,7 @@ export function LiveVisionPage() {
       <PageHeader
         eyebrow="Live Vision"
         title="Live Vision"
-        icon={ScanFace}
+        icon={UserFocusIcon}
         lead="Point the camera at the people around you. AARVI recognises registered people and says who is nearby. Everything is processed by AARVI itself."
         actions={
           <>
@@ -231,7 +240,7 @@ export function LiveVisionPage() {
                 'cursor-pointer focus-within:outline-2 focus-within:outline-accent',
               )}
             >
-              <ImageUp aria-hidden="true" />
+              <ImageSquareIcon aria-hidden="true" />
               Recognize from photo
               <input
                 ref={uploadRef}
@@ -247,7 +256,7 @@ export function LiveVisionPage() {
                 if (videoRef.current) saveSnapshot(videoRef.current, overlayRef.current);
               }}
             >
-              <Camera aria-hidden="true" />
+              <CameraIcon aria-hidden="true" />
               Save snapshot
             </Button>
           </>
@@ -279,7 +288,7 @@ export function LiveVisionPage() {
               <Badge tone={modeBadge.tone}>{modeBadge.text}</Badge>
               {loop.scanState === 'scanning' && (
                 <Badge tone="accent">
-                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  <CircleNotchIcon aria-hidden="true" className="animate-spin" />
                   Checking
                 </Badge>
               )}
@@ -288,9 +297,9 @@ export function LiveVisionPage() {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <span className="flex size-16 items-center justify-center rounded-full border border-accent-line bg-accent-soft">
                   {camera.status === 'starting' ? (
-                    <LoaderCircle aria-hidden="true" className="size-7 animate-spin text-accent-text" />
+                    <CircleNotchIcon aria-hidden="true" className="size-7 animate-spin text-accent-text" />
                   ) : (
-                    <Video aria-hidden="true" className="size-7 text-accent-text" />
+                    <VideoCameraIcon aria-hidden="true" className="size-7 text-accent-text" />
                   )}
                 </span>
                 <p className="text-xl font-semibold text-text">
@@ -342,12 +351,12 @@ export function LiveVisionPage() {
               </p>
               {cameraOn || camera.status === 'starting' ? (
                 <Button onClick={toggleCamera}>
-                  <CameraOff aria-hidden="true" />
+                  <CameraSlashIcon aria-hidden="true" />
                   Stop camera
                 </Button>
               ) : (
                 <Button variant="primary" onClick={toggleCamera}>
-                  <Video aria-hidden="true" />
+                  <VideoCameraIcon aria-hidden="true" />
                   Start camera
                 </Button>
               )}
@@ -372,7 +381,7 @@ export function LiveVisionPage() {
                 disabled={!cameraOn || loop.scanState === 'scanning' || loop.live}
                 onClick={() => void loop.scanOnce()}
               >
-                <ScanLine aria-hidden="true" />
+                <ScanIcon aria-hidden="true" />
                 Recognize faces
               </Button>
               <Switch
@@ -395,7 +404,7 @@ export function LiveVisionPage() {
               }}
             />
             <p className="flex items-center gap-2 text-sm text-text-2">
-              <Lock aria-hidden="true" className="size-4" />
+              <LockIcon aria-hidden="true" className="size-4" />
               Frames never leave this device or the server running AARVI.
               <span className="hidden sm:inline">Shortcuts: Space scans, C camera, M mute, R repeat.</span>
             </p>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Download, TriangleAlert } from 'lucide-react';
+import { DownloadSimpleIcon, SealCheckIcon, WarningIcon } from '@phosphor-icons/react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,7 @@ export function ConsentDialog({ personId, open, onOpenChange }: ConsentDialogPro
         ) : consent.isError ? (
           <div role="alert" className="flex flex-col items-start gap-3">
             <p className="flex items-center gap-2 text-danger">
-              <TriangleAlert aria-hidden="true" className="size-4" />
+              <WarningIcon aria-hidden="true" className="size-4" />
               {consent.error instanceof ApiError
                 ? consent.error.message
                 : 'The certificate could not be loaded.'}
@@ -57,7 +57,7 @@ export function ConsentDialog({ personId, open, onOpenChange }: ConsentDialogPro
               <Badge tone="success">{certificate.consent_status}</Badge>
               {certificate.verified ? (
                 <Badge tone="success">
-                  <BadgeCheck aria-hidden="true" />
+                  <SealCheckIcon aria-hidden="true" />
                   Policy hash verified
                 </Badge>
               ) : (
@@ -91,7 +91,7 @@ export function ConsentDialog({ personId, open, onOpenChange }: ConsentDialogPro
                   downloadCertificate(certificate);
                 }}
               >
-                <Download aria-hidden="true" />
+                <DownloadSimpleIcon aria-hidden="true" />
                 Download JSON
               </Button>
             </div>

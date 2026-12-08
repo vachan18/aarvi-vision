@@ -1,15 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
-  Archive,
-  Download,
-  LayoutGrid,
-  List,
-  RotateCcw,
-  Search,
-  TriangleAlert,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  DownloadSimpleIcon,
+  ListIcon,
+  MagnifyingGlassIcon,
+  SquaresFourIcon,
+  UserPlusIcon,
+  UsersThreeIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -105,12 +105,12 @@ export function ManagePage() {
       <PageHeader
         eyebrow="Workspace"
         title="Manage people"
-        icon={Users}
+        icon={UsersThreeIcon}
         lead="Search, rename, update photos, back up or remove the people AARVI recognises."
         actions={
           <>
             <Link to="/register" className={buttonVariants({ variant: 'primary' })}>
-              <UserPlus aria-hidden="true" />
+              <UserPlusIcon aria-hidden="true" />
               Register person
             </Link>
             <Button
@@ -118,11 +118,11 @@ export function ManagePage() {
                 setDialog({ kind: 'batch' });
               }}
             >
-              <Archive aria-hidden="true" />
+              <ArchiveIcon aria-hidden="true" />
               Batch upload
             </Button>
             <Button disabled={exporting} onClick={() => void exportBackup()}>
-              <Download aria-hidden="true" />
+              <DownloadSimpleIcon aria-hidden="true" />
               {exporting ? 'Exporting…' : 'Export backup'}
             </Button>
             <Button
@@ -131,7 +131,7 @@ export function ManagePage() {
                 setDialog({ kind: 'restore' });
               }}
             >
-              <RotateCcw aria-hidden="true" />
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
               Restore
             </Button>
           </>
@@ -160,7 +160,7 @@ export function ManagePage() {
               setSearch(event.target.value);
             }}
           />
-          <Search
+          <MagnifyingGlassIcon
             aria-hidden="true"
             className="pointer-events-none absolute bottom-3.5 left-3 size-4 text-text-3"
           />
@@ -184,10 +184,16 @@ export function ManagePage() {
         <div
           role="group"
           aria-label="Layout"
-          className="flex w-fit gap-1 rounded-md border border-border-2 bg-sunken p-1"
+          className="flex w-fit gap-1 rounded-md border border-border-2 bg-surface p-1"
         >
-          <ViewButton current={view} value="grid" label="Grid" icon={<LayoutGrid />} onSelect={chooseView} />
-          <ViewButton current={view} value="list" label="List" icon={<List />} onSelect={chooseView} />
+          <ViewButton
+            current={view}
+            value="grid"
+            label="Grid"
+            icon={<SquaresFourIcon />}
+            onSelect={chooseView}
+          />
+          <ViewButton current={view} value="list" label="List" icon={<ListIcon />} onSelect={chooseView} />
         </div>
       </div>
 
@@ -212,14 +218,14 @@ export function ManagePage() {
           className="flex flex-col items-start gap-3 rounded-lg border-2 border-danger bg-danger-soft p-4"
         >
           <p className="flex items-center gap-2 font-medium text-danger">
-            <TriangleAlert aria-hidden="true" className="size-5" />
+            <WarningIcon aria-hidden="true" className="size-5" />
             {people.error instanceof ApiError ? people.error.message : 'People could not be loaded.'}
           </p>
           <Button onClick={() => void people.refetch()}>Try again</Button>
         </div>
       ) : shown.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-2 px-4 py-12 text-center">
-          <Users aria-hidden="true" className="size-10 text-text-3" />
+          <UsersThreeIcon aria-hidden="true" className="size-10 text-text-3" />
           {narrowed ? (
             <>
               <p className="text-md text-text">
@@ -314,8 +320,8 @@ function ViewButton({
         onSelect(value);
       }}
       className={cn(
-        'inline-flex h-9 items-center gap-1.5 rounded px-3 text-sm font-medium [&_svg]:size-4',
-        active ? 'bg-raised text-text shadow-sm' : 'text-text-2 hover:text-text',
+        'inline-flex h-12 items-center gap-1.5 rounded-sm px-3.5 text-sm font-semibold [&_svg]:size-5',
+        active ? 'bg-text text-surface' : 'text-text-2 hover:text-text',
       )}
     >
       <span aria-hidden="true" className="contents">

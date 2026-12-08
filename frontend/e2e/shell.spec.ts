@@ -116,16 +116,18 @@ test('mobile drawer traps focus and returns it to the menu button', async ({ pag
 });
 
 test('the theme choice is shared with the classic pages', async ({ page }) => {
+  // Day is the React default (#190); choosing Night is saved with the classic key.
   await page.goto('/app/');
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Switch to Night theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.goto('/app/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to Day theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 });
 
 for (const width of [375, 768, 1280]) {
@@ -154,3 +156,19 @@ for (const width of [375, 768, 1280]) {
     });
   }
 }
+
+test('every Care button is at least 48px tall (Signature foundations, #190)', async ({ page }) => {
+  for (const path of ['/app/', '/app/manage', '/app/register']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const short = await page.locator('button:visible').evaluateAll((buttons) =>
+      buttons
+        .map((b) => ({
+          name: b.getAttribute('aria-label') ?? b.textContent?.trim(),
+          h: b.getBoundingClientRect().height,
+        }))
+        .filter((b) => b.h < 47.5),
+    );
+    expect(short, `${path}: ${JSON.stringify(short)}`).toEqual([]);
+  }
+});

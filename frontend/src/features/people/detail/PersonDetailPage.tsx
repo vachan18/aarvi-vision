@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, FileCheck, Pencil, Trash2, TriangleAlert, UserRound, Volume2 } from 'lucide-react';
+import {
+  CaretLeftIcon,
+  FileTextIcon,
+  PencilSimpleIcon,
+  SpeakerHighIcon,
+  TrashIcon,
+  UserIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -63,11 +71,11 @@ function PersonDetail({ id }: { id: number }) {
     return (
       <div className="flex flex-col items-start gap-4">
         <BackLink />
-        <h1 tabIndex={-1} className="text-3xl font-bold text-text">
+        <h1 tabIndex={-1} className="text-3xl font-semibold text-text">
           {notFound ? 'Person not found' : 'Profile unavailable'}
         </h1>
         <p role="alert" className="flex items-center gap-2 text-text-2">
-          <TriangleAlert aria-hidden="true" className="size-5 text-danger" />
+          <WarningIcon aria-hidden="true" className="size-5 text-danger" />
           {notFound
             ? 'This person is not registered. They may have been deleted.'
             : person.error instanceof ApiError
@@ -84,7 +92,7 @@ function PersonDetail({ id }: { id: number }) {
 function BackLink() {
   return (
     <Link to="/manage" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'self-start')}>
-      <ChevronLeft aria-hidden="true" />
+      <CaretLeftIcon aria-hidden="true" />
       All people
     </Link>
   );
@@ -101,12 +109,10 @@ function Profile({ person }: { person: Person }) {
     <div className="flex flex-col gap-6">
       <BackLink />
       <header className="flex flex-wrap items-center gap-5 rounded-lg border border-border bg-surface p-5">
-        <PersonAvatar src={person.image_url} className="size-20" />
+        <PersonAvatar src={person.image_url} personId={person.id} className="size-20" />
         <div className="min-w-0 flex-1">
-          <p className="font-mono text-xs tracking-widest text-accent-text uppercase">
-            Profile · ID #{person.id}
-          </p>
-          <h1 tabIndex={-1} className="mt-1 text-3xl font-bold wrap-break-word text-text">
+          <p className="text-sm font-semibold text-accent-text">Profile · ID #{person.id}</p>
+          <h1 tabIndex={-1} className="mt-1 text-3xl font-semibold wrap-break-word text-text">
             {person.name}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -124,7 +130,7 @@ function Profile({ person }: { person: Person }) {
               hearName(person.name);
             }}
           >
-            <Volume2 aria-hidden="true" />
+            <SpeakerHighIcon aria-hidden="true" />
             Hear name
           </Button>
           <Button
@@ -132,7 +138,7 @@ function Profile({ person }: { person: Person }) {
               setEditing(true);
             }}
           >
-            <Pencil aria-hidden="true" />
+            <PencilSimpleIcon aria-hidden="true" />
             Edit name
           </Button>
           <Button
@@ -141,7 +147,7 @@ function Profile({ person }: { person: Person }) {
               setDeleting(true);
             }}
           >
-            <Trash2 aria-hidden="true" />
+            <TrashIcon aria-hidden="true" />
             Delete
           </Button>
         </div>
@@ -191,7 +197,7 @@ function Profile({ person }: { person: Person }) {
                 setConsentOpen(true);
               }}
             >
-              <FileCheck aria-hidden="true" />
+              <FileTextIcon aria-hidden="true" />
               Consent certificate
             </Button>
           </Panel>
@@ -249,7 +255,7 @@ function Gallery({ person }: { person: Person }) {
                   </span>
                   <IconButton
                     label={`Delete photo ${index + 1} of ${person.name}`}
-                    icon={<Trash2 />}
+                    icon={<TrashIcon />}
                     className="size-8 text-danger hover:text-danger"
                     onClick={() => {
                       setPending({ image, position: index + 1 });
@@ -332,7 +338,7 @@ function Activity({ personId, name }: { personId: number; name: string }) {
                     {log.thumbnail_url ? (
                       <img src={log.thumbnail_url} alt="" loading="lazy" className="size-full object-cover" />
                     ) : (
-                      <UserRound aria-hidden="true" className="size-5 text-text-3" />
+                      <UserIcon aria-hidden="true" className="size-5 text-text-3" />
                     )}
                   </span>
                   <span className="min-w-0 flex-1">

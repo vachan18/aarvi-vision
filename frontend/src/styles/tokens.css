@@ -1,150 +1,219 @@
-/* 1. Tokens ---------------------------------------------------------------- */
+/* Signature design tokens for the React app (epic #189, docs/design-architecture.md).
+   The classic Jinja pages keep their own palette in app/static/css/aarvi.css until O5 (#144).
+   Every text/background pair is checked for WCAG contrast by tests/test_frontend_signature_tokens.py:
+   keep text-bearing colours opaque hex so the test can read them. */
+
+/* Day (default) ------------------------------------------------------------ */
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  /* Surfaces: canvas -> surface -> raised -> overlay (one step toward viewer each) */
-  --c-canvas: #080F1C;
-  --c-sunken: #060C17;
-  --c-surface: #0D1828;
-  --c-raised: #132235;
-  --c-overlay: #1A2C43;
-  --c-hover: rgba(148, 186, 222, 0.08);
-  --c-active: rgba(72, 221, 235, 0.12);
-  --c-scrim: rgba(3, 7, 14, 0.72);
-
-  /* Text tiers (contrast on --c-raised: primary 15.1, secondary 8.6, tertiary 5.3) */
-  --c-text: #F4F8FC;
-  --c-text-2: #B4C3D3;
-  --c-text-3: #8399AE;
-  --c-text-inverse: #04121B;
-
-  /* Strokes */
-  --c-border: rgba(148, 186, 222, 0.14);
-  --c-border-2: rgba(148, 186, 222, 0.24);
-  --c-border-3: rgba(148, 186, 222, 0.4);
-
-  /* Brand */
-  --c-accent: #48DDEB;           /* electric cyan: primary action, focus, live */
-  --c-accent-hover: #6FE6F1;
-  --c-accent-text: #48DDEB;      /* accent used as text */
-  --c-accent-soft: rgba(72, 221, 235, 0.12);
-  --c-accent-line: rgba(72, 221, 235, 0.4);
-  --c-teal: #45D6BC;             /* secondary brand: known people, success */
-  --c-teal-soft: rgba(69, 214, 188, 0.12);
-
-  /* Semantic intents (always paired with an icon or label) */
-  --c-success: #45D6BC;
-  --c-success-soft: rgba(69, 214, 188, 0.13);
-  --c-warning: #F5B94A;
-  --c-warning-soft: rgba(245, 185, 74, 0.13);
-  --c-danger: #FF7A7A;
-  --c-danger-soft: rgba(255, 122, 122, 0.13);
-  --c-info: #7FB6FF;
-  --c-info-soft: rgba(127, 182, 255, 0.13);
-
-  /* Data visualisation series (ordered; known/unknown fixed) */
-  --c-viz-1: #48DDEB;
-  --c-viz-2: #45D6BC;
-  --c-viz-3: #7FB6FF;
-  --c-viz-4: #C49BFF;
-  --c-viz-5: #F5B94A;
-  --c-viz-6: #FF8FA3;
-  --c-viz-7: #9FB0C2;
-  --c-viz-grid: rgba(148, 186, 222, 0.12);
-
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 8px 24px -8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --shadow-3: 0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.35);
-  --ring: 0 0 0 2px var(--c-canvas), 0 0 0 4px var(--c-accent);
-}
-
 [data-theme="light"] {
   color-scheme: light;
-  --c-canvas: #F4F7FA;
-  --c-sunken: #EAF0F5;
+
+  /* Surfaces: canvas (warm grey ground) -> surface (white card) -> raised -> overlay */
+  --c-canvas: #F6F4F0;
+  --c-sunken: #EFECE6;
   --c-surface: #FFFFFF;
   --c-raised: #FFFFFF;
   --c-overlay: #FFFFFF;
-  --c-hover: rgba(15, 45, 80, 0.05);
-  --c-active: rgba(9, 118, 133, 0.1);
-  --c-scrim: rgba(10, 22, 38, 0.48);
+  --c-subtle: #FAF8F5;
+  --c-hover: rgba(28, 24, 48, 0.05);
+  --c-active: #F1EAF8;
+  --c-scrim: rgba(18, 16, 25, 0.55);
+  /* The one deep band per page (Home's "today" panel) and its text */
+  --c-deep: #1E1A2E;
+  --c-on-deep: #F5F0E8;
+  --c-on-deep-2: #C3BCCF;
 
-  --c-text: #0A1626;
-  --c-text-2: #3B4E63;
-  --c-text-3: #56697D;
+  /* Text tiers */
+  --c-text: #1C1830;
+  --c-text-2: #57526A;
+  --c-text-3: #625C74;
   --c-text-inverse: #FFFFFF;
 
-  --c-border: rgba(15, 45, 80, 0.1);
-  --c-border-2: rgba(15, 45, 80, 0.17);
-  --c-border-3: rgba(15, 45, 80, 0.32);
+  /* Strokes: hairlines */
+  --c-border: rgba(28, 24, 48, 0.09);
+  --c-border-2: rgba(28, 24, 48, 0.16);
+  --c-border-3: rgba(28, 24, 48, 0.34);
 
-  --c-accent: #097685;
-  --c-accent-hover: #075F6B;
-  --c-accent-text: #076D7B;
-  --c-accent-soft: rgba(9, 118, 133, 0.09);
-  --c-accent-line: rgba(9, 118, 133, 0.35);
-  --c-teal: #077160;              /* 4.8:1 as badge text on its own tint over canvas ([O1] #140) */
-  --c-teal-soft: rgba(8, 122, 103, 0.1);
+  /* Action: marigold fill with an ink label. Links and focus text: aubergine. */
+  --c-accent: #FFB000;
+  --c-accent-hover: #FFC233;
+  --c-on-accent: #1C1830;
+  --c-accent-text: #5B2A86;
+  --c-accent-soft: #F1EAF8;
+  --c-accent-line: rgba(91, 42, 134, 0.35);
+  --c-teal: #1E6B35;
+  --c-teal-soft: #E6F3E9;
 
-  --c-success: #077160;
-  --c-success-soft: rgba(8, 122, 103, 0.1);
+  /* Semantic intents (always paired with an icon or a word) */
+  --c-success: #1E6B35;
+  --c-success-soft: #E6F3E9;
   --c-warning: #8A5800;
-  --c-warning-soft: rgba(196, 128, 0, 0.12);
-  --c-danger: #B42828;
-  --c-danger-soft: rgba(180, 40, 40, 0.09);
-  --c-info: #1D5FBF;
-  --c-info-soft: rgba(29, 95, 191, 0.09);
+  --c-warning-soft: #FFF3D6;
+  --c-danger: #B3261E;
+  --c-danger-soft: #FCE9E7;
+  --c-info: #5B2A86;
+  --c-info-soft: #F1EAF8;
 
-  --c-viz-1: #0B8A9B;
-  --c-viz-2: #0E9B82;
-  --c-viz-3: #2F6FD0;
-  --c-viz-4: #7B4FD6;
-  --c-viz-5: #B37400;
-  --c-viz-6: #C8456A;
-  --c-viz-7: #6B7D90;
-  --c-viz-grid: rgba(15, 45, 80, 0.1);
+  /* Signature colours: one per person; ink text sits on them. */
+  --sig-rose: #F7C9D4;
+  --sig-mint: #BFE3C0;
+  --sig-sky: #BFD7FF;
+  --sig-apricot: #FFD8A8;
+  --sig-lilac: #D9C8FF;
+  --sig-aqua: #BDE8E4;
+  --sig-lemon: #F3E59A;
+  --sig-sand: #E6D6C4;
+  --sig-unsure: #E4E0EA;
+  --c-on-sig: #1C1830;
 
-  --shadow-1: 0 1px 2px rgba(15, 35, 60, 0.08);
-  --shadow-2: 0 8px 24px -10px rgba(15, 35, 60, 0.18), 0 2px 6px rgba(15, 35, 60, 0.06);
-  --shadow-3: 0 24px 64px -20px rgba(15, 35, 60, 0.3), 0 4px 12px rgba(15, 35, 60, 0.08);
+  /* Data visualisation series (ordered) */
+  --c-viz-1: #5B2A86;
+  --c-viz-2: #1E6B35;
+  --c-viz-3: #2F5D8A;
+  --c-viz-4: #B5562E;
+  --c-viz-5: #8A5800;
+  --c-viz-6: #A33A5E;
+  --c-viz-7: #6E6880;
+  --c-viz-grid: rgba(28, 24, 48, 0.09);
+
+  --shadow-1: 0 1px 2px rgba(28, 24, 48, 0.05), 0 10px 28px -14px rgba(28, 24, 48, 0.16);
+  --shadow-2: 0 2px 4px rgba(28, 24, 48, 0.06), 0 16px 36px -16px rgba(28, 24, 48, 0.24);
+  --shadow-3: 0 30px 60px -30px rgba(28, 24, 48, 0.45), 0 8px 18px -10px rgba(28, 24, 48, 0.2);
+  /* Focus: a marigold ring with an ink halo, visible on every surface */
+  --c-focus: #FFB000;
+  --c-focus-halo: #1C1830;
+  --ring: 0 0 0 3px var(--c-focus), 0 0 0 6px var(--c-focus-halo);
 }
 
-/* High contrast (Voice & Accessibility setting): stronger text and strokes */
+/* Night --------------------------------------------------------------------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-canvas: #121019;
+  --c-sunken: #0D0B12;
+  --c-surface: #1C1926;
+  --c-raised: #221E2E;
+  --c-overlay: #2A2538;
+  --c-subtle: #221E2E;
+  --c-hover: rgba(245, 240, 232, 0.06);
+  --c-active: #2E2540;
+  --c-scrim: rgba(5, 4, 9, 0.7);
+  --c-deep: #0D0B12;
+  --c-on-deep: #F5F0E8;
+  --c-on-deep-2: #C3BCCF;
+
+  --c-text: #F5F0E8;
+  --c-text-2: #C3BCCF;
+  --c-text-3: #A9A2B8;
+  --c-text-inverse: #121019;
+
+  --c-border: rgba(245, 240, 232, 0.1);
+  --c-border-2: rgba(245, 240, 232, 0.18);
+  --c-border-3: rgba(245, 240, 232, 0.4);
+
+  --c-accent: #FFC233;
+  --c-accent-hover: #FFD166;
+  --c-on-accent: #1C1830;
+  --c-accent-text: #CDB4FF;
+  --c-accent-soft: #2E2540;
+  --c-accent-line: rgba(205, 180, 255, 0.4);
+  --c-teal: #8FD9A3;
+  --c-teal-soft: #1D3326;
+
+  --c-success: #8FD9A3;
+  --c-success-soft: #1D3326;
+  --c-warning: #F2C46B;
+  --c-warning-soft: #3A2E14;
+  --c-danger: #FF9B8F;
+  --c-danger-soft: #3D1F1D;
+  --c-info: #CDB4FF;
+  --c-info-soft: #2E2540;
+
+  --sig-rose: #6B2E44;
+  --sig-mint: #24553A;
+  --sig-sky: #24447A;
+  --sig-apricot: #7A4A1A;
+  --sig-lilac: #4B3585;
+  --sig-aqua: #1E5A57;
+  --sig-lemon: #5E5212;
+  --sig-sand: #55463A;
+  --sig-unsure: #3A3548;
+  --c-on-sig: #F5F0E8;
+
+  --c-viz-1: #CDB4FF;
+  --c-viz-2: #8FD9A3;
+  --c-viz-3: #9CC2FF;
+  --c-viz-4: #FFB38A;
+  --c-viz-5: #F2C46B;
+  --c-viz-6: #FF9BB8;
+  --c-viz-7: #A9A2B8;
+  --c-viz-grid: rgba(245, 240, 232, 0.1);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 36px -16px rgba(0, 0, 0, 0.7);
+  --shadow-3: 0 30px 60px -30px rgba(0, 0, 0, 0.8), 0 8px 18px -10px rgba(0, 0, 0, 0.5);
+  --c-focus: #FFC233;
+  --c-focus-halo: #F5F0E8;
+}
+
+/* High contrast (Comfort setting): stronger text and strokes ------------------ */
 [data-contrast="high"] {
   --c-text-2: var(--c-text);
   --c-text-3: var(--c-text);
   --c-border: var(--c-border-3);
   --c-border-2: var(--c-text-3);
 }
-[data-theme="dark"][data-contrast="high"],
-:root[data-contrast="high"]:not([data-theme="light"]) {
-  --c-canvas: #000000;
-  --c-surface: #050A12;
-  --c-raised: #0A1422;
-  --c-border: rgba(220, 235, 250, 0.55);
-  --c-border-2: rgba(220, 235, 250, 0.75);
-  --c-border-3: #F4F8FC;
-}
+:root[data-contrast="high"]:not([data-theme="dark"]),
 [data-theme="light"][data-contrast="high"] {
   --c-canvas: #FFFFFF;
   --c-text: #000000;
-  --c-border: rgba(0, 0, 0, 0.55);
-  --c-border-2: rgba(0, 0, 0, 0.75);
+  --c-border: rgba(0, 0, 0, 0.6);
+  --c-border-2: rgba(0, 0, 0, 0.8);
   --c-border-3: #000000;
-  --c-accent: #005E6B;
-  --c-accent-text: #005561;
+  --c-accent-text: #3D1260;
+}
+[data-theme="dark"][data-contrast="high"] {
+  --c-canvas: #000000;
+  --c-surface: #0A0810;
+  --c-raised: #121019;
+  --c-text: #FFFFFF;
+  --c-border: rgba(255, 255, 255, 0.6);
+  --c-border-2: rgba(255, 255, 255, 0.8);
+  --c-border-3: #FFFFFF;
+}
+
+/* Calm colour intensity (Comfort setting): signature colours soften towards the card */
+[data-intensity="calm"] {
+  --sig-rose: color-mix(in srgb, #F7C9D4 45%, var(--c-surface));
+  --sig-mint: color-mix(in srgb, #BFE3C0 45%, var(--c-surface));
+  --sig-sky: color-mix(in srgb, #BFD7FF 45%, var(--c-surface));
+  --sig-apricot: color-mix(in srgb, #FFD8A8 45%, var(--c-surface));
+  --sig-lilac: color-mix(in srgb, #D9C8FF 45%, var(--c-surface));
+  --sig-aqua: color-mix(in srgb, #BDE8E4 45%, var(--c-surface));
+  --sig-lemon: color-mix(in srgb, #F3E59A 45%, var(--c-surface));
+  --sig-sand: color-mix(in srgb, #E6D6C4 45%, var(--c-surface));
+}
+[data-theme="dark"][data-intensity="calm"] {
+  --sig-rose: color-mix(in srgb, #6B2E44 45%, var(--c-surface));
+  --sig-mint: color-mix(in srgb, #24553A 45%, var(--c-surface));
+  --sig-sky: color-mix(in srgb, #24447A 45%, var(--c-surface));
+  --sig-apricot: color-mix(in srgb, #7A4A1A 45%, var(--c-surface));
+  --sig-lilac: color-mix(in srgb, #4B3585 45%, var(--c-surface));
+  --sig-aqua: color-mix(in srgb, #1E5A57 45%, var(--c-surface));
+  --sig-lemon: color-mix(in srgb, #5E5212 45%, var(--c-surface));
+  --sig-sand: color-mix(in srgb, #55463A 45%, var(--c-surface));
 }
 
 :root {
-  /* Type */
-  --font-sans: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  --text-xs: 0.75rem;     /* 12 — mono labels only */
-  --text-sm: 0.8125rem;   /* 13 */
-  --text-base: 0.9375rem; /* 15 — UI body */
-  --text-md: 1rem;        /* 16 — reading body */
-  --text-lg: 1.125rem;    /* 18 */
+  /* Type: Lexend for headings and names, Atkinson Hyperlegible Next for text.
+     Nothing is smaller than 14px. */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Lexend Variable', 'Lexend', var(--font-sans);
+  --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --text-xs: 0.875rem;    /* 14 — metadata floor */
+  --text-sm: 0.9375rem;   /* 15 */
+  --text-base: 1rem;      /* 16 — UI text */
+  --text-md: 1.0625rem;   /* 17 — reading text */
+  --text-lg: 1.1875rem;   /* 19 */
   --text-xl: 1.375rem;    /* 22 */
   --text-2xl: 1.75rem;    /* 28 */
   --text-3xl: 2.25rem;    /* 36 */
@@ -154,27 +223,27 @@
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
   --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
 
-  /* Radius */
-  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-full: 9999px;
+  /* Radius: controls 14, cards 20, large panels 24 */
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 24px; --r-full: 9999px;
 
-  /* Controls */
-  --control-sm: 32px;
-  --control-md: 40px;
-  --control-lg: 48px;
+  /* Controls: 48px is the smallest target in Care */
+  --control-sm: 48px;
+  --control-md: 48px;
+  --control-lg: 56px;
 
   /* Shell */
   --sidebar-w: 264px;
   --sidebar-w-collapsed: 72px;
   --topbar-h: 64px;
-  --content-max: 1440px;
+  --content-max: 1280px;
   --gutter: var(--s-8);
 
-  /* Motion */
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-1: 120ms;
+  /* Motion: fill, press, arrive (docs/design-architecture.md, section 3) */
+  --ease: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --dur-1: 90ms;
   --dur-2: 200ms;
-  --dur-3: 320ms;
+  --dur-3: 240ms;
 
   --z-sidebar: 40;
   --z-topbar: 30;

@@ -44,7 +44,7 @@ src/
   services/events/ live server events: one /api/events stream per browser, shared by tabs (ADR 0001)
   services/voice/ spoken feedback: TTS engine interface (Web Speech today), priority queue, settings
   services/audio/ recognition chimes (Web Audio, panned by face position)
-  styles/         Tailwind entry and tokens.css (verbatim copy of aarvi.css tokens)
+  styles/         Tailwind entry and tokens.css (Signature design tokens, #189)
 e2e/              Playwright specs
 ```
 
@@ -55,4 +55,6 @@ e2e/              Playwright specs
 - **Accessible by default.** Use the Radix-based primitives for dialogs and tooltips; give icon-only buttons a label (`IconButton` requires one); one `<h1>` per page (`PageHeader`); test with axe.
 - **CSP.** No inline scripts or `style=""` attributes in markup. Libraries that inject `<style>` must use the nonce (`readCspNonce()`). Images may be `'self'` or `data:` only, so preview local photos with a data URL (`features/people/shared/dataUrl.ts`), not `URL.createObjectURL`.
 - **Forms.** Use `TextField` / `CheckboxField` (label, hint and error wired to the input) and an `ErrorSummary` that links each problem to its field. Validate with React Hook Form and a Zod schema that matches the server's rules.
-- **Tokens.** Change colours in `app/static/css/aarvi.css`, then copy the token section into `src/styles/tokens.css`; `tests/test_frontend_app_route.py` fails if they differ.
+- **Tokens.** The React app has its own Signature tokens in `src/styles/tokens.css` (Day, Night, High contrast, Calm); the classic pages keep `app/static/css/aarvi.css` until O5. Keep text colours opaque hex: `tests/test_frontend_signature_tokens.py` checks every text/background pair for WCAG AA, the 14 px text floor and the 48 px control floor.
+- **Icons and fonts.** Phosphor (`@phosphor-icons/react`, use the `…Icon` names; bold by default via `IconContext`), Lexend for headings (`font-heading`) and Atkinson Hyperlegible Next for text, all self-hosted.
+- **Signature colours.** `src/lib/signatures.ts` stores each person's colour in this browser only (`aarvi_signatures`); `PersonAvatar` with a `personId` wears the ring.

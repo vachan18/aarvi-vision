@@ -1,5 +1,5 @@
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheckIcon } from '@phosphor-icons/react';
 import { NavLink, useLocation } from 'react-router';
 
 import { findPage, NAV_GROUPS, NAV_ITEMS } from '@/app/router/navigation';
@@ -23,7 +23,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
             {collapsed ? (
               <hr className="mx-2 mb-3 border-border" />
             ) : (
-              <p className="mb-1 px-3 font-mono text-xs tracking-wider text-text-3 uppercase">{group}</p>
+              <p className="mb-1 px-3 text-sm font-semibold text-text-3">{group}</p>
             )}
             <ul className="flex flex-col gap-0.5">
               {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
@@ -83,7 +83,7 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
             collapsed ? 'Private processing: faces stay on the device or server running AARVI' : undefined
           }
         >
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-teal" />
+          <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-teal" />
           {collapsed ? (
             <span className="sr-only">
               Private processing: faces stay on the device or server running AARVI

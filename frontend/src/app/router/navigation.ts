@@ -1,14 +1,14 @@
 import {
-  Accessibility,
-  ChartColumn,
-  Cpu,
-  History,
-  LayoutDashboard,
-  ScanFace,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+  ChartBarIcon,
+  ClockCounterClockwiseIcon,
+  CpuIcon,
+  HouseIcon,
+  type Icon,
+  PersonArmsSpreadIcon,
+  UserFocusIcon,
+  UserPlusIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react';
 
 export interface NavItem {
   /** Path inside the React app (router basename is /app). */
@@ -16,7 +16,7 @@ export interface NavItem {
   label: string;
   /** Document title and page heading. */
   title: string;
-  icon: LucideIcon;
+  icon: Icon;
   group: 'Workspace' | 'Insights' | 'Settings';
   /** The classic (Jinja) page that still provides this feature until it is migrated. */
   classicHref: string;
@@ -31,7 +31,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/',
     label: 'Dashboard',
     title: 'Dashboard',
-    icon: LayoutDashboard,
+    icon: HouseIcon,
     group: 'Workspace',
     classicHref: '/',
     phase: 'O4 (#143)',
@@ -41,7 +41,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/live',
     label: 'Live Vision',
     title: 'Live Vision',
-    icon: ScanFace,
+    icon: UserFocusIcon,
     group: 'Workspace',
     classicHref: '/live',
     phase: 'O2 (#141)',
@@ -51,7 +51,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/register',
     label: 'Register person',
     title: 'Register a person',
-    icon: UserPlus,
+    icon: UserPlusIcon,
     group: 'Workspace',
     classicHref: '/register',
     phase: 'O3 (#142)',
@@ -61,7 +61,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/manage',
     label: 'Manage people',
     title: 'Manage people',
-    icon: Users,
+    icon: UsersThreeIcon,
     group: 'Workspace',
     classicHref: '/manage',
     phase: 'O3 (#142)',
@@ -71,7 +71,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/history',
     label: 'Recognition history',
     title: 'Recognition history',
-    icon: History,
+    icon: ClockCounterClockwiseIcon,
     group: 'Insights',
     classicHref: '/history',
     phase: 'O4 (#143)',
@@ -81,7 +81,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/analytics',
     label: 'Analytics',
     title: 'Analytics',
-    icon: ChartColumn,
+    icon: ChartBarIcon,
     group: 'Insights',
     classicHref: '/analytics',
     phase: 'O4 (#143)',
@@ -91,7 +91,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/accessibility',
     label: 'Voice & accessibility',
     title: 'Voice & accessibility',
-    icon: Accessibility,
+    icon: PersonArmsSpreadIcon,
     group: 'Settings',
     classicHref: '/accessibility',
     phase: 'O4 (#143)',
@@ -101,7 +101,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/diagnostics',
     label: 'System health',
     title: 'System health',
-    icon: Cpu,
+    icon: CpuIcon,
     group: 'Settings',
     classicHref: '/diagnostics',
     phase: 'O4 (#143)',

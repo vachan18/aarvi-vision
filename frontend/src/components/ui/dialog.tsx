@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { XIcon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
@@ -52,7 +52,7 @@ export function DialogContent({
             )}
           </div>
           <DialogPrimitive.Close asChild>
-            <IconButton label="Close dialog" icon={<X />} className="-mt-1 -mr-2" />
+            <IconButton label="Close dialog" icon={<XIcon />} className="-mt-1 -mr-2" />
           </DialogPrimitive.Close>
         </div>
         {children}

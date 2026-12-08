@@ -8,12 +8,15 @@ export type ThemePreference = 'dark' | 'light' | 'system';
 export type TextSize = 'default' | 'large' | 'larger';
 export type Contrast = 'standard' | 'high';
 export type MotionPreference = 'system' | 'reduce';
+/** Signature colour strength (React only): calm keeps person colours to soft tints. */
+export type ColorIntensity = 'vivid' | 'calm';
 
 export interface Preferences {
   theme: ThemePreference;
   textSize: TextSize;
   contrast: Contrast;
   motion: MotionPreference;
+  colorIntensity: ColorIntensity;
   sidebarCollapsed: boolean;
 }
 
@@ -22,14 +25,17 @@ export const STORAGE_KEYS = {
   textSize: 'ai_person_text_size',
   contrast: 'ai_person_contrast',
   motion: 'ai_person_motion',
+  colorIntensity: 'aarvi_color_intensity',
   sidebarCollapsed: 'ai_person_sidebar_collapsed',
 } as const satisfies Record<keyof Preferences, string>;
 
+/** Day is the Signature default (#190); a saved choice, from either interface, still wins. */
 export const DEFAULT_PREFERENCES: Preferences = {
-  theme: 'dark',
+  theme: 'light',
   textSize: 'default',
   contrast: 'standard',
   motion: 'system',
+  colorIntensity: 'vivid',
   sidebarCollapsed: false,
 };
 
@@ -64,6 +70,11 @@ export function loadPreferences(): Preferences {
     ),
     contrast: oneOf(readStorage(STORAGE_KEYS.contrast), ['standard', 'high'], DEFAULT_PREFERENCES.contrast),
     motion: oneOf(readStorage(STORAGE_KEYS.motion), ['system', 'reduce'], DEFAULT_PREFERENCES.motion),
+    colorIntensity: oneOf(
+      readStorage(STORAGE_KEYS.colorIntensity),
+      ['vivid', 'calm'],
+      DEFAULT_PREFERENCES.colorIntensity,
+    ),
     sidebarCollapsed: readStorage(STORAGE_KEYS.sidebarCollapsed) === 'true',
   };
 }
@@ -91,6 +102,7 @@ export function applyPreferences(
   set('data-text-size', prefs.textSize, 'default');
   set('data-contrast', prefs.contrast, 'standard');
   set('data-motion', prefs.motion, 'system');
+  set('data-intensity', prefs.colorIntensity, 'vivid');
   if (prefs.sidebarCollapsed) root.setAttribute('data-sidebar', 'collapsed');
   else root.removeAttribute('data-sidebar');
 }

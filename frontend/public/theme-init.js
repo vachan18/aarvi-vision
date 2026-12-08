@@ -13,17 +13,18 @@
       return null;
     }
   }
+  // Day is the default (Signature design, #190); "system" follows the device.
   var theme = read('theme-preference');
   if (theme === 'system') {
-    theme =
-      window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
-  root.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+  root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
 
   var prefs = [
     ['ai_person_text_size', 'data-text-size', ['large', 'larger']],
     ['ai_person_contrast', 'data-contrast', ['high']],
     ['ai_person_motion', 'data-motion', ['reduce']],
+    ['aarvi_color_intensity', 'data-intensity', ['calm']],
   ];
   for (var i = 0; i < prefs.length; i++) {
     var value = read(prefs[i][0]);

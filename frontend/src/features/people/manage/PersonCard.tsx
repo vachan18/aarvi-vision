@@ -1,4 +1,4 @@
-import { ImageUp, Pencil, Trash2, Volume2 } from 'lucide-react';
+import { ImageSquareIcon, PencilSimpleIcon, SpeakerHighIcon, TrashIcon } from '@phosphor-icons/react';
 import { Link } from 'react-router';
 
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +35,7 @@ export function PersonCard({ person, view, onHear, onRename, onReplacePhoto, onD
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <PersonAvatar src={person.image_url} className={grid ? 'size-16' : 'size-12'} />
+        <PersonAvatar src={person.image_url} personId={person.id} className={grid ? 'size-16' : 'size-12'} />
         <div className="min-w-0">
           <h3 id={headingId} className="truncate text-md font-semibold text-text">
             <Link to={`/person/${person.id}`} className="hover:underline">
@@ -67,28 +67,28 @@ export function PersonCard({ person, view, onHear, onRename, onReplacePhoto, onD
       >
         <IconButton
           label={`Hear ${person.name}’s name`}
-          icon={<Volume2 />}
+          icon={<SpeakerHighIcon />}
           onClick={() => {
             onHear(person);
           }}
         />
         <IconButton
           label={`Edit name of ${person.name}`}
-          icon={<Pencil />}
+          icon={<PencilSimpleIcon />}
           onClick={() => {
             onRename(person);
           }}
         />
         <IconButton
           label={`Replace photo of ${person.name}`}
-          icon={<ImageUp />}
+          icon={<ImageSquareIcon />}
           onClick={() => {
             onReplacePhoto(person);
           }}
         />
         <IconButton
           label={`Delete ${person.name}`}
-          icon={<Trash2 />}
+          icon={<TrashIcon />}
           className="text-danger hover:text-danger"
           onClick={() => {
             onDelete(person);

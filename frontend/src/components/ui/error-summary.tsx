@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react';
+import { WarningCircleIcon } from '@phosphor-icons/react';
 import { useEffect, useRef } from 'react';
 
 export interface FieldProblem {
@@ -37,7 +37,7 @@ export function ErrorSummary({ title = 'There is a problem', problems, focusKey 
       className="rounded-lg border-2 border-danger bg-danger-soft p-4 focus-visible:outline-offset-4"
     >
       <h2 id="error-summary-title" className="flex items-center gap-2 text-md font-semibold text-danger">
-        <CircleAlert aria-hidden="true" className="size-5" />
+        <WarningCircleIcon aria-hidden="true" className="size-5" />
         {title}
       </h2>
       <ul className="mt-2 flex flex-col gap-1 pl-7">

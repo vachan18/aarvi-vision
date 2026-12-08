@@ -15,7 +15,7 @@ export function Panel({ title, description, actions, className, children, ...pro
   return (
     <section
       aria-labelledby={title ? headingId : undefined}
-      className={cn('rounded-lg border border-border bg-surface', className)}
+      className={cn('rounded-lg border border-border bg-surface shadow-card', className)}
       {...props}
     >
       {(title ?? actions) && (

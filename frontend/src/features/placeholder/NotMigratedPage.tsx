@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ArrowSquareOutIcon } from '@phosphor-icons/react';
 
 import type { NavItem } from '@/app/router/navigation';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -21,7 +21,7 @@ export function NotMigratedPage({ item }: { item: NavItem }) {
         {/* A full page load: the classic page is served by Flask, not by this app. */}
         <a href={item.classicHref} className={buttonVariants({ variant: 'primary' })}>
           Open {item.label}
-          <ExternalLink aria-hidden="true" />
+          <ArrowSquareOutIcon aria-hidden="true" />
         </a>
       </Panel>
     </>
