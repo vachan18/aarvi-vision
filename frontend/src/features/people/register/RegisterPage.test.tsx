@@ -62,7 +62,7 @@ describe('Register page', () => {
   it('shows step 1 with no axe violations', async () => {
     mockFetch({ 'GET /api/auth/status': AUTH, 'GET /api/persons': NO_PEOPLE });
     renderRegister();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Register a person' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Introduce someone' })).toBeInTheDocument();
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Details & consent');
     expect(await axe(document.body)).toHaveNoViolations();
   });

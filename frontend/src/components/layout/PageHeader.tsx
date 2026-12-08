@@ -1,29 +1,23 @@
-import type { Icon } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
 interface PageHeaderProps {
-  eyebrow: string;
   title: string;
+  /** One line under the heading: counts, the date or what the page is for. */
   lead?: ReactNode;
-  icon?: Icon;
   actions?: ReactNode;
 }
 
-/** Eyebrow, the page's single <h1> and a lead paragraph, as on the classic pages. */
-export function PageHeader({ eyebrow, title, lead, icon: Icon, actions }: PageHeaderProps) {
+/** The page's single <h1> with a supporting line and its main actions (Signature layout, #191). */
+export function PageHeader({ title, lead, actions }: PageHeaderProps) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-3xl">
-        <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-accent-text">
-          {Icon && <Icon aria-hidden="true" className="size-4" />}
-          {eyebrow}
-        </p>
-        <h1 tabIndex={-1} className="text-3xl font-semibold text-text md:text-4xl">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 tabIndex={-1} className="text-3xl leading-tight font-semibold text-text md:text-[2rem]">
           {title}
         </h1>
-        {lead && <p className="mt-3 text-md text-text-2">{lead}</p>}
+        {lead && <p className="mt-1 text-md text-text-2">{lead}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
     </header>
   );
 }

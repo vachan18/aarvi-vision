@@ -79,16 +79,22 @@ describe('Person profile page', () => {
     await waitFor(() => {
       expect(document.title).toBe('Meera Nair | AARVI');
     });
-    expect(screen.getByText('Temporary visitor')).toBeInTheDocument();
+    expect(screen.getByText(/^Visitor until/)).toBeInTheDocument();
     expect(screen.getByText('2 of 5')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Meera Nair, smile pose' })).toHaveAttribute(
       'src',
       '/api/persons/7/images/71',
     );
-    expect(await screen.findByText('82% match')).toBeInTheDocument();
-    expect(screen.getByText('1 event')).toBeInTheDocument();
-    // Manage people stays highlighted for a profile.
-    expect(screen.getByRole('link', { name: 'Manage people' })).toHaveClass('bg-active');
+    expect(await screen.findByText(/82% match/)).toBeInTheDocument();
+    expect(screen.getByText('1 time')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /All of Meera Nair's history/ })).toHaveAttribute(
+      'href',
+      '/history?person=7',
+    );
+    // The People tab stays current on a person's page.
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('PeopleMeera Nair');
     expect(await axe(document.body)).toHaveNoViolations();
   });
 

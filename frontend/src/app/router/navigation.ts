@@ -3,130 +3,151 @@ import {
   ClockCounterClockwiseIcon,
   CpuIcon,
   HouseIcon,
-  type Icon,
+  LockKeyIcon,
   PersonArmsSpreadIcon,
+  ScanIcon,
+  SlidersHorizontalIcon,
   UserFocusIcon,
   UserPlusIcon,
   UsersThreeIcon,
+  type Icon,
 } from '@phosphor-icons/react';
 
-export interface NavItem {
-  /** Path inside the React app (router basename is /app). */
-  path: string;
+/**
+ * Signature navigation (#191): four noun tabs for Care, plus Who's here, which has its own
+ * minimal screen. Every classic URL keeps working; each one belongs to a tab.
+ */
+export type TabId = 'home' | 'people' | 'activity' | 'settings';
+
+export interface Tab {
+  id: TabId;
   label: string;
-  /** Document title and page heading. */
-  title: string;
+  /** Where the tab goes. */
+  path: string;
   icon: Icon;
-  group: 'Workspace' | 'Insights' | 'Settings';
-  /** The classic (Jinja) page that still provides this feature until it is migrated. */
-  classicHref: string;
-  /** Epic #138 phase that migrates the page. */
-  phase: string;
-  summary: string;
 }
 
-/** Same groups, order and labels as the classic sidebar (app/templates/base.html). */
-export const NAV_ITEMS: readonly NavItem[] = [
+export const TABS: readonly Tab[] = [
+  { id: 'home', label: 'Home', path: '/', icon: HouseIcon },
+  { id: 'people', label: 'People', path: '/manage', icon: UsersThreeIcon },
+  { id: 'activity', label: 'Activity', path: '/history', icon: ClockCounterClockwiseIcon },
+  { id: 'settings', label: 'Settings', path: '/accessibility', icon: SlidersHorizontalIcon },
+];
+
+export interface PageInfo {
+  /** Path inside the React app (router basename is /app). */
+  path: string;
+  /** Document title and page heading. */
+  title: string;
+  /** The tab shown as current; Who's here has none. */
+  tab: TabId | null;
+  icon: Icon;
+  /** Shown in search results. */
+  summary: string;
+  /** Extra words that find this page in search. */
+  keywords?: string;
+}
+
+export const PAGES: readonly PageInfo[] = [
   {
     path: '/',
-    label: 'Dashboard',
-    title: 'Dashboard',
+    title: 'Home',
+    tab: 'home',
     icon: HouseIcon,
-    group: 'Workspace',
-    classicHref: '/',
-    phase: 'O4 (#143)',
-    summary: 'Today at a glance: recognitions, people and system health.',
+    summary: 'Who came by today and what needs you.',
+    keywords: 'dashboard today',
   },
   {
     path: '/live',
-    label: 'Live Vision',
-    title: 'Live Vision',
-    icon: UserFocusIcon,
-    group: 'Workspace',
-    classicHref: '/live',
-    phase: 'O2 (#141)',
-    summary: 'Camera, face recognition and spoken announcements.',
-  },
-  {
-    path: '/register',
-    label: 'Register person',
-    title: 'Register a person',
-    icon: UserPlusIcon,
-    group: 'Workspace',
-    classicHref: '/register',
-    phase: 'O3 (#142)',
-    summary: 'Add someone with their consent and a few reference photos.',
+    title: "Who's here",
+    tab: null,
+    icon: ScanIcon,
+    summary: 'Point the camera and hear who is there.',
+    keywords: 'live vision camera recognise',
   },
   {
     path: '/manage',
-    label: 'Manage people',
-    title: 'Manage people',
+    title: 'People',
+    tab: 'people',
     icon: UsersThreeIcon,
-    group: 'Workspace',
-    classicHref: '/manage',
-    phase: 'O3 (#142)',
-    summary: 'Search, rename, update photos, back up or remove profiles.',
+    summary: 'Everyone AARVI can recognise.',
+    keywords: 'manage directory backup restore',
+  },
+  {
+    path: '/register',
+    title: 'Introduce someone',
+    tab: 'people',
+    icon: UserPlusIcon,
+    summary: 'Add someone, with their consent and a few photos.',
+    keywords: 'register add person enrol',
   },
   {
     path: '/history',
-    label: 'Recognition history',
-    title: 'Recognition history',
+    title: 'History',
+    tab: 'activity',
     icon: ClockCounterClockwiseIcon,
-    group: 'Insights',
-    classicHref: '/history',
-    phase: 'O4 (#143)',
-    summary: 'Every recorded sighting, with filters and export.',
+    summary: 'Every sighting, with filters and export.',
+    keywords: 'activity log sightings',
   },
   {
     path: '/analytics',
-    label: 'Analytics',
-    title: 'Analytics',
+    title: 'Insights',
+    tab: 'activity',
     icon: ChartBarIcon,
-    group: 'Insights',
-    classicHref: '/analytics',
-    phase: 'O4 (#143)',
-    summary: 'Trends, expression estimates, processing speed and presence.',
+    summary: 'Who came by most, when, and how AARVI is doing.',
+    keywords: 'analytics charts trends',
   },
   {
     path: '/accessibility',
-    label: 'Voice & accessibility',
-    title: 'Voice & accessibility',
+    title: 'Comfort',
+    tab: 'settings',
     icon: PersonArmsSpreadIcon,
-    group: 'Settings',
-    classicHref: '/accessibility',
-    phase: 'O4 (#143)',
-    summary: 'Voice, sound, text size, contrast, motion and theme.',
+    summary: 'Text size, theme, contrast, motion, voice and sounds.',
+    keywords: 'accessibility voice speech theme text size contrast',
+  },
+  {
+    path: '/privacy',
+    title: 'Privacy & data',
+    tab: 'settings',
+    icon: LockKeyIcon,
+    summary: 'Backup, restore, history retention and the carer passcode.',
+    keywords: 'backup restore export import retention passcode',
   },
   {
     path: '/diagnostics',
-    label: 'System health',
-    title: 'System health',
+    title: 'System',
+    tab: 'settings',
     icon: CpuIcon,
-    group: 'Settings',
-    classicHref: '/diagnostics',
-    phase: 'O4 (#143)',
-    summary: 'Models, storage, benchmark and maintenance.',
+    summary: 'Health of the models and database, and maintenance.',
+    keywords: 'diagnostics health benchmark maintenance',
   },
 ];
 
-export const NAV_GROUPS = ['Workspace', 'Insights', 'Settings'] as const;
+/** Sub-pages shown as a row of tabs under a section's heading. */
+export const SECTION_PAGES: Partial<Record<TabId, readonly string[]>> = {
+  activity: ['/history', '/analytics'],
+  settings: ['/accessibility', '/privacy', '/diagnostics'],
+};
 
-export function findNavItem(pathname: string): NavItem | undefined {
-  const normalised = pathname.replace(/\/+$/, '') || '/';
-  return NAV_ITEMS.find((item) => item.path === normalised);
-}
-
-/** Pages that are not in the sidebar; each belongs to a sidebar item, which is shown as current. */
-const CHILD_PAGES: readonly { pattern: RegExp; parent: string; title: string }[] = [
-  { pattern: /^\/person\/\d+$/, parent: '/manage', title: 'Person profile' },
+/** Pages without their own entry above; each belongs to a tab. */
+const CHILD_PAGES: readonly { pattern: RegExp; title: string; tab: TabId; icon: Icon }[] = [
+  { pattern: /^\/person\/\d+$/, title: 'Person', tab: 'people', icon: UserFocusIcon },
 ];
 
-/** The page for a path: a sidebar item, or a child page with its parent item. */
-export function findPage(pathname: string): { item: NavItem; title: string } | undefined {
-  const item = findNavItem(pathname);
-  if (item) return { item, title: item.title };
-  const normalised = pathname.replace(/\/+$/, '');
-  const child = CHILD_PAGES.find((page) => page.pattern.test(normalised));
-  const parent = child && NAV_ITEMS.find((candidate) => candidate.path === child.parent);
-  return child && parent ? { item: parent, title: child.title } : undefined;
+export function normalisePath(pathname: string): string {
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+export function findPage(pathname: string): PageInfo | undefined {
+  const path = normalisePath(pathname);
+  const page = PAGES.find((candidate) => candidate.path === path);
+  if (page) return page;
+  const child = CHILD_PAGES.find((candidate) => candidate.pattern.test(path));
+  return child && { path, title: child.title, tab: child.tab, icon: child.icon, summary: '' };
+}
+
+export function pageByPath(path: string): PageInfo {
+  const page = PAGES.find((candidate) => candidate.path === path);
+  if (!page) throw new Error(`Unknown page ${path}`);
+  return page;
 }

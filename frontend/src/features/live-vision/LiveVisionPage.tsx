@@ -1,31 +1,39 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowCounterClockwiseIcon,
   CameraIcon,
   CameraSlashIcon,
   CircleNotchIcon,
+  DotsThreeCircleIcon,
   ImageSquareIcon,
   LockIcon,
   ScanIcon,
-  UserFocusIcon,
+  SpeakerHighIcon,
+  SpeakerSlashIcon,
+  UserGearIcon,
   VideoCameraIcon,
 } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { useAuth } from '@/app/providers/AuthProvider';
 import { usePreferences } from '@/app/providers/PreferencesProvider';
-import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge } from '@/components/ui/badge';
+import { Brand, TextSizeMenu } from '@/components/layout/TopBar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { SelectField } from '@/components/ui/select-field';
 import { Switch } from '@/components/ui/switch';
+import { PersonAvatar } from '@/features/people/shared/PersonAvatar';
 import { cn } from '@/lib/cn';
 import { readStorage, writeStorage } from '@/lib/preferences';
+import { formatTime } from '@/lib/time';
+import { activityApi, activityKeys, startOfToday } from '@/services/api/activity';
+import { peopleApi, peopleKeys } from '@/services/api/people';
 import { recognitionApi, type RecognitionResult } from '@/services/api/recognition';
 import { calculatePan, ChimePlayer } from '@/services/audio/chimes';
 import { useVoice } from '@/services/voice/useVoice';
 import { getVoiceService } from '@/services/voice/voiceService';
 
 import { decideAnnouncement, INITIAL_ANNOUNCEMENT_STATE } from './announcement';
+import { AnswerCard } from './components/AnswerCard';
 import { ResultsPanel } from './components/ResultsPanel';
 import { UnknownVisitorBanner } from './components/UnknownVisitorBanner';
 import { VoicePanel } from './components/VoicePanel';
@@ -40,6 +48,10 @@ const AUTO_SNAPSHOT_KEY = 'ai_person_auto_snapshot';
 const AUTO_SNAPSHOT_MIN_SIMILARITY = 0.7;
 const AUTO_SNAPSHOT_GAP_MS = 8000;
 const SUGGESTION_CHECK_GAP_MS = 5000;
+
+const quickButton =
+  'flex min-h-20 flex-col items-center justify-center gap-0.5 rounded-lg border border-border bg-surface font-semibold text-text shadow-card transition-colors hover:bg-subtle [&_svg]:size-6';
+const kbd = 'rounded-xs border border-border-2 px-1 text-xs font-semibold text-text-2';
 
 const CAMERA_STATUS_TEXT = {
   off: 'Camera is off',
@@ -217,58 +229,101 @@ export function LiveVisionPage() {
     },
   });
 
-  const modeBadge = loop.live
-    ? { tone: 'success' as const, text: 'Continuous recognition on' }
-    : loop.scanState === 'scanning'
-      ? { tone: 'accent' as const, text: 'Checking this view…' }
-      : cameraOn
-        ? { tone: 'neutral' as const, text: 'Camera ready' }
-        : { tone: 'neutral' as const, text: 'Ready when you are' };
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { muted } = useVoice();
+  const people = useQuery({
+    queryKey: peopleKeys.list(''),
+    queryFn: ({ signal }) => peopleApi.list('', signal),
+  });
+  const imageFor = useCallback(
+    (personId: number) => people.data?.persons.find((p) => p.id === personId)?.image_url ?? null,
+    [people.data],
+  );
+  const today = useMemo(() => startOfToday(), []);
+  const earlier = useQuery({
+    queryKey: activityKeys.history({ start: today, limit: 50 }),
+    queryFn: ({ signal }) => activityApi.history({ start: today, limit: 50 }, signal),
+    refetchInterval: 60_000,
+  });
+  // The latest sighting of each known person today, newest first.
+  const earlierToday = useMemo(() => {
+    const seen = new Set<number>();
+    return (earlier.data?.logs ?? []).filter((log) => {
+      if (log.status !== 'recognized' || log.person_id === null || seen.has(log.person_id)) return false;
+      seen.add(log.person_id);
+      return true;
+    });
+  }, [earlier.data]);
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Live Vision"
-        title="Live Vision"
-        icon={UserFocusIcon}
-        lead="Point the camera at the people around you. AARVI recognises registered people and says who is nearby. Everything is processed by AARVI itself."
-        actions={
-          <>
-            <label
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex h-18 max-w-[90rem] items-center gap-3 px-4 lg:px-7">
+          <Brand />
+          <p
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            data-state={camera.status}
+            className={cn(
+              'ml-1 hidden items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold sm:flex',
+              cameraOn
+                ? 'bg-success-soft text-success'
+                : camera.status === 'error'
+                  ? 'bg-danger-soft text-danger'
+                  : 'bg-sunken text-text-2',
+            )}
+          >
+            <span
+              aria-hidden="true"
               className={cn(
-                buttonVariants({ variant: 'secondary' }),
-                'cursor-pointer focus-within:outline-2 focus-within:outline-accent',
+                'size-2 rounded-full',
+                cameraOn ? 'bg-success' : camera.status === 'error' ? 'bg-danger' : 'bg-text-3',
               )}
-            >
-              <ImageSquareIcon aria-hidden="true" />
-              Recognize from photo
-              <input
-                ref={uploadRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={(e) => void onUpload(e.target.files?.[0])}
+            />
+            {CAMERA_STATUS_TEXT[camera.status]}
+            {loop.live && <span> · Keep watching is on</span>}
+          </p>
+          <div className="ml-auto flex items-center gap-2">
+            <label className="relative hidden items-center md:flex">
+              <span className="sr-only">Camera</span>
+              <VideoCameraIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 size-5 text-text-2"
               />
+              <select
+                value={camera.deviceId}
+                onChange={(e) => {
+                  camera.selectDevice(e.target.value);
+                }}
+                className="h-12 max-w-64 cursor-pointer rounded-md border border-border-2 bg-surface pr-4 pl-11 font-semibold text-text hover:border-border-3"
+              >
+                <option value="">Default camera</option>
+                {camera.devices.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
             </label>
-            <Button
-              disabled={!cameraOn}
-              onClick={() => {
-                if (videoRef.current) saveSnapshot(videoRef.current, overlayRef.current);
-              }}
-            >
-              <CameraIcon aria-hidden="true" />
-              Save snapshot
-            </Button>
-          </>
-        }
-      />
+            <TextSizeMenu />
+            <Link to="/" className={buttonVariants({ variant: 'secondary' })}>
+              <UserGearIcon aria-hidden="true" />
+              Care
+            </Link>
+          </div>
+        </div>
+      </header>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-labelledby="camera-heading" className="flex flex-col gap-4">
+      <div className="mx-auto grid w-full max-w-[90rem] flex-1 gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:px-7 lg:py-6">
+        <h1 tabIndex={-1} className="sr-only">
+          Who&apos;s here
+        </h1>
+        <section aria-labelledby="camera-heading" className="flex min-w-0 flex-col gap-3">
           <h2 id="camera-heading" className="sr-only">
             Camera view
           </h2>
-          <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-sunken">
+          <div className="relative aspect-video overflow-hidden rounded-xl bg-deep shadow-raised">
             <video
               ref={videoRef}
               playsInline
@@ -284,32 +339,45 @@ export function LiveVisionPage() {
                 !cameraOn && !result && 'hidden',
               )}
             />
-            <div className="absolute top-3 left-3 flex flex-wrap gap-2">
-              <Badge tone={modeBadge.tone}>{modeBadge.text}</Badge>
+            <div
+              aria-hidden="true"
+              className="absolute top-3 left-3 flex flex-wrap gap-2 text-sm font-bold text-on-deep"
+            >
+              <span className="flex items-center gap-1.5 rounded-sm bg-black/55 px-2.5 py-1">
+                <span className={cn('size-2 rounded-full', cameraOn ? 'bg-success' : 'bg-text-3')} />
+                {cameraOn ? 'Live' : 'Off'}
+              </span>
+              {loop.live && <span className="rounded-sm bg-black/55 px-2.5 py-1">Keep watching</span>}
               {loop.scanState === 'scanning' && (
-                <Badge tone="accent">
-                  <CircleNotchIcon aria-hidden="true" className="animate-spin" />
+                <span className="flex items-center gap-1.5 rounded-sm bg-black/55 px-2.5 py-1">
+                  <CircleNotchIcon className="size-4 animate-spin" />
                   Checking
-                </Badge>
+                </span>
               )}
             </div>
             {!cameraOn && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
-                <span className="flex size-16 items-center justify-center rounded-full border border-accent-line bg-accent-soft">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-on-deep">
+                <span className="grid size-16 place-items-center rounded-full bg-white/10">
                   {camera.status === 'starting' ? (
-                    <CircleNotchIcon aria-hidden="true" className="size-7 animate-spin text-accent-text" />
+                    <CircleNotchIcon aria-hidden="true" className="size-7 animate-spin" />
                   ) : (
-                    <VideoCameraIcon aria-hidden="true" className="size-7 text-accent-text" />
+                    <VideoCameraIcon aria-hidden="true" className="size-7" />
                   )}
                 </span>
-                <p className="text-xl font-semibold text-text">
+                <p className="font-heading text-2xl font-semibold">
                   {camera.status === 'starting' ? 'Starting camera…' : 'Camera is off'}
                 </p>
-                <p className="max-w-sm text-text-2">
+                <p className="max-w-sm text-on-deep-2">
                   {camera.status === 'starting'
                     ? 'Allow camera access if your browser asks.'
-                    : 'Select Start camera when you’re ready. Your camera view stays on this device.'}
+                    : 'The camera view stays on this device.'}
                 </p>
+                {camera.status !== 'starting' && (
+                  <Button variant="primary" size="lg" onClick={toggleCamera}>
+                    <VideoCameraIcon aria-hidden="true" />
+                    Start camera
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -331,83 +399,33 @@ export function LiveVisionPage() {
             </p>
           )}
 
-          <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <p
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                data-state={camera.status}
-                className="flex h-10 items-center gap-2 rounded-md border border-border bg-raised px-3 text-sm text-text"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-2 rounded-full',
-                    cameraOn ? 'bg-success' : camera.status === 'error' ? 'bg-danger' : 'bg-text-3',
-                  )}
-                />
-                {CAMERA_STATUS_TEXT[camera.status]}
-              </p>
-              {cameraOn || camera.status === 'starting' ? (
-                <Button onClick={toggleCamera}>
-                  <CameraSlashIcon aria-hidden="true" />
-                  Stop camera
-                </Button>
-              ) : (
-                <Button variant="primary" onClick={toggleCamera}>
-                  <VideoCameraIcon aria-hidden="true" />
-                  Start camera
-                </Button>
-              )}
-              <SelectField
-                label="Camera"
-                className="w-56"
-                value={camera.deviceId}
-                onChange={(e) => {
-                  camera.selectDevice(e.target.value);
-                }}
-                options={[
-                  { value: '', label: 'Default camera' },
-                  ...camera.devices.map((d) => ({ value: d.id, label: d.label })),
-                ]}
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={!cameraOn || loop.scanState === 'scanning' || loop.live}
-                onClick={() => void loop.scanOnce()}
-              >
-                <ScanIcon aria-hidden="true" />
-                Recognize faces
+          <div className="flex flex-wrap items-center gap-2">
+            {(cameraOn || camera.status === 'starting') && (
+              <Button size="sm" onClick={toggleCamera}>
+                <CameraSlashIcon aria-hidden="true" />
+                Stop camera
               </Button>
-              <Switch
-                label="Recognize continuously"
-                description="Checks about once a second while the camera is on."
-                disabled={!cameraOn}
-                checked={loop.live}
-                onChange={(e) => {
-                  loop.setLive(e.target.checked);
-                }}
-              />
-            </div>
-            <Switch
-              label="Auto-save a snapshot on a confident match"
-              description="Saves a picture when someone is recognised with 70% similarity or more, at most every 8 seconds."
-              checked={autoSnapshot}
-              onChange={(e) => {
-                setAutoSnapshot(e.target.checked);
-                writeStorage(AUTO_SNAPSHOT_KEY, String(e.target.checked));
-              }}
-            />
-            <p className="flex items-center gap-2 text-sm text-text-2">
-              <LockIcon aria-hidden="true" className="size-4" />
-              Frames never leave this device or the server running AARVI.
-              <span className="hidden sm:inline">Shortcuts: Space scans, C camera, M mute, R repeat.</span>
-            </p>
+            )}
+            {earlierToday.length > 0 && (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <span className="text-sm text-text-2">Earlier today:</span>
+                <ul className="flex flex-wrap gap-2">
+                  {earlierToday.slice(0, 4).map((log) => (
+                    <li
+                      key={log.id}
+                      className="flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1 text-sm font-semibold text-text"
+                    >
+                      <PersonAvatar
+                        src={imageFor(log.person_id ?? 0)}
+                        personId={log.person_id ?? undefined}
+                        className="size-7"
+                      />
+                      {log.person_name} · {formatTime(log.timestamp)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {topSuggestion && (
@@ -422,24 +440,148 @@ export function LiveVisionPage() {
           )}
         </section>
 
-        <div className="flex flex-col gap-6">
-          <ResultsPanel
+        <div className="flex min-w-0 flex-col gap-3">
+          <AnswerCard
             result={result}
             cameraOn={cameraOn}
             scanning={loop.scanState === 'scanning'}
-            blink={{
-              enabled: blinkEnabled,
-              onToggle: setBlinkEnabled,
-              count: blink.count,
-              status: blink.status,
+            imageFor={imageFor}
+            onRepeat={() => {
+              voice.repeat();
             }}
           />
-          <VoicePanel />
+          <div className="grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              className={quickButton}
+              onClick={() => {
+                voice.repeat();
+              }}
+            >
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
+              Repeat
+              <kbd aria-hidden="true" className={kbd}>
+                R
+              </kbd>
+            </button>
+            <button
+              type="button"
+              aria-pressed={muted}
+              className={cn(quickButton, muted && 'border-text bg-text text-surface hover:bg-text')}
+              onClick={() => {
+                voice.setMuted(!muted);
+              }}
+            >
+              {muted ? <SpeakerSlashIcon aria-hidden="true" /> : <SpeakerHighIcon aria-hidden="true" />}
+              <span>
+                Mute <span className="sr-only">voice</span>
+              </span>
+              <kbd aria-hidden="true" className={kbd}>
+                M
+              </kbd>
+            </button>
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls="live-more"
+              className={cn(quickButton, moreOpen && 'border-text')}
+              onClick={() => {
+                setMoreOpen((open) => !open);
+              }}
+            >
+              <DotsThreeCircleIcon aria-hidden="true" />
+              More
+            </button>
+          </div>
+          <Button
+            variant="primary"
+            className="h-24 rounded-xl text-3xl font-bold [&_svg]:size-8"
+            disabled={!cameraOn || loop.scanState === 'scanning' || loop.live}
+            aria-keyshortcuts="Space"
+            onClick={() => void loop.scanOnce()}
+          >
+            <ScanIcon aria-hidden="true" />
+            Who&apos;s here?
+            <kbd
+              aria-hidden="true"
+              className="rounded-xs border border-current/40 px-1.5 text-xs font-semibold"
+            >
+              Space
+            </kbd>
+          </Button>
+          <Switch
+            label={<strong>Keep watching</strong>}
+            description="Checks about once a second and speaks only when the answer changes."
+            disabled={!cameraOn}
+            checked={loop.live}
+            className="px-1 py-1"
+            onChange={(e) => {
+              loop.setLive(e.target.checked);
+            }}
+          />
+
+          <div id="live-more" hidden={!moreOpen} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-card">
+              <div className="flex flex-wrap gap-2">
+                <label
+                  className={cn(
+                    buttonVariants({ variant: 'secondary', size: 'sm' }),
+                    'cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-(--c-focus)',
+                  )}
+                >
+                  <ImageSquareIcon aria-hidden="true" />
+                  Check a photo instead
+                  <input
+                    ref={uploadRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(e) => void onUpload(e.target.files?.[0])}
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  disabled={!cameraOn}
+                  onClick={() => {
+                    if (videoRef.current) saveSnapshot(videoRef.current, overlayRef.current);
+                  }}
+                >
+                  <CameraIcon aria-hidden="true" />
+                  Save snapshot
+                </Button>
+              </div>
+              <Switch
+                label="Auto-save a snapshot on a confident match"
+                description="Saves a picture when someone is recognised with 70% similarity or more, at most every 8 seconds."
+                checked={autoSnapshot}
+                onChange={(e) => {
+                  setAutoSnapshot(e.target.checked);
+                  writeStorage(AUTO_SNAPSHOT_KEY, String(e.target.checked));
+                }}
+              />
+              <p className="flex items-center gap-2 text-sm text-text-2">
+                <LockIcon aria-hidden="true" className="size-4" />
+                Frames never leave this device or the server running AARVI.
+                <span className="hidden sm:inline">Shortcuts: Space checks, C camera, M mute, R repeat.</span>
+              </p>
+            </div>
+            <ResultsPanel
+              result={result}
+              cameraOn={cameraOn}
+              scanning={loop.scanState === 'scanning'}
+              blink={{
+                enabled: blinkEnabled,
+                onToggle: setBlinkEnabled,
+                count: blink.count,
+                status: blink.status,
+              }}
+            />
+            <VoicePanel quickControls={false} />
+          </div>
         </div>
       </div>
-
       <LiveAnnouncer />
-    </>
+    </div>
   );
 }
 

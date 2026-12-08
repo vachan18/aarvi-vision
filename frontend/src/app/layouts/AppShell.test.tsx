@@ -3,13 +3,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppProviders } from '@/app/providers/AppProviders';
 import { routes } from '@/app/router/router';
 import { setAdminPrompt } from '@/services/api/client';
 import { apiError, json, mockFetch } from '@/test/fetchMock';
-import { mockMatchMedia } from '@/test/setup';
 
 const HEALTH = {
   status: 'ok',
@@ -27,6 +26,38 @@ const HEALTH = {
 const status = (enabled: boolean, isAdmin: boolean) =>
   json({ status: 'ok', admin_protection_enabled: enabled, is_admin: isAdmin });
 
+const DIAGNOSTICS = {
+  status: 'ok',
+  environment: { python: '3.12.7', opencv: '4.10', os: 'Linux' },
+  models: {
+    face_detector: { name: 'YuNet', loaded: true },
+    face_recognizer: { name: 'SFace', loaded: true, needs_reindexing: false },
+    expression_classifier: { name: 'MobileFaceNet', loaded: true },
+  },
+  database: { size_bytes: 1024, persons_count: 0, images_count: 0, embeddings_count: 0, logs_count: 0 },
+};
+
+/** What Home and the top bar ask for, all empty: a fresh install. */
+const HOME_ROUTES = {
+  'GET /api/persons': () => json({ status: 'ok', count: 0, persons: [] }),
+  'GET /api/history': () => json({ status: 'ok', total: 0, logs: [] }),
+  'GET /api/history/stats': () =>
+    json({
+      status: 'ok',
+      stats: {
+        total_logs: 0,
+        recognized_count: 0,
+        unknown_count: 0,
+        today_count: 0,
+        unique_persons: 0,
+        top_expression: 'neutral',
+      },
+    }),
+  'GET /api/diagnostics': () => json(DIAGNOSTICS),
+  'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
+  'GET /api/health': () => json(HEALTH),
+};
+
 function renderApp(path = '/') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -38,129 +69,134 @@ function renderApp(path = '/') {
   return { ...utils, router, user: userEvent.setup() };
 }
 
+/** The carer menu holds sign-in, sign-out, the API key and the theme switch. */
+async function openCarerMenu(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /^Carer/ }));
+  return screen.getByRole('region', { name: 'Carer' });
+}
+
+// Home is a lazy route; transforming it cold in the test runner can outlast findBy's timeout.
+beforeAll(async () => {
+  await import('@/features/home/HomePage');
+}, 60_000);
+
 afterEach(() => {
   setAdminPrompt(null);
   vi.unstubAllGlobals();
 });
 
 describe('AppShell', () => {
-  it('renders the shell with live server status and no axe violations', async () => {
-    mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
+  it('renders Home inside the Signature shell with no axe violations', async () => {
+    mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     const { container } = renderApp('/');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
-    expect(await screen.findByText(/AARVI is running, version/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Home: Nobody has come by yet today' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('All systems ready')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main');
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+    expect(screen.getAllByRole('link', { name: /Who's here/ })[0]).toHaveAttribute('href', '/live');
 
     expect(await axe(container)).toHaveNoViolations();
-  });
+  }, 20_000);
 
-  it('shows the same navigation as the classic sidebar and marks the current page', async () => {
-    mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
+  it('shows four tabs, marks the current one and the section tab', async () => {
+    mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     renderApp('/history');
 
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     const labels = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(labels).toEqual([
-      'Dashboard',
-      'Live Vision',
-      'Register person',
-      'Manage people',
-      'Recognition history',
-      'Analytics',
-      'Voice & accessibility',
-      'System health',
-    ]);
-    expect(within(nav).getByRole('link', { name: 'Recognition history' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(labels).toEqual(['Home', 'People', 'Activity', 'Settings']);
+    expect(within(nav).getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
+    // Phones get the same tabs at the bottom, with Who's here raised in the middle.
+    const tabs = screen.getByRole('navigation', { name: 'Tabs' });
+    expect(within(tabs).getByRole('link', { name: "Who's here" })).toHaveAttribute('href', '/live');
+
+    const section = screen.getByRole('navigation', { name: 'Activity' });
+    expect(within(section).getByRole('link', { name: 'History' })).toHaveAttribute('aria-current', 'page');
+    expect(within(section).getByRole('link', { name: 'Insights' })).toHaveAttribute('href', '/analytics');
+    expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
   });
 
-  it('sends a page that has not moved yet to the working classic page', async () => {
-    mockFetch({ 'GET /api/auth/status': () => status(false, false) });
-    renderApp('/history');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Recognition history' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Recognition history/ })).toHaveAttribute(
-      'href',
-      '/history',
-    );
-  });
-
-  it('shows an error with a retry button when the server cannot be reached', async () => {
+  it('shows an error with a retry button when today cannot be loaded', async () => {
+    let todayFailures = 0;
     mockFetch({
       'GET /api/auth/status': () => status(false, false),
-      'GET /api/health': [() => apiError(503, 'Models are still loading.'), () => json(HEALTH)],
+      ...HOME_ROUTES,
+      // Only today's query fails the first time; "last recognised" reads the same endpoint.
+      'GET /api/history': (_init, url) =>
+        url.includes('start_date') && todayFailures++ === 0
+          ? apiError(503, 'Database is busy.')
+          : json({ status: 'ok', total: 0, logs: [] }),
     });
     const { user } = renderApp('/');
-    expect(await screen.findByText('Models are still loading.')).toBeInTheDocument();
+    expect(await screen.findByText("Today's sightings could not be loaded.")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText(/AARVI is running/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Nobody has come by yet today\. Sightings appear here/),
+    ).toBeInTheDocument();
   });
 
   it('announces client-side navigation and moves focus to the new heading', async () => {
-    mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
+    mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     const { user } = renderApp('/');
-    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
+    await screen.findByRole('heading', { level: 1, name: /^Home:/ });
 
-    await user.click(
-      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Analytics' }),
-    );
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(nav).getByRole('link', { name: 'Settings' }));
 
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Analytics' });
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Comfort' });
     await waitFor(() => {
       expect(heading).toHaveFocus();
     });
-    expect(screen.getByText('Analytics page')).toBeInTheDocument();
-    expect(document.title).toBe('Analytics | AARVI');
+    expect(screen.getByText('Comfort page')).toBeInTheDocument();
+    expect(document.title).toBe('Comfort | AARVI');
   });
 
-  it('toggles the theme with an action label, no aria-pressed, and the shared storage key', async () => {
-    mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
+  it('opens search with Ctrl K and goes to a page with the keyboard', async () => {
+    mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     const { user } = renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: /^Home:/ });
+
+    await user.keyboard('{Control>}k{/Control}');
+    const dialog = await screen.findByRole('dialog', { name: 'Search' });
+    const box = within(dialog).getByRole('combobox', { name: 'Search people, pages and settings' });
+    expect(box).toHaveFocus();
+    await user.type(box, 'insights');
+    expect(within(dialog).getByRole('option', { name: /Insights/ })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeInTheDocument();
+    expect(document.title).toBe('Insights | AARVI');
+  });
+
+  it('toggles the theme from the carer menu with the shared storage key', async () => {
+    mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
+    const { user } = renderApp('/');
+    const menu = await openCarerMenu(user);
     // Day is the default (#190), so the first toggle goes to Night.
-    const toggle = await screen.findByRole('button', { name: 'Switch to Night theme' });
+    const toggle = within(menu).getByRole('button', { name: 'Switch to Night theme' });
     expect(toggle).not.toHaveAttribute('aria-pressed');
 
     await user.click(toggle);
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('theme-preference')).toBe('dark');
-    expect(screen.getByRole('button', { name: 'Switch to Day theme' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Switch to Day theme' })).toBeInTheDocument();
   });
 
-  it('collapses the desktop sidebar to a rail and remembers it with the classic key', async () => {
-    mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
+  it('changes the text size from the top bar', async () => {
+    mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     const { user } = renderApp('/');
-    await user.click(await screen.findByRole('button', { name: 'Collapse sidebar' }));
-    expect(localStorage.getItem('ai_person_sidebar_collapsed')).toBe('true');
-    // Icon-only links keep their accessible names.
-    expect(screen.getByRole('link', { name: 'Recognition history' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
-  });
-});
-
-describe('mobile navigation drawer', () => {
-  it('opens as a labelled dialog, closes on Escape and returns focus to the menu button', async () => {
-    mockMatchMedia(() => false); // below 1024px
-    mockFetch({ 'GET /api/auth/status': () => status(false, false), 'GET /api/health': () => json(HEALTH) });
-    const { user } = renderApp('/');
-
-    const menu = await screen.findByRole('button', { name: 'Open navigation menu' });
-    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
-    await user.click(menu);
-
-    const drawer = await screen.findByRole('dialog', { name: 'Navigation' });
-    expect(within(drawer).getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    expect(drawer).toContainElement(document.activeElement as HTMLElement);
-
+    await user.click(await screen.findByRole('button', { name: 'Text size' }));
+    const panel = screen.getByRole('region', { name: 'Text size' });
+    await user.click(within(panel).getByRole('button', { name: 'Largest' }));
+    expect(within(panel).getByRole('button', { name: 'Largest' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('ai_person_text_size')).toBe('larger');
     await user.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-    expect(menu).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Text size' })).toHaveFocus();
   });
 });
 
@@ -168,8 +204,8 @@ describe('admin session', () => {
   it('signs in with the passcode dialog and signs out again', async () => {
     let signedIn = false;
     const { calls } = mockFetch({
+      ...HOME_ROUTES,
       'GET /api/auth/status': () => status(true, signedIn),
-      'GET /api/health': () => json(HEALTH),
       'POST /api/auth/login': (init) => {
         const { passcode } = JSON.parse(init?.body as string) as { passcode: string };
         if (passcode !== 'right-passcode') return apiError(401, 'Invalid admin passcode.');
@@ -183,7 +219,7 @@ describe('admin session', () => {
     });
     const { user } = renderApp('/');
 
-    await user.click(await screen.findByRole('button', { name: 'Admin sign-in' }));
+    await user.click(within(await openCarerMenu(user)).getByRole('button', { name: 'Admin sign-in' }));
     const dialog = await screen.findByRole('dialog', { name: 'Admin sign-in' });
     const input = within(dialog).getByLabelText('Admin passcode');
     expect(input).toHaveFocus();
@@ -203,12 +239,16 @@ describe('admin session', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(await screen.findByText('Signed in as admin.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     // The session is the HttpOnly cookie: nothing about it is kept in browser storage.
     expect(JSON.stringify(localStorage)).not.toContain('right-passcode');
 
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByRole('button', { name: 'Admin sign-in' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Signed in/);
+    });
+    await user.click(within(await openCarerMenu(user)).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Not signed in/);
+    });
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/auth/logout')).toBe(true);
   });
 });
@@ -225,7 +265,7 @@ describe('API key session ([H6] #80)', () => {
           api_key_required: true,
           api_authenticated: keyed,
         }),
-      'GET /api/health': () => json(HEALTH),
+      ...HOME_ROUTES,
       'POST /api/auth/key': (init) => {
         const { api_key: key } = JSON.parse(init?.body as string) as { api_key: string };
         if (key !== 'right-key') return apiError(401, 'Invalid API key.');
@@ -268,7 +308,12 @@ describe('API key session ([H6] #80)', () => {
           api_key_required: true,
           api_authenticated: false,
         }),
-      'GET /api/health': () => apiError(401, 'Unauthorized.', { reason: 'api_key_required' }),
+      ...Object.fromEntries(
+        Object.keys(HOME_ROUTES).map((key) => [
+          key,
+          () => apiError(401, 'Unauthorized.', { reason: 'api_key_required' }),
+        ]),
+      ),
     });
     const { user } = renderApp('/');
     const dialog = await screen.findByRole('dialog', { name: 'API key required' });
@@ -279,7 +324,7 @@ describe('API key session ([H6] #80)', () => {
     // Later 401s fail quietly; the top bar still offers the key sign-in.
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enter API key' }));
+    await user.click(within(await openCarerMenu(user)).getByRole('button', { name: 'Enter API key' }));
     expect(await screen.findByRole('dialog', { name: 'API key required' })).toBeInTheDocument();
   });
 });

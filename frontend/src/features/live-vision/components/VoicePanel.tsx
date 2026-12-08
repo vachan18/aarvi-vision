@@ -20,7 +20,8 @@ const RATE_LABELS: Record<number, string> = {
 };
 
 /** Spoken feedback controls: what was said last, mute, repeat, and how AARVI speaks. */
-export function VoicePanel() {
+/** `quickControls`: Who's here shows Mute and Repeat beside the answer, so the panel can leave them out. */
+export function VoicePanel({ quickControls = true }: { quickControls?: boolean } = {}) {
   const { status, muted, settings, lastMessage, messageId, voices, available, voice } = useVoice();
   const speaking = status === 'speaking';
   const tone =
@@ -63,33 +64,35 @@ export function VoicePanel() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {/* Fixed label with a pressed state, rather than a label that flips. */}
-          <Button
-            size="sm"
-            aria-pressed={muted}
-            disabled={!available || settings.mode === 'aria'}
-            onClick={() => {
-              voice.setMuted(!muted);
-            }}
-          >
-            <SpeakerHighIcon aria-hidden="true" />
-            Mute voice
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!lastMessage}
-            onClick={() => {
-              voice.repeat();
-            }}
-          >
-            <ArrowCounterClockwiseIcon aria-hidden="true" />
-            Repeat
-          </Button>
-        </div>
+        {quickControls && (
+          <div className="flex flex-wrap gap-2">
+            {/* Fixed label with a pressed state, rather than a label that flips. */}
+            <Button
+              size="sm"
+              aria-pressed={muted}
+              disabled={!available || settings.mode === 'aria'}
+              onClick={() => {
+                voice.setMuted(!muted);
+              }}
+            >
+              <SpeakerHighIcon aria-hidden="true" />
+              Mute voice
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!lastMessage}
+              onClick={() => {
+                voice.repeat();
+              }}
+            >
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
+              Repeat
+            </Button>
+          </div>
+        )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <SelectField
             label="Feedback mode"
             value={settings.mode}

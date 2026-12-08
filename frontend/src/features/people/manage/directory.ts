@@ -1,18 +1,20 @@
+import { FEW_PHOTOS } from '@/hooks/useNeedsYou';
 import type { PersonSummary } from '@/services/api/schemas';
 
-export type ProfileFilter = 'all' | 'standard' | 'guest';
+export type ProfileFilter = 'all' | 'standard' | 'guest' | 'needs-photos';
 export type SortOrder = 'name-asc' | 'name-desc' | 'newest' | 'oldest';
 export type DirectoryView = 'grid' | 'list';
 
 export const FILTER_OPTIONS = [
-  { value: 'all', label: 'All profiles' },
-  { value: 'standard', label: 'Standard' },
-  { value: 'guest', label: 'Temporary visitors' },
+  { value: 'all', label: 'All' },
+  { value: 'standard', label: 'Everyday' },
+  { value: 'guest', label: 'Visitors' },
+  { value: 'needs-photos', label: 'Needs photos' },
 ] as const satisfies readonly { value: ProfileFilter; label: string }[];
 
 export const SORT_OPTIONS = [
-  { value: 'name-asc', label: 'Name A–Z' },
-  { value: 'name-desc', label: 'Name Z–A' },
+  { value: 'name-asc', label: 'A–Z' },
+  { value: 'name-desc', label: 'Z–A' },
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
 ] as const satisfies readonly { value: SortOrder; label: string }[];
@@ -26,15 +28,26 @@ function timeOf(person: PersonSummary): number {
   return Number.isNaN(time) ? 0 : time;
 }
 
+export function matchesFilter(person: PersonSummary, filter: ProfileFilter): boolean {
+  switch (filter) {
+    case 'guest':
+      return person.is_guest;
+    case 'standard':
+      return !person.is_guest;
+    case 'needs-photos':
+      return person.images_count < FEW_PHOTOS;
+    default:
+      return true;
+  }
+}
+
 /** Filter by profile type and sort, like manage.js getFilteredPersons. Never mutates the input. */
 export function arrangeDirectory(
   persons: readonly PersonSummary[],
   filter: ProfileFilter,
   sort: SortOrder,
 ): PersonSummary[] {
-  const visible = persons.filter(
-    (person) => filter === 'all' || (filter === 'guest' ? person.is_guest : !person.is_guest),
-  );
+  const visible = persons.filter((person) => matchesFilter(person, filter));
   return visible.sort((a, b) => {
     switch (sort) {
       case 'name-desc':

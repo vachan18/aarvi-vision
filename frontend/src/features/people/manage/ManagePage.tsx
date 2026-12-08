@@ -1,8 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArchiveIcon,
-  ArrowCounterClockwiseIcon,
-  DownloadSimpleIcon,
+  FolderPlusIcon,
   ListIcon,
   MagnifyingGlassIcon,
   SquaresFourIcon,
@@ -13,15 +11,17 @@ import {
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
-import { useToast } from '@/app/providers/ToastProvider';
+import { useAuth } from '@/app/providers/AuthProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { TextField } from '@/components/ui/form-field';
-import { SelectField } from '@/components/ui/select-field';
+import { NewFace } from '@/components/ui/faces';
+import { UnknownVisitorBanner } from '@/features/live-vision/components/UnknownVisitorBanner';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { cn } from '@/lib/cn';
-import { ApiError, saveDownload } from '@/services/api/client';
+import { activityApi, activityKeys } from '@/services/api/activity';
+import { ApiError } from '@/services/api/client';
 import { peopleApi, peopleKeys } from '@/services/api/people';
+import { recognitionApi } from '@/services/api/recognition';
 import type { PersonSummary } from '@/services/api/schemas';
 import { useLivePeopleRefresh } from '@/services/events/useServerEvents';
 
@@ -33,8 +33,8 @@ import { BatchUploadDialog } from './BatchUploadDialog';
 import {
   arrangeDirectory,
   FILTER_OPTIONS,
-  isProfileFilter,
   isSortOrder,
+  matchesFilter,
   readView,
   SORT_OPTIONS,
   writeView,
@@ -44,14 +44,79 @@ import {
 } from './directory';
 import { PersonCard } from './PersonCard';
 import { ReplacePhotoDialog } from './ReplacePhotoDialog';
-import { RestoreBackupDialog } from './RestoreBackupDialog';
 
-type OpenDialog =
-  { kind: 'rename' | 'replace' | 'delete'; person: PersonSummary } | { kind: 'restore' | 'batch' } | null;
+type OpenDialog = { kind: 'rename' | 'replace' | 'delete'; person: PersonSummary } | { kind: 'batch' } | null;
 
-/** The people directory (port of manage.js), refreshed live when people change in any tab. */
+const pill = 'inline-flex h-12 items-center gap-2 rounded-full border px-4 font-semibold transition-colors';
+
+/** Someone AARVI keeps seeing but does not know. Carers only; introducing them needs their consent. */
+function SuggestionStrip() {
+  const { status } = useAuth();
+  const queryClient = useQueryClient();
+  const [reviewing, setReviewing] = useState(false);
+  const canSee = Boolean(status && (!status.admin_protection_enabled || status.is_admin));
+  const suggestions = useQuery({
+    queryKey: ['suggestions', 'unknown'],
+    queryFn: ({ signal }) => recognitionApi.suggestions(signal),
+    enabled: canSee,
+    retry: false,
+  });
+  const top = suggestions.data?.suggestions[0];
+  const dismiss = useMutation({
+    mutationFn: (clusterId: string) => recognitionApi.dismissSuggestion(clusterId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['suggestions', 'unknown'] }),
+  });
+  if (!top) return null;
+  return (
+    <section
+      aria-label="Someone new"
+      className="mb-5 rounded-lg bg-[color-mix(in_srgb,var(--sig-lilac)_55%,var(--c-surface))] p-3 pl-4"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <NewFace className="size-11" />
+        <p className="min-w-0 flex-1 text-text">
+          <strong>Someone new came by {plural(top.sightings_count, 'time')} recently.</strong> If they agree,
+          you can introduce them. <span className="text-text-2">Only carers see this.</span>
+        </p>
+        <Button
+          variant="ghost"
+          aria-expanded={reviewing}
+          className="text-accent-text"
+          onClick={() => {
+            setReviewing((value) => !value);
+          }}
+        >
+          {reviewing ? 'Close' : 'Review'}
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={dismiss.isPending}
+          className="underline underline-offset-4"
+          onClick={() => {
+            dismiss.mutate(top.cluster_id);
+          }}
+        >
+          Dismiss
+        </Button>
+      </div>
+      {reviewing && (
+        <div className="mt-3">
+          <UnknownVisitorBanner
+            key={top.cluster_id}
+            suggestion={top}
+            onRegistered={() => {
+              setReviewing(false);
+              void queryClient.invalidateQueries({ queryKey: peopleKeys.all });
+            }}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** People (#192): a wall of faces, each in their signature colour, refreshed live from any tab. */
 export function ManagePage() {
-  const { notify } = useToast();
   const hearName = useHearName();
   const [search, setSearch] = useState('');
   const query = useDebouncedValue(search.trim(), 300);
@@ -59,7 +124,6 @@ export function ManagePage() {
   const [sort, setSort] = useState<SortOrder>('name-asc');
   const [view, setView] = useState<DirectoryView>(readView);
   const [dialog, setDialog] = useState<OpenDialog>(null);
-  const [exporting, setExporting] = useState(false);
 
   useLivePeopleRefresh();
 
@@ -68,6 +132,15 @@ export function ManagePage() {
     queryFn: ({ signal }) => peopleApi.list(query, signal),
     placeholderData: keepPreviousData,
   });
+  const presence = useQuery({
+    queryKey: activityKeys.presence,
+    queryFn: ({ signal }) => activityApi.presence(signal),
+    retry: false,
+  });
+  const lastSeen = useMemo(
+    () => new Map((presence.data?.persons ?? []).map((p) => [p.person_id, p.last_seen])),
+    [presence.data],
+  );
 
   const all = useMemo(() => people.data?.persons ?? [], [people.data]);
   const shown = useMemo(() => arrangeDirectory(all, filter, sort), [all, filter, sort]);
@@ -79,123 +152,119 @@ export function ManagePage() {
     writeView(next);
   };
 
-  const exportBackup = async () => {
-    setExporting(true);
-    try {
-      saveDownload(await peopleApi.exportBackup());
-      notify('Backup downloaded. Keep it somewhere safe: it contains face data.', 'success');
-    } catch (error) {
-      notify(
-        error instanceof ApiError ? error.message : 'The backup could not be created. Try again.',
-        'error',
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const personDialog = (kind: 'rename' | 'replace' | 'delete') =>
     dialog && 'person' in dialog && dialog.kind === kind ? dialog.person : null;
   const close = () => {
     setDialog(null);
   };
 
+  const lead = people.data
+    ? `${plural(all.length, 'person', 'people')} ${query ? `match “${query}”` : 'AARVI can recognise'} · ${plural(guests, 'visitor')}`
+    : 'Everyone AARVI can recognise';
+
   return (
     <div>
       <PageHeader
-        eyebrow="Workspace"
-        title="Manage people"
-        icon={UsersThreeIcon}
-        lead="Search, rename, update photos, back up or remove the people AARVI recognises."
+        title="People"
+        lead={lead}
         actions={
           <>
-            <Link to="/register" className={buttonVariants({ variant: 'primary' })}>
-              <UserPlusIcon aria-hidden="true" />
-              Register person
-            </Link>
             <Button
               onClick={() => {
                 setDialog({ kind: 'batch' });
               }}
             >
-              <ArchiveIcon aria-hidden="true" />
-              Batch upload
+              <FolderPlusIcon aria-hidden="true" />
+              Add many people
             </Button>
-            <Button disabled={exporting} onClick={() => void exportBackup()}>
-              <DownloadSimpleIcon aria-hidden="true" />
-              {exporting ? 'Exporting…' : 'Export backup'}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDialog({ kind: 'restore' });
-              }}
-            >
-              <ArrowCounterClockwiseIcon aria-hidden="true" />
-              Restore
-            </Button>
+            <Link to="/register" className={buttonVariants({ variant: 'primary' })}>
+              <UserPlusIcon aria-hidden="true" />
+              Introduce someone
+            </Link>
           </>
         }
       />
 
-      <dl className="mb-6 grid grid-cols-3 gap-3">
-        <Metric label={query ? 'Matching people' : 'Registered people'} value={all.length} />
-        <Metric label="Standard profiles" value={all.length - guests} />
-        <Metric label="Temporary visitors" value={guests} />
-      </dl>
-
-      <div
-        role="search"
-        className="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]"
-      >
-        <div className="relative">
-          <TextField
+      <div role="search" className="mb-5 flex flex-wrap items-center gap-2.5">
+        <label className="relative flex min-w-64 flex-1 items-center lg:max-w-md">
+          <span className="sr-only">Search by name</span>
+          <MagnifyingGlassIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 size-5 text-text-3"
+          />
+          <input
             id="people-search"
-            label="Search by name"
             type="search"
             autoComplete="off"
             value={search}
-            inputClassName="pl-9"
+            placeholder="Search by name"
             onChange={(event) => {
               setSearch(event.target.value);
             }}
+            className="h-12 w-full rounded-md border border-border-2 bg-surface pr-4 pl-11 text-text placeholder:text-text-3 hover:border-border-3"
           />
-          <MagnifyingGlassIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-3.5 left-3 size-4 text-text-3"
-          />
+        </label>
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
+          {FILTER_OPTIONS.map((option) => {
+            const on = filter === option.value;
+            const count = all.filter((person) => matchesFilter(person, option.value)).length;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setFilter(option.value);
+                }}
+                className={cn(
+                  pill,
+                  on
+                    ? 'border-text bg-text text-surface'
+                    : 'border-border-2 bg-surface text-text hover:bg-subtle',
+                )}
+              >
+                {option.label}{' '}
+                <span className={cn('tabular font-medium', on ? 'text-surface/75' : 'text-text-2')}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <SelectField
-          label="Profile type"
-          value={filter}
-          options={FILTER_OPTIONS}
-          onChange={(event) => {
-            if (isProfileFilter(event.target.value)) setFilter(event.target.value);
-          }}
-        />
-        <SelectField
-          label="Sort by"
-          value={sort}
-          options={SORT_OPTIONS}
-          onChange={(event) => {
-            if (isSortOrder(event.target.value)) setSort(event.target.value);
-          }}
-        />
+        <label className={cn(pill, 'relative border-border-2 bg-surface pr-2 text-text hover:bg-subtle')}>
+          <span>Sort:</span>
+          <select
+            aria-label="Sort by"
+            value={sort}
+            onChange={(event) => {
+              if (isSortOrder(event.target.value)) setSort(event.target.value);
+            }}
+            className="h-11 cursor-pointer rounded-full bg-transparent pr-1 font-semibold text-text"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <div
           role="group"
           aria-label="Layout"
-          className="flex w-fit gap-1 rounded-md border border-border-2 bg-surface p-1"
+          className="ml-auto flex gap-1 rounded-md border border-border-2 bg-surface p-1"
         >
           <ViewButton
             current={view}
             value="grid"
-            label="Grid"
+            label="Faces"
             icon={<SquaresFourIcon />}
             onSelect={chooseView}
           />
           <ViewButton current={view} value="list" label="List" icon={<ListIcon />} onSelect={chooseView} />
         </div>
       </div>
+
+      <SuggestionStrip />
 
       {/* Cards use h3 names; this keeps the heading outline h1 > h2 > h3. */}
       <h2 id="people-list-heading" className="sr-only">
@@ -206,10 +275,13 @@ export function ManagePage() {
       </p>
 
       {people.isPending ? (
-        <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <span className="sr-only">Loading people…</span>
-          {[0, 1, 2].map((key) => (
-            <div key={key} className="h-40 animate-pulse rounded-lg bg-sunken motion-reduce:animate-none" />
+          {[0, 1, 2, 3].map((key) => (
+            <div
+              key={key}
+              className="aspect-[4/4] animate-pulse rounded-lg bg-sunken motion-reduce:animate-none"
+            />
           ))}
         </div>
       ) : people.isError && !people.data ? (
@@ -224,12 +296,12 @@ export function ManagePage() {
           <Button onClick={() => void people.refetch()}>Try again</Button>
         </div>
       ) : shown.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-2 px-4 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border-3 bg-surface px-4 py-14 text-center">
           <UsersThreeIcon aria-hidden="true" className="size-10 text-text-3" />
           {narrowed ? (
             <>
               <p className="text-md text-text">
-                {query ? `No people match “${query}”.` : 'No people match the selected profile type.'}
+                {query ? `No people match “${query}”.` : 'Nobody matches this filter.'}
               </p>
               <Button
                 onClick={() => {
@@ -244,7 +316,7 @@ export function ManagePage() {
             <>
               <p className="text-md text-text">No one is registered yet.</p>
               <Link to="/register" className={buttonVariants({ variant: 'primary' })}>
-                Register the first person
+                Introduce the first person
               </Link>
             </>
           )}
@@ -254,7 +326,7 @@ export function ManagePage() {
           aria-labelledby="people-list-heading"
           className={cn(
             'grid gap-4',
-            view === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1',
+            view === 'grid' ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-1',
           )}
         >
           {shown.map((person) => (
@@ -262,6 +334,7 @@ export function ManagePage() {
               <PersonCard
                 person={person}
                 view={view}
+                lastSeen={presence.isSuccess ? (lastSeen.get(person.id) ?? null) : undefined}
                 onHear={(p) => {
                   hearName(p.name);
                 }}
@@ -280,20 +353,18 @@ export function ManagePage() {
         </ul>
       )}
 
+      <p className="mt-6 text-sm text-text-2">
+        Backups and restore are in{' '}
+        <Link to="/privacy" className="font-semibold text-accent-text underline underline-offset-4">
+          Settings › Privacy &amp; data
+        </Link>
+        .
+      </p>
+
       <EditNameDialog person={personDialog('rename')} onClose={close} />
       <ReplacePhotoDialog person={personDialog('replace')} onClose={close} />
       <DeletePersonDialog person={personDialog('delete')} onClose={close} />
-      <RestoreBackupDialog open={dialog?.kind === 'restore'} onClose={close} />
       <BatchUploadDialog open={dialog?.kind === 'batch'} onClose={close} />
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface px-4 py-3">
-      <dt className="text-sm text-text-2">{label}</dt>
-      <dd className="text-2xl font-semibold text-text tabular-nums">{value}</dd>
     </div>
   );
 }

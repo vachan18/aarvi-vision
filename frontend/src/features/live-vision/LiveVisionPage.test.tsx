@@ -19,6 +19,12 @@ const SUGGESTION = {
   thumbnail: null,
 };
 
+/** The answer card's photos and the "Earlier today" strip read these alongside recognition. */
+const PAGE_DATA = {
+  'GET /api/persons': () => json({ status: 'ok', count: 0, persons: [] }),
+  'GET /api/history': () => json({ status: 'ok', total: 0, logs: [] }),
+};
+
 function renderLive() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: ['/live'] });
@@ -54,28 +60,38 @@ afterEach(() => {
 });
 
 describe('Live Vision page', () => {
-  it('renders the camera, results and voice areas with no axe violations', async () => {
+  it('renders the camera, the answer and the Who’s here button with no axe violations', async () => {
     mockFetch({
+      ...PAGE_DATA,
       'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
       'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
     });
-    const { container } = renderLive();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Live Vision' })).toBeInTheDocument();
+    const { container, user } = renderLive();
+    expect(await screen.findByRole('heading', { level: 1, name: "Who's here" })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Answer' })).toHaveTextContent('Ready');
+    expect(screen.getByText('Camera is off', { selector: 'p[role="status"]' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Care' })).toHaveAttribute('href', '/');
+    // Scanning needs a running camera.
+    expect(screen.getByRole('button', { name: "Who's here?" })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /Keep watching/ })).toBeDisabled();
+
+    // Details and voice settings sit behind More.
+    expect(screen.queryByRole('heading', { name: 'Recognition' })).not.toBeInTheDocument();
+    const more = screen.getByRole('button', { name: 'More' });
+    await user.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('heading', { name: 'Recognition' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Voice feedback' })).toBeInTheDocument();
-    expect(screen.getByText('Camera is off', { selector: 'p[role="status"]' })).toBeInTheDocument();
-    // Scanning needs a running camera.
-    expect(screen.getByRole('button', { name: 'Recognize faces' })).toBeDisabled();
-    expect(screen.getByRole('switch', { name: 'Recognize continuously' })).toBeDisabled();
     expect(await axe(container)).toHaveNoViolations();
   });
 
   it('never requests admin-only visitor suggestions for a signed-out kiosk user', async () => {
     const { calls } = mockFetch({
+      ...PAGE_DATA,
       'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: true, is_admin: false }),
     });
     renderLive();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Live Vision' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: "Who's here" })).toBeInTheDocument();
     await waitFor(() => {
       expect(calls.some((c) => c.path === '/api/auth/status')).toBe(true);
     });
@@ -86,6 +102,7 @@ describe('Live Vision page', () => {
 
   it('starts the camera and enables scanning; Stop releases it', async () => {
     mockFetch({
+      ...PAGE_DATA,
       'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
       'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
     });
@@ -93,15 +110,16 @@ describe('Live Vision page', () => {
     const { user } = renderLive();
     await user.click(await screen.findByRole('button', { name: 'Start camera' }));
     expect(await screen.findByText('Camera is on', { selector: 'p[role="status"]' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Recognize faces' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: "Who's here?" })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Stop camera' }));
     expect(track.stop).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Recognize faces' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: "Who's here?" })).toBeDisabled();
   });
 
   it('only registers a frequent visitor after their consent is confirmed', async () => {
     const { calls } = mockFetch({
+      ...PAGE_DATA,
       'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
       'GET /api/suggestions/unknown': [
         () => json({ status: 'ok', suggestions: [SUGGESTION] }),
@@ -139,6 +157,7 @@ describe('Live Vision page', () => {
     });
     vi.stubGlobal('SpeechSynthesisUtterance', vi.fn());
     mockFetch({
+      ...PAGE_DATA,
       'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: false, is_admin: false }),
       'GET /api/suggestions/unknown': () => json({ status: 'ok', suggestions: [] }),
     });
@@ -148,6 +167,7 @@ describe('Live Vision page', () => {
     await user.click(mute);
     expect(screen.getByRole('button', { name: 'Mute voice' })).toHaveAttribute('aria-pressed', 'true');
 
+    await user.click(screen.getByRole('button', { name: 'More' }));
     await user.selectOptions(screen.getByLabelText('Feedback mode'), 'aria');
     expect(localStorage.getItem('ai_person_audio_mode')).toBe('aria');
     await user.selectOptions(screen.getByLabelText('Repeat cooldown'), '10000');
