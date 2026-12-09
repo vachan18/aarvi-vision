@@ -84,6 +84,44 @@ def test_hashed_assets_are_cached_immutably(frontend_client):
     assert "javascript" in resp.mimetype
 
 
+@pytest.fixture()
+def compressed_dist(dist):
+    asset = dist / "assets" / "index-abc123.js"
+    (dist / "assets" / "index-abc123.js.br").write_bytes(b"brotli-bytes")
+    (dist / "assets" / "index-abc123.js.gz").write_bytes(b"gzip-bytes")
+    return asset
+
+
+@pytest.mark.parametrize(
+    ("accept", "encoding", "body"),
+    [("gzip, deflate, br", "br", b"brotli-bytes"), ("gzip", "gzip", b"gzip-bytes"), ("br;q=0, gzip", "gzip", b"gzip-bytes")],
+)
+def test_assets_are_served_precompressed_when_accepted(frontend_client, compressed_dist, accept, encoding, body):
+    resp = frontend_client.get("/app/assets/index-abc123.js", headers={"Accept-Encoding": accept})
+    assert resp.status_code == 200
+    assert resp.headers["Content-Encoding"] == encoding
+    assert resp.get_data() == body
+    assert "javascript" in resp.mimetype
+    assert "Accept-Encoding" in resp.headers["Vary"]
+    assert resp.headers["Cache-Control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.mark.parametrize("accept", [None, "identity"])
+def test_assets_are_served_uncompressed_otherwise(frontend_client, compressed_dist, accept):
+    headers = {"Accept-Encoding": accept} if accept else {}
+    resp = frontend_client.get("/app/assets/index-abc123.js", headers=headers)
+    assert resp.status_code == 200
+    assert "Content-Encoding" not in resp.headers
+    assert resp.get_data(as_text=True) == "console.log('app')"
+    assert "Accept-Encoding" in resp.headers["Vary"]
+
+
+def test_assets_without_a_compressed_copy_are_served_as_is(frontend_client):
+    resp = frontend_client.get("/app/assets/index-abc123.js", headers={"Accept-Encoding": "br, gzip"})
+    assert "Content-Encoding" not in resp.headers
+    assert resp.get_data(as_text=True) == "console.log('app')"
+
+
 def test_unhashed_public_file_is_served_but_not_cached_long(frontend_client):
     resp = frontend_client.get("/app/theme-init.js")
     assert resp.status_code == 200

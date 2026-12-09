@@ -27,7 +27,6 @@ import { saveSignature, SIGNATURE_LABELS, SIGNATURES, signatureColor, useSignatu
 import { formatShortDate, formatWhen } from '@/lib/time';
 import { NotFoundPage } from '@/features/placeholder/NotFoundPage';
 import { ApiError } from '@/services/api/client';
-import { peopleApi, peopleKeys } from '@/services/api/people';
 import type { HistoryPage, Person, PersonImage } from '@/services/api/schemas';
 import { useLivePeopleRefresh } from '@/services/events/useServerEvents';
 
@@ -38,37 +37,32 @@ import { PersonAvatar } from '../shared/PersonAvatar';
 import { useHearName } from '../shared/useHearName';
 import { usePersonMutations } from '../shared/usePersonMutations';
 import { ConsentDialog } from './ConsentDialog';
+import { parsePersonId, personActivityQuery, personQuery } from './queries';
 
 const MAX_PHOTOS = 5;
 const card = 'rounded-lg border border-border bg-surface p-5 shadow-card md:p-6';
 
-function parseId(raw: string | undefined): number | null {
-  if (!raw || !/^\d+$/.test(raw)) return null;
-  const id = Number(raw);
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-
 /** A person's page (#192): who they are, their photos, when they were seen, consent, and removal. */
 export function PersonDetailPage() {
-  const id = parseId(useParams().personId);
+  const id = parsePersonId(useParams().personId);
   if (id === null) return <NotFoundPage />;
   return <PersonDetail key={id} id={id} />;
 }
 
 function PersonDetail({ id }: { id: number }) {
   useLivePeopleRefresh();
-  const person = useQuery({
-    queryKey: peopleKeys.detail(id),
-    queryFn: ({ signal }) => peopleApi.get(id, signal),
-    select: (data) => data.person,
-  });
+  const person = useQuery({ ...personQuery(id), select: (data) => data.person });
+  // Fetched alongside the person, not after the profile renders: one round trip, and the
+  // header's "last seen" line is final on first paint instead of reflowing the page.
+  const activity = useQuery(personActivityQuery(id));
 
   const name = person.data?.name;
   useEffect(() => {
     if (name) document.title = `${name} | AARVI`;
   }, [name]);
 
-  if (person.isPending) {
+  // A failed activity request does not block the profile; the Seen card shows its error.
+  if (person.isPending || (person.isSuccess && activity.isPending)) {
     return (
       <p role="status" className="text-text-2">
         Loading profile…
@@ -98,7 +92,7 @@ function PersonDetail({ id }: { id: number }) {
       </div>
     );
   }
-  return <Profile person={person.data} />;
+  return <Profile person={person.data} activity={activity} />;
 }
 
 function Breadcrumb({ name }: { name: string }) {
@@ -177,16 +171,12 @@ function SignatureMenu({ personId }: { personId: number }) {
   );
 }
 
-function Profile({ person }: { person: Person }) {
+function Profile({ person, activity }: { person: Person; activity: UseQueryResult<HistoryPage> }) {
   const hearName = useHearName();
   const signature = useSignature(person.id);
   const [editing, setEditing] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
-  const activity = useQuery({
-    queryKey: peopleKeys.activity(person.id),
-    queryFn: ({ signal }) => peopleApi.activity(person.id, signal),
-  });
   const latest = activity.data?.logs[0];
 
   return (
@@ -221,11 +211,7 @@ function Profile({ person }: { person: Person }) {
               </li>
               <li className="flex items-center gap-1.5">
                 <EyeIcon aria-hidden="true" />
-                {activity.isPending
-                  ? 'Checking when last seen…'
-                  : latest
-                    ? `Last seen: ${formatWhen(latest.timestamp)}`
-                    : 'Not seen yet'}
+                {latest ? `Last seen: ${formatWhen(latest.timestamp)}` : 'Not seen yet'}
               </li>
               <li className="flex items-center gap-1.5">
                 <PaletteIcon aria-hidden="true" />
@@ -380,11 +366,7 @@ function Seen({ person, activity }: { person: Person; activity: UseQueryResult<H
           </span>
         )}
       </h2>
-      {activity.isPending ? (
-        <p role="status" className="mt-3 text-text-2">
-          Loading…
-        </p>
-      ) : activity.isError ? (
+      {activity.isError ? (
         <div role="alert" className="mt-3 flex flex-col items-start gap-2">
           <p className="text-danger">
             {activity.error instanceof ApiError ? activity.error.message : 'Sightings could not be loaded.'}
