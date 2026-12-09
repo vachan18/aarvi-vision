@@ -1,6 +1,6 @@
 # AARVI Brand Guidelines
 
-**AARVI** — *A smarter way to see the world.*
+**AARVI** — *Your vision companion*
 AI-Powered Assistive Vision Technology
 
 These guidelines cover the product name, voice, logo, colours and accessibility rules. The previous identity (IRIS, "Intelligent Vision") is archived in [legacy/](legacy/) for reference only.
@@ -10,7 +10,7 @@ These guidelines cover the product name, voice, logo, colours and accessibility 
 | Element | Value |
 |---|---|
 | Name | AARVI (always upper case) |
-| Tagline | A smarter way to see the world. |
+| Tagline | Your vision companion (set in capitals with wide spacing in the logo lockup) |
 | Category | AI-Powered Assistive Vision Technology |
 | One-line description | AARVI is an assistive vision companion for blind and visually impaired people and older adults. It recognises familiar people and announces who is nearby by voice. |
 
@@ -37,42 +37,60 @@ Lead with what AARVI does for the person (knowing who is nearby, independence, p
 
 ## 4. Logo
 
-The mark is an open eye on a deep navy tile: AARVI sees on the user's behalf. Its simple geometry keeps it legible at 16 px.
+The mark is an **A** for AARVI, folded like a ribbon over its apex: the continuous guidance and support AARVI gives. Inside it, five **soundwave bars** stand for the spoken output that tells the user who is there. The rounded, open form is meant to feel friendly and accessible rather than technical. The lockup puts the mark beside the wordmark "AARVI" with the tagline "YOUR VISION COMPANION" beneath it, separated by a thin vertical rule.
 
 | Asset | Use |
 |---|---|
-| `app/static/img/aarvi-mark.svg` | Mark (source). Header, drawer, showcase. |
-| `app/static/img/aarvi-mark.png` | Mark, 512 × 512, for places that need a raster image. |
-| `app/static/img/aarvi-logo.svg` / `.png` | Mark + wordmark + tagline on white (1200 × 360). README and documents. |
-| `app/static/img/aarvi-social.svg` / `.png` | Social card on navy (1200 × 630). Open Graph and Twitter images. |
-| `app/static/icons/favicon.svg` | Favicon, with thicker strokes for small sizes. |
-| `app/static/icons/icon-192.png`, `icon-512.png` | PWA icons. Full-bleed navy so they work as maskable icons. |
+| `app/static/img/aarvi-mark.svg` | Mark (source of truth), on a transparent ground. |
+| `app/static/img/aarvi-mark.png` | Mark, 512 × 512, transparent, for places that need a raster image. |
+| `app/static/img/aarvi-icon.svg` | App icon: the mark on the deep indigo tile, full bleed. Source for the PWA icons. |
+| `app/static/img/aarvi-logo.svg` / `.png` | Lockup on white (1200 × 360). README and documents. |
+| `app/static/img/aarvi-social.svg` / `.png` | Social card on deep indigo (1200 × 630). Open Graph and Twitter images. |
+| `app/static/icons/favicon.svg` | Favicon: the mark on a rounded indigo tile, enlarged so it reads at 16 px. |
+| `app/static/icons/icon-192.png`, `icon-512.png` | PWA icons, rendered from `aarvi-icon.svg`. The mark sits inside the central 80 % so the icons work as maskable icons. |
+
+The mark is also drawn inline, from the same geometry, in four places: the classic header (`brand_mark` in `app/templates/components/ui.html`), the React header (`frontend/src/components/layout/BrandMark.tsx`), the favicon and the first-visit intro (`app/static/js/aarvi_intro.js`). `tests/test_aarvi_brand_identity.py::test_aarvi_mark_is_one_drawing_everywhere` fails if any of them drifts from `aarvi-mark.svg`.
 
 Rules:
 
 - Keep clear space of at least a quarter of the mark's width on every side.
-- Do not recolour, stretch, rotate, outline or add effects to the mark. The one approved colourway besides navy and cyan is the **Signature** mark used by the React app (`frontend/src/components/layout/BrandMark.tsx`): an aubergine `#1E1A2E` tile with a marigold `#FFC233` eye, approved by the owner on 8 December 2026 (#189). The classic pages and the static assets above keep navy and cyan until the O5 cutover (#144).
-- **Do not animate the mark.** AARVI uses no idle or looping logo motion, which helps users with low vision, vestibular disorders or attention difficulties.
+- Do not recolour, stretch, rotate, outline or add effects to the mark. The only variation is the colour of the soundwave bars: violet on light grounds, white to soft lilac on dark grounds and on the app icon, so they stay visible. In the interfaces the bar colour follows the theme (`--c-brand-bars` in `app/static/css/aarvi.css`; the `dark:` variant in `BrandMark.tsx`).
+- The logo colours (below) belong to the logo. The interfaces keep their own palettes: navy and teal for the classic pages, the Signature palette for the React app (#189).
+- **Do not animate the mark.** AARVI uses no idle or looping logo motion, which helps users with low vision, vestibular disorders or attention difficulties. The one-time intro may assemble the mark from particles; it is skippable and follows `prefers-reduced-motion`.
 - In the interface the mark is decorative (`aria-hidden="true"`), because the visible "AARVI" wordmark next to it already names the product. Standalone SVG files carry a `<title>` for when they are used on their own.
+
+### Logo colours
+
+| Name | Hex | Use |
+|---|---|---|
+| Vibrant Blue | `#38AEFF` | Ribbon start (bottom of the left leg) |
+| Electric Violet | `#7C3AED` family: `#7B7BF7`, `#A55CF2`, `#9A48F5` | Ribbon over the apex and the right leg |
+| Fold shadow | `#2E1A8C` to `#5B34E0` | Top of the right leg, where the ribbon folds over it |
+| Bars, light ground | `#6D4AEF` (gradient `#8B5CF6` to `#5B4FE9` in the logo files) | Soundwave bars |
+| Bars, dark ground | `#FFFFFF` to `#C4B5FD` (Soft Lilac) | Soundwave bars on the app icon, social card and dark themes |
+| Deep Indigo | `#101426` | Wordmark; app icon tile runs `#341A86` to `#0B0A24` |
+| Tagline grey | `#3F3D56` | Tagline in the lockup on white |
+
+The wordmark is Lexend ExtraBold (800) with 0.2 em letter spacing; the tagline is Lexend Regular in capitals with 0.3 em spacing. In the SVG files both are converted to outlines, so the logo looks the same wherever it is shown, with or without the font installed.
 
 **Regenerating PNGs:** the SVG files are the source of truth. Render them at their native size with a headless browser, for example:
 
 ```bash
-chrome --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 \
-  --force-device-scale-factor=1 --window-size=1200,360 \
-  --screenshot=aarvi-logo.png file:///<repo>/app/static/img/aarvi-logo.svg
+chrome --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000   --force-device-scale-factor=1 --window-size=1200,360   --screenshot=aarvi-logo.png file:///<repo>/app/static/img/aarvi-logo.svg
 ```
 
-Then resize the 512 px icon to 192 px with Pillow (LANCZOS). The wordmark uses Plus Jakarta Sans with a system sans-serif fallback.
+Render `aarvi-icon.svg` at 512 × 512 for `icon-512.png`, then resize it to 192 px with Pillow (LANCZOS) for `icon-192.png`. After changing the icons, bump `CACHE_NAME` in `app/static/sw.js` so installed apps fetch them again.
 
 ## 5. Colour
 
+These are the colours of the classic interface. The logo has its own colours (section 4), and the React app uses the Signature palette (`frontend/src/styles/tokens.css`).
+
 | Name | Hex | Use | Contrast |
 |---|---|---|---|
-| Deep Navy | `#0B1F33` | Text, primary actions, logo tile | 16.7:1 on white |
+| Deep Navy | `#0B1F33` | Text, primary actions | 16.7:1 on white |
 | Teal | `#0F766E` | Accent, links, primary buttons, focus ring | 5.5:1 on white; white text on it 5.5:1 |
 | Teal hover | `#0D6660` | Button hover, link hover | 6.8:1 on white |
-| Light Teal | `#5FD4C7` | Logo eye, dark-theme accent | 9.3:1 against navy |
+| Light Teal | `#5FD4C7` | Dark-theme accent | 9.3:1 against navy |
 | Mint | `#C4F1ED` | Soft highlights only, never text | n/a |
 | Canvas | `#F6F8FA` | Light-theme background | n/a |
 | Slate | `#4A5868` | Supporting text | 7.3:1 on white |

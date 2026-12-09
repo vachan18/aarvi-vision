@@ -68,7 +68,7 @@ class Config:
     APP_NAME = "AI Person Recognition"
     PRODUCT_NAME = "AARVI"
     BRAND_DESCRIPTOR = "AI-Powered Assistive Vision Technology"
-    BRAND_TAGLINE = "A smarter way to see the world."
+    BRAND_TAGLINE = "Your vision companion"
     BRAND_DESCRIPTION = (
         "AARVI is an assistive vision companion for blind and visually impaired people "
         "and older adults. It recognises familiar people and announces who is nearby by voice."

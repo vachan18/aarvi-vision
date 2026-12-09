@@ -68,7 +68,7 @@ def test_navigation_clear_page_titles(client):
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)
-        assert f"<title>{title} | A smarter way to see the world</title>" in html
+        assert f"<title>{title} | Your vision companion</title>" in html
         assert "<h1" in html
         if h1:
             assert re.search(rf'<h1 id="page-title"[^>]*>{re.escape(h1)}</h1>', html), path

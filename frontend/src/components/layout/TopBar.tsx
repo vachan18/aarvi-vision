@@ -32,7 +32,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
     // The visible word is the link's name (WCAG 2.5.3); the mark is decorative.
     <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-md">
       <BrandMark className={compact ? 'size-8' : 'size-9'} />
-      <span className="font-heading text-xl font-semibold tracking-tight text-text">AARVI</span>
+      <span className="font-heading text-xl font-extrabold tracking-[0.14em] text-text">AARVI</span>
     </Link>
   );
 }

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="app/static/img/aarvi-logo.svg" alt="AARVI — A smarter way to see the world." width="480" />
+  <img src="app/static/img/aarvi-logo.svg" alt="AARVI — Your vision companion" width="520" />
 </p>
 
-<p align="center"><strong>A smarter way to see the world.</strong><br />AI-Powered Assistive Vision Technology</p>
+<p align="center"><strong>Your vision companion</strong><br />AI-Powered Assistive Vision Technology</p>
 
 <p align="center">
   <a href="https://github.com/vachan18/aarvi-vision/actions/workflows/ci.yml"><img src="https://github.com/vachan18/aarvi-vision/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
@@ -104,6 +104,15 @@ Every feature below is implemented in this repository.
 - Keyboard shortcuts on the dashboard: `Space` recognise, `C` start/stop camera, `M` mute, `R` repeat, `?` help, `Esc` close.
 - Screen-reader live announcements, visible focus rings, skip link, `prefers-reduced-motion` support and an onboarding walkthrough.
 - Navy and teal palette whose text, button and focus colours meet WCAG 2.2 AA in light and dark themes (checked by `tests/test_aarvi_brand_identity.py`).
+
+### Brand
+
+<img src="app/static/img/aarvi-icon.svg" alt="AARVI app icon" width="72" align="left" />
+
+The AARVI mark is an **A** folded like a ribbon, the continuous support AARVI gives, with **soundwave bars** inside it for the voice that tells you who is there. It runs from vibrant blue to electric violet, and the app icon sets it on a deep indigo tile. The tagline is *Your vision companion*.
+
+The same drawing is used for the favicon, the PWA icons, the social card, the header of both interfaces and the first-visit intro. A test keeps those copies identical. Files, colours and usage rules are in the [brand guidelines](docs/branding/AARVI_Brand_Guidelines.md).
+<br clear="left" />
 
 ## 4. System architecture
 

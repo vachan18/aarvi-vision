@@ -1,7 +1,7 @@
 /**
  * sw.js - Service Worker for Progressive Web App (PWA) Offline & Install Support ([C11] Issue #36).
  */
-const CACHE_NAME = 'aarvi-cache-v3';
+const CACHE_NAME = 'aarvi-cache-v4'; // v4: new AARVI logo and icons
 const STATIC_ASSETS = [
   '/',
   '/offline',

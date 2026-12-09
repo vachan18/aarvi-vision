@@ -81,7 +81,7 @@ def health():
             "brand_descriptor": current_app.config.get(
                 "BRAND_DESCRIPTOR", "AI-Powered Assistive Vision Technology"
             ),
-            "tagline": current_app.config.get("BRAND_TAGLINE", "A smarter way to see the world."),
+            "tagline": current_app.config.get("BRAND_TAGLINE", "Your vision companion"),
             "version": current_app.config["APP_VERSION"],
             "phase": current_app.config["PHASE"],
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
