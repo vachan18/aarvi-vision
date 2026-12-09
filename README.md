@@ -97,7 +97,7 @@ Every feature below is implemented in this repository.
 - Optional admin passcode for every action that changes data or bulk-exports it, and an optional API key.
 - Backup and restore as a ZIP, with SHA-256 checks and zip-slip protection.
 - Diagnostics (`/diagnostics`), a pipeline benchmark, versioned database migrations, rate limiting and structured JSON logs that redact embeddings and image data.
-- Installable PWA with an offline page.
+- Installable PWA with an offline page. The service worker is served at `/sw.js` so it covers the whole site; once a classic page has registered it, page loads without a connection show `/offline` (#202).
 
 ### Accessibility
 

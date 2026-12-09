@@ -5,11 +5,21 @@
 (function () {
   'use strict';
 
-  // Register service worker if supported
+  // Register the service worker from the root so it controls every page (#202).
+  // It used to live at /static/sw.js, whose scope (/static/) covered no page.
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('/static/sw.js').catch(function () {
-        // Service worker registration optional/silent fail on insecure dev contexts
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () {
+        // Remove the old /static/-scoped registration left by earlier versions.
+        return navigator.serviceWorker.getRegistrations();
+      }).then(function (registrations) {
+        registrations.forEach(function (registration) {
+          if (new URL(registration.scope).pathname === '/static/') {
+            registration.unregister();
+          }
+        });
+      }).catch(function () {
+        // Registration is optional: it fails silently on insecure dev contexts.
       });
     });
   }
