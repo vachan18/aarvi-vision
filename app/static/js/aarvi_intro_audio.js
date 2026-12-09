@@ -13,7 +13,7 @@
 (function () {
   'use strict';
 
-  var VOICE_TEXT = 'Aarvi. A smarter way to see the world.';
+  var VOICE_TEXT = 'Aarvi. Your vision companion.';
 
   function create(opts) {
     var volume = Math.max(0, Math.min(1, opts && typeof opts.volume === 'number' ? opts.volume : 0.7));

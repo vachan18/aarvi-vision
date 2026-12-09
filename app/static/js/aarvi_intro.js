@@ -180,23 +180,52 @@
     return edges;
   }
 
-  // Normalised AARVI mark geometry (aarvi-mark.svg viewBox 512, centre 256).
+  // Normalised AARVI mark geometry (aarvi-mark.svg viewBox 512, centre 256): the A ribbon
+  // (left leg, arc over the apex, right leg; 78 wide) and five soundwave bars.
+  var RIBBON = [
+    { x0: 78, y0: 367, x1: 198.9, y1: 182.9 },
+    { cx: 256, cy: 220.4, r: 68.3, a0: Math.atan2(182.9 - 220.4, 198.9 - 256), a1: Math.atan2(182.9 - 220.4, 313.1 - 256) },
+    { x0: 313.1, y0: 182.9, x1: 434, y1: 367 }
+  ];
+  var BARS = [[185, 335, 370], [220, 311, 392], [256, 281, 421], [292, 311, 392], [327, 335, 370]];
+
+  function segmentLength(g) {
+    if (g.r) return g.r * Math.abs(g.a1 - g.a0 + (g.a1 < g.a0 ? Math.PI * 2 : 0));
+    return Math.hypot(g.x1 - g.x0, g.y1 - g.y0);
+  }
+
+  // A point on the ribbon centre line at distance u (0..1 of its length), offset across it by w.
+  function ribbonPoint(u, w) {
+    var total = 0, i;
+    for (i = 0; i < RIBBON.length; i++) total += segmentLength(RIBBON[i]);
+    var d = u * total;
+    for (i = 0; i < RIBBON.length; i++) {
+      var g = RIBBON[i], len = segmentLength(g);
+      if (d <= len || i === RIBBON.length - 1) {
+        var f = Math.min(1, d / len);
+        if (g.r) {
+          var sweep = g.a1 - g.a0 + (g.a1 < g.a0 ? Math.PI * 2 : 0), a = g.a0 + sweep * f;
+          var rr = g.r + w;
+          return [g.cx + Math.cos(a) * rr, g.cy + Math.sin(a) * rr];
+        }
+        var dx = (g.x1 - g.x0) / len, dy = (g.y1 - g.y0) / len;
+        return [g.x0 + dx * d + dy * w, g.y0 + dy * d - dx * w];
+      }
+      d -= len;
+    }
+    return [256, 256];
+  }
+
   function markTargets(n, rng) {
     var out = [];
-    var nAlmond = Math.round(n * 0.5), nIris = Math.round(n * 0.38), nHalo = n - nAlmond - nIris;
-    var ax = [-0.625, -0.40625, 0.40625, 0.625], ay = [0, -0.34375, -0.34375, 0];
-    for (var i = 0; i < nAlmond; i++) {
-      var t = (i + rng()) / nAlmond * 2, lower = t > 1, u = lower ? t - 1 : t;
-      var x = bez(ax[0], ax[1], ax[2], ax[3], u), y = bez(ay[0], ay[1], ay[2], ay[3], u);
-      if (lower) { x = -x; y = -y; }
-      out.push([x + (rng() - 0.5) * 0.05, y + (rng() - 0.5) * 0.05, 0]);
+    var nRibbon = Math.round(n * 0.62), nBars = Math.round(n * 0.26), nHalo = n - nRibbon - nBars;
+    for (var i = 0; i < nRibbon; i++) {
+      var p = ribbonPoint((i + rng()) / nRibbon, (rng() - 0.5) * 70);
+      out.push([(p[0] - 256) / 256, (p[1] - 256) / 256, 0]);
     }
-    var hx = 22 / 256, hy = -22 / 256, hr = 16 / 256, R = 58 / 256;
-    for (i = 0; i < nIris; i++) {
-      var a = rng() * Math.PI * 2, r = R * Math.sqrt(rng());
-      var px = Math.cos(a) * r, py = Math.sin(a) * r;
-      if (Math.hypot(px - hx, py - hy) < hr) { px = Math.cos(a) * R * 0.95; py = Math.sin(a) * R * 0.95; }
-      out.push([px, py, 1]);
+    for (i = 0; i < nBars; i++) {
+      var bar = BARS[i % BARS.length], y = bar[1] + rng() * (bar[2] - bar[1]);
+      out.push([(bar[0] + (rng() - 0.5) * 14 - 256) / 256, (y - 256) / 256, 1]);
     }
     for (i = 0; i < nHalo; i++) {
       var b = rng() * Math.PI * 2, hrad = 0.82 + (rng() - 0.5) * 0.06;
@@ -260,7 +289,7 @@
       P.al[i] = q[2] === 1 ? 0.16 + 0.16 * rng() : 0.5 + 0.4 * q[3];
       order.push([rn, i]);
     }
-    // Inner features flow to the iris, outer contours to the almond and halo.
+    // Inner features flow to the soundwave bars, outer contours to the A and the halo.
     var targets = markTargets(n, rng);
     targets.sort(function (a, b) { return Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]); });
     order.sort(function (a, b) { return a[0] - b[0]; });
@@ -288,12 +317,19 @@
 
   // ------------------------------------------------------------------- DOM
   var MARK_SVG =
-    '<svg class="aarvi-intro__mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">' +
-    '<defs><radialGradient id="aarvi-intro-iris" cx="45%" cy="40%" r="65%">' +
-    '<stop offset="0" stop-color="#38DDF2"/><stop offset="1" stop-color="#28C7C1"/></radialGradient></defs>' +
-    '<path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#38DDF2" stroke-width="22" stroke-linejoin="round"/>' +
-    '<circle cx="256" cy="256" r="58" fill="url(#aarvi-intro-iris)"/>' +
-    '<circle cx="278" cy="234" r="16" fill="#050914"/></svg>';
+    '<svg class="aarvi-intro__mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false"><defs>' +
+    '<linearGradient id="aarvi-intro-front" x1="78" y1="367" x2="296" y2="66" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#38AEFF"/><stop offset="0.55" stop-color="#7B7BF7"/><stop offset="1" stop-color="#A55CF2"/></linearGradient>' +
+    '<linearGradient id="aarvi-intro-back" x1="313.1" y1="182.9" x2="434" y2="367" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#2E1A8C"/><stop offset="0.3" stop-color="#5B34E0"/><stop offset="1" stop-color="#9A48F5"/></linearGradient>' +
+    '<linearGradient id="aarvi-intro-bars" x1="0" y1="281" x2="0" y2="421" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4B5FD"/></linearGradient></defs>' +
+    '<g fill="none" stroke-width="78" stroke-linecap="round">' +
+    '<path d="M313.1 182.9L434 367" stroke="url(#aarvi-intro-back)"/>' +
+    '<path d="M78 367L198.9 182.9A68.3 68.3 0 0 1 313.1 182.9L320.8 194.6" stroke-linejoin="round" stroke="url(#aarvi-intro-front)"/></g>' +
+    '<g fill="url(#aarvi-intro-bars)"><rect x="176" y="335" width="18" height="35" rx="9"/><rect x="211" y="311" width="18" height="81" rx="9"/>' +
+    '<rect x="247" y="281" width="18" height="140" rx="9"/><rect x="283" y="311" width="18" height="81" rx="9"/>' +
+    '<rect x="318" y="335" width="18" height="35" rx="9"/></g></svg>';
 
   function buildOverlay() {
     var root = document.createElement('div');
@@ -313,7 +349,7 @@
       '<span class="aarvi-intro__letter">R</span><span class="aarvi-intro__letter">V</span>' +
       '<span class="aarvi-intro__letter">I</span></span></p>' +
       '<span class="aarvi-intro__accent" aria-hidden="true"></span>' +
-      '<p class="aarvi-intro__tagline">A smarter way to see the world.</p></div>' +
+      '<p class="aarvi-intro__tagline">Your vision companion</p></div>' +
       '<button type="button" class="aarvi-intro__sound" aria-pressed="false" hidden>' +
       '<svg class="aarvi-intro__sound-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
       '<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>' +
@@ -766,14 +802,14 @@
     if (beamA > 0) drawBeam(s, beamY, beamA);
     drawTracking(s, t);
 
-    // Scene 5: soft confirmation pulse from the iris.
+    // Scene 5: soft confirmation pulse from the soundwave bars (centre y 351 of 512).
     var lp = clamp01((t - 4.65) / 0.65);
     if (lp > 0 && lp < 1) {
       ctx.globalAlpha = 0.22 * (1 - lp);
       ctx.strokeStyle = 'rgba(' + CYAN + ',1)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(mx, my, ms * lerp(0.23, 1.0, easeOutCubic(lp)), 0, Math.PI * 2);
+      ctx.arc(mx, my + ms * 0.37, ms * lerp(0.23, 1.0, easeOutCubic(lp)), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

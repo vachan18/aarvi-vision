@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}AARVI{% endblock %} | A smarter way to see the world</title>
+  <title>{% block title %}AARVI{% endblock %} | Your vision companion</title>
   <meta name="description" content="{% block description %}AARVI is an assistive vision companion for blind and visually impaired people and older adults. It recognises familiar people and announces who is nearby by voice.{% endblock %}">
   {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
   <link rel="canonical" href="{{ request.base_url }}">
@@ -12,14 +12,14 @@
   <!-- Social Graph & Open Graph Metadata -->
   <meta property="og:site_name" content="AARVI">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{% block og_title %}AARVI | A smarter way to see the world{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}AARVI | Your vision companion{% endblock %}">
   <meta property="og:description" content="{% block og_description %}AARVI is an assistive vision companion for blind and visually impaired people and older adults. It recognises familiar people and announces who is nearby by voice.{% endblock %}">
   <meta property="og:url" content="{{ request.base_url }}">
   <meta property="og:image" content="{{ url_for('static', filename='img/aarvi-social.png') }}">
 
   <!-- Twitter Card Metadata -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{% block twitter_title %}AARVI — A smarter way to see the world{% endblock %}">
+  <meta name="twitter:title" content="{% block twitter_title %}AARVI — Your vision companion{% endblock %}">
   <meta name="twitter:description" content="{% block twitter_description %}AI-powered assistive vision technology that recognises familiar people and announces them by voice.{% endblock %}">
   <meta name="twitter:image" content="{{ url_for('static', filename='img/aarvi-social.png') }}">
 
@@ -62,7 +62,7 @@
           {{ brand_mark() }}
           <span class="brand-lockup__text">
             <span class="brand-lockup__name brand__name">AARVI</span>
-            <span class="brand-lockup__tag">Assistive vision</span>
+            <span class="brand-lockup__tag">Your vision companion</span>
           </span>
         </a>
         <button type="button" id="sidebar-collapse-btn" class="icon-btn icon-btn--sm sidebar__collapse" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">

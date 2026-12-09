@@ -10,7 +10,7 @@ AARVI uses the Mixpanel Modern layout system (compact controls, generous whitesp
 | Secondary | `#4A5868` | Slate: supporting copy and subdued navigation (7.3:1 on white) |
 | Accent | `#0F766E` | Teal: links, selected states, primary buttons, focus ring (5.5:1 on white) |
 | Accent hover / active | `#0D6660` / `#0A524D` | Teal button states |
-| Light teal | `#5FD4C7` | Logo eye; accent in the dark theme |
+| Light teal | `#5FD4C7` | Accent in the dark theme |
 | Mint | `#C4F1ED` | Subtle highlights |
 | Canvas | `#F6F8FA` | Main application background |
 | Surface | `#FFFFFF` | Cards, panels, and inputs |

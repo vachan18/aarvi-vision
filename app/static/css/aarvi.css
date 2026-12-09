@@ -10,6 +10,9 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
+  /* Soundwave bars of the AARVI mark (components/ui.html brand_mark). */
+  --c-brand-bars: #C4B5FD;
+
   /* Surfaces: canvas -> surface -> raised -> overlay (one step toward viewer each) */
   --c-canvas: #080F1C;
   --c-sunken: #060C17;
@@ -68,6 +71,7 @@
 
 [data-theme="light"] {
   color-scheme: light;
+  --c-brand-bars: #6D4AEF;
   --c-canvas: #F4F7FA;
   --c-sunken: #EAF0F5;
   --c-surface: #FFFFFF;
@@ -348,6 +352,7 @@ html[data-sidebar="collapsed"] .app-shell { grid-template-columns: var(--sidebar
 }
 .brand-lockup:hover { color: var(--c-text); }
 .brand-lockup__mark { width: 32px; height: 32px; flex: none; }
+.aarvi-mark__bars { fill: var(--c-brand-bars); }
 .brand-lockup__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
 .brand-lockup__name { font-size: 1.0625rem; font-weight: 650; letter-spacing: 0.16em; }
 .brand-lockup__tag {

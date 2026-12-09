@@ -15,7 +15,8 @@ def test_a2_favicon_svg_served(client):
     assert "svg" in resp.mimetype
     svg_content = resp.get_data(as_text=True)
     assert "<svg" in svg_content
-    assert "#0B1F33" in svg_content
+    # The A-and-soundwave mark: blue-to-violet ribbon on the deep indigo tile.
+    assert "#38AEFF" in svg_content and "#A55CF2" in svg_content
 
 
 def test_a2_logo_in_all_templates(client):

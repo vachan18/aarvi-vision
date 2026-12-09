@@ -38,7 +38,7 @@ def _token(block: str, name: str) -> str:
 
 def test_aarvi_brand_assets_exist_and_valid():
     """AARVI logo sources, rendered PNGs, icons and brand guidelines are present and sized."""
-    for name in ("aarvi-mark.svg", "aarvi-logo.svg", "aarvi-social.svg"):
+    for name in ("aarvi-mark.svg", "aarvi-icon.svg", "aarvi-logo.svg", "aarvi-social.svg"):
         svg = (IMG_DIR / name).read_text(encoding="utf-8")
         assert "<title" in svg and "AARVI" in svg, f"{name} needs an accessible <title>"
     assert (ICONS_DIR / "favicon.svg").exists()
@@ -64,14 +64,14 @@ def test_aarvi_config_and_health_endpoint(client):
 
     assert Config.PRODUCT_NAME == "AARVI"
     assert Config.BRAND_DESCRIPTOR == "AI-Powered Assistive Vision Technology"
-    assert Config.BRAND_TAGLINE == "A smarter way to see the world."
+    assert Config.BRAND_TAGLINE == "Your vision companion"
 
     resp = client.get("/api/health")
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["product"] == "AARVI"
     assert data["brand_descriptor"] == "AI-Powered Assistive Vision Technology"
-    assert data["tagline"] == "A smarter way to see the world."
+    assert data["tagline"] == "Your vision companion"
     # Backwards compatibility: API clients may match on this value.
     assert data["app"] == "AI Person Recognition"
 
@@ -80,7 +80,7 @@ def test_aarvi_branding_in_base_template_and_dashboard(client):
     """Header, metadata, social cards and dashboard present AARVI and no IRIS branding."""
     html = client.get("/").get_data(as_text=True)
 
-    assert "<title>AARVI Dashboard | A smarter way to see the world</title>" in html
+    assert "<title>AARVI Dashboard | Your vision companion</title>" in html
     assert 'class="brand-lockup__name brand__name">AARVI</span>' in html
     assert '<meta property="og:site_name" content="AARVI">' in html
     assert "img/aarvi-social.png" in html
@@ -96,7 +96,7 @@ def test_aarvi_header_mark_is_static_and_decorative(client):
     lockup = html[start:html.index("</a>", start)]
     # The visible text is the accessible name (WCAG 2.5.3 Label in Name); no aria-label overrides it.
     assert "aria-label" not in lockup.split(">", 1)[0]
-    assert "AARVI" in lockup and "Assistive vision" in lockup
+    assert "AARVI" in lockup and "Your vision companion" in lockup
     assert re.search(r'<svg class="brand-lockup__mark"[^>]*aria-hidden="true"[^>]*focusable="false"', lockup)
     assert "<animate" not in lockup
     assert "iris-" not in lockup
@@ -113,14 +113,14 @@ def test_aarvi_pwa_strings_use_product_name(client):
 def test_aarvi_web_manifest():
     """manifest.json carries the AARVI identity and the AARVI canvas colour."""
     manifest = json.loads((STATIC_DIR / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["name"] == "AARVI — A smarter way to see the world"
+    assert manifest["name"] == "AARVI — Your vision companion"
     assert manifest["short_name"] == "AARVI"
     assert manifest["theme_color"] == "#F6F8FA"
     assert manifest["background_color"] == "#F6F8FA"
 
 
 def test_aarvi_palette_tokens():
-    """Light and dark themes use the navy/teal palette."""
+    """Light and dark themes use the navy/teal palette; the logo uses its own blue-to-violet colours."""
     light, dark = _theme_blocks()
     assert _token(light, "text-primary") == "#0b1f33"
     assert _token(light, "accent") == "#0f766e"
@@ -128,7 +128,24 @@ def test_aarvi_palette_tokens():
     assert _token(dark, "accent") == "#5fd4c7"
 
     favicon = (ICONS_DIR / "favicon.svg").read_text(encoding="utf-8")
-    assert "#0B1F33" in favicon and "#5FD4C7" in favicon
+    assert "#38AEFF" in favicon and "#A55CF2" in favicon
+
+
+def test_aarvi_mark_is_one_drawing_everywhere():
+    """Header marks (classic and React), favicon and intro draw the same A and bars as aarvi-mark.svg."""
+    source = (IMG_DIR / "aarvi-mark.svg").read_text(encoding="utf-8")
+    paths = re.findall(r'<path d="([^"]+)"', source)
+    bars = re.findall(r'<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" rx="[^"]+"', source)
+    assert len(paths) == 2 and len(bars) == 5
+    macro = (APP_DIR / "templates" / "components" / "ui.html").read_text(encoding="utf-8")
+    react = (REPO_ROOT / "frontend" / "src" / "components" / "layout" / "BrandMark.tsx").read_text(encoding="utf-8")
+    favicon = (ICONS_DIR / "favicon.svg").read_text(encoding="utf-8")
+    intro = (STATIC_DIR / "js" / "aarvi_intro.js").read_text(encoding="utf-8")
+    for copy in (macro, react, favicon, intro):
+        for d in paths:
+            assert f'd="{d}"' in copy
+        for bar in bars:
+            assert bar in copy
 
 
 def test_aarvi_palette_meets_wcag_aa():

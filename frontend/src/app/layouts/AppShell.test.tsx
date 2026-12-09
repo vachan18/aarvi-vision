@@ -15,7 +15,7 @@ const HEALTH = {
   app: 'AI Person Recognition',
   product: 'AARVI',
   brand_descriptor: 'AI-Powered Assistive Vision Technology',
-  tagline: 'A smarter way to see the world.',
+  tagline: 'Your vision companion',
   version: '1.0.0',
   phase: 7,
   timestamp: '2026-11-22T12:00:00+00:00',

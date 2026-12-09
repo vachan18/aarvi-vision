@@ -1,8 +1,39 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig, loadEnv } from 'vite';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+/**
+ * Writes .br and .gz copies of the text assets next to each file. Gunicorn does not compress,
+ * so Flask serves these when the browser accepts them (app/routes/frontend.py); about 900 KB
+ * of JavaScript becomes about 230 KB on the wire.
+ */
+function precompress(): Plugin {
+  return {
+    name: 'aarvi-precompress',
+    apply: 'build',
+    async writeBundle(options, bundle) {
+      const dir = options.dir ?? 'dist';
+      const files = Object.keys(bundle).filter((file) => /\.(js|css|svg|json)$/.test(file));
+      await Promise.all(
+        files.map(async (file) => {
+          const path = join(dir, file);
+          const source = await readFile(path);
+          if (source.length < 1024) return;
+          await writeFile(
+            `${path}.br`,
+            brotliCompressSync(source, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
+          );
+          await writeFile(`${path}.gz`, gzipSync(source, { level: 9 }));
+        }),
+      );
+    },
+  };
+}
 
 // Flask serves the production build at /app/ from the same origin (see
 // docs/adr/0002-react-frontend.md). In development, Vite proxies the API and the
@@ -13,7 +44,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: '/app/',
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), precompress()],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
@@ -23,6 +54,13 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': { target: backend, changeOrigin: false },
         '/static': { target: backend, changeOrigin: false },
+        // In dev, Vite prefixes the base onto absolute URLs in index.html (the build does not),
+        // so /static/manifest.json arrives as /app/static/manifest.json.
+        '/app/static': {
+          target: backend,
+          changeOrigin: false,
+          rewrite: (path) => path.replace(/^\/app/, ''),
+        },
       },
     },
     build: {

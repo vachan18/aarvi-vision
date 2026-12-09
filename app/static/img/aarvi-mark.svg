@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="aarvi-mark-title">
   <title id="aarvi-mark-title">AARVI</title>
-  <!-- AARVI mark: an open eye (seeing) on a deep navy tile. Colours: navy #0B1F33, teal #5FD4C7. -->
-  <rect width="512" height="512" rx="112" fill="#0B1F33"/>
-  <path d="M96 256C152 168 360 168 416 256C360 344 152 344 96 256Z" fill="none" stroke="#5FD4C7" stroke-width="28" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="58" fill="#5FD4C7"/>
-  <circle cx="278" cy="234" r="16" fill="#0B1F33"/>
+  <!-- AARVI mark: an A for AARVI folded like a ribbon, with soundwave bars for spoken output. -->
+  <defs><linearGradient id="am-front" x1="78" y1="367" x2="296" y2="66" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#38AEFF"/><stop offset="0.55" stop-color="#7B7BF7"/><stop offset="1" stop-color="#A55CF2"/></linearGradient><linearGradient id="am-back" x1="313.1" y1="182.9" x2="434" y2="367" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2E1A8C"/><stop offset="0.3" stop-color="#5B34E0"/><stop offset="1" stop-color="#9A48F5"/></linearGradient><linearGradient id="am-bars" x1="0" y1="281" x2="0" y2="421" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8B5CF6"/><stop offset="1" stop-color="#5B4FE9"/></linearGradient></defs>
+  <path d="M313.1 182.9L434 367" fill="none" stroke-width="78" stroke-linecap="round" stroke="url(#am-back)"/><path d="M78 367L198.9 182.9A68.3 68.3 0 0 1 313.1 182.9L320.8 194.6" fill="none" stroke-width="78" stroke-linecap="round" stroke-linejoin="round" stroke="url(#am-front)"/><g fill="url(#am-bars)"><rect x="176" y="335" width="18" height="35" rx="9"/><rect x="211" y="311" width="18" height="81" rx="9"/><rect x="247" y="281" width="18" height="140" rx="9"/><rect x="283" y="311" width="18" height="81" rx="9"/><rect x="318" y="335" width="18" height="35" rx="9"/></g>
 </svg>

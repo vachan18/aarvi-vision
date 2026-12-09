@@ -62,10 +62,10 @@ export function AppShell() {
         <a href="#main" className={skipLink}>
           Skip to main content
         </a>
+        <RouteAnnouncer title={pageTitle} />
         <main id="main" tabIndex={-1} className="min-h-dvh">
           <Outlet />
         </main>
-        <RouteAnnouncer title={pageTitle} />
       </div>
     );
   }
@@ -75,6 +75,9 @@ export function AppShell() {
       <a href="#main" className={skipLink}>
         Skip to main content
       </a>
+      {/* Before the page: effects run in tree order, so a page that names itself more precisely
+          (a person's profile) sets the title after this generic one, even on the same render. */}
+      <RouteAnnouncer title={pageTitle} />
       <TopBar current={page?.tab ?? null} onOpenSearch={openSearch} />
       <main
         id="main"
@@ -89,7 +92,6 @@ export function AppShell() {
       </footer>
       <BottomTabs current={page?.tab ?? null} />
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
-      <RouteAnnouncer title={pageTitle} />
     </div>
   );
 }

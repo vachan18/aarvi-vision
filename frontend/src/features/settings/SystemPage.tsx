@@ -198,7 +198,8 @@ export function SystemPage() {
     <>
       <PageHeader
         title={title}
-        lead={lead || undefined}
+        // Reserve the lead line while it loads so the cards below do not jump.
+        lead={lead || <span aria-hidden="true">&nbsp;</span>}
         actions={
           <Button disabled={diagnostics.isFetching} onClick={() => void diagnostics.refetch()}>
             <ArrowsClockwiseIcon
@@ -215,9 +216,19 @@ export function SystemPage() {
           className="rounded-lg border border-border bg-surface px-5 py-2 shadow-card md:px-6"
         >
           {diagnostics.isPending ? (
-            <p role="status" className="py-4 text-text-2">
-              Checking…
-            </p>
+            // Same rows as the result, so the page does not shift when it arrives.
+            <ul className="divide-y divide-border">
+              {['detector', 'matcher', 'expression', 'database', 'storage'].map((row, index) => (
+                <li key={row} className="flex items-center gap-3 py-3.5 font-semibold text-text-2">
+                  <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-border" />
+                  {index === 0 ? (
+                    <span role="status">Checking…</span>
+                  ) : (
+                    <span aria-hidden="true">&nbsp;</span>
+                  )}
+                </li>
+              ))}
+            </ul>
           ) : diagnostics.isError ? (
             <div role="alert" className="flex flex-col items-start gap-3 py-4">
               <p className="text-danger">

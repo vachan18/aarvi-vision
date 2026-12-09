@@ -138,9 +138,11 @@
     linear-gradient(var(--c-viz-grid) 1px, transparent 1px) 0 0 / 32px 32px,
     linear-gradient(90deg, var(--c-viz-grid) 1px, transparent 1px) 0 0 / 32px 32px,
     #050A14;
+  /* The stage is dark in both themes. */
+  --c-brand-bars: #C4B5FD;
 }
 .vision-preview__frame { position: relative; display: grid; place-items: center; width: 62%; aspect-ratio: 1; max-width: 240px; }
-.vision-preview__mark { width: 46%; height: auto; opacity: 0.95; filter: drop-shadow(0 0 24px rgba(72, 221, 235, 0.25)); }
+.vision-preview__mark { width: 46%; height: auto; opacity: 0.95; filter: drop-shadow(0 0 24px rgba(124, 58, 237, 0.3)); }
 .reticle-corner { position: absolute; width: 22%; height: 22%; border-color: var(--c-accent); border-style: solid; border-width: 0; opacity: 0.8; }
 .reticle-corner--tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 10px; }
 .reticle-corner--tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 10px; }
