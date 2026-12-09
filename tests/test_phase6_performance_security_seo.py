@@ -15,7 +15,7 @@ STATIC_DIR = APP_DIR / "static"
 
 def test_seo_meta_tags_present_on_dashboard(client):
     """Dashboard HTML renders valid canonical, Open Graph, Twitter cards, and indexable robots."""
-    resp = client.get("/")
+    resp = client.get("/classic")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
 
@@ -102,7 +102,7 @@ def test_sitemap_xml_validity(client):
 
 def test_enhanced_security_headers_on_all_responses(client):
     """All responses must deliver strict COOP, CORP, and cross-domain security headers."""
-    for path in ["/", "/register", "/manage", "/history", "/api/health"]:
+    for path in ["/classic", "/register", "/manage", "/history", "/api/health"]:
         resp = client.get(path)
         assert resp.status_code == 200
         headers = resp.headers
@@ -118,7 +118,7 @@ def test_enhanced_security_headers_on_all_responses(client):
 def test_cache_control_headers_dynamic_vs_static(client):
     """Dynamic routes enforce no-store, while static assets have long cache with stale-while-revalidate."""
     # Dynamic routes
-    dyn_resp = client.get("/")
+    dyn_resp = client.get("/classic")
     assert dyn_resp.headers.get("Cache-Control") == "no-store"
     assert dyn_resp.headers.get("Pragma") == "no-cache"
 

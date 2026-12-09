@@ -95,7 +95,7 @@ def test_person_page_stays_open_without_api_key(tmp_path, sample_face_bytes):
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/live", "/accessibility", "/register", "/manage", "/history", "/diagnostics", "/analytics"],
+    ["/classic", "/live", "/accessibility", "/register", "/manage", "/history", "/diagnostics", "/analytics"],
 )
 def test_other_pages_render_no_person_data_without_the_key(keyed, path):
     """Audit: the remaining pages are shells that load data through the protected API."""

@@ -22,7 +22,7 @@ def test_transitions_static_asset_served(client):
 
 def test_transitions_markup_in_all_templates(client):
     """All main views (/, /register, /manage) must include the progress bar markup and transitions script."""
-    for path in ("/", "/register", "/manage", "/history"):
+    for path in ("/classic", "/register", "/manage", "/history"):
         html = client.get(path).get_data(as_text=True)
 
         # transitions.js in <head> with defer

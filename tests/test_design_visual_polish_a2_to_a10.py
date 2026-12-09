@@ -21,7 +21,7 @@ def test_a2_favicon_svg_served(client):
 
 def test_a2_logo_in_all_templates(client):
     """All main views must render the AARVI brand mark and favicon tags."""
-    for path in ("/", "/live", "/register", "/manage", "/history", "/analytics"):
+    for path in ("/classic", "/live", "/register", "/manage", "/history", "/analytics"):
         html = client.get(path).get_data(as_text=True)
         assert 'href="/static/icons/favicon.svg"' in html
         assert 'href="/static/icons/icon-192.png"' in html
@@ -166,7 +166,7 @@ def test_a7_recognition_js_uses_dynamic_expression_badge_class():
 def test_a8_navigation_drawer_markup(client):
     """All main views must include the hamburger button and mobile navigation drawer."""
     # Below 1024px the sidebar itself becomes the off-canvas drawer.
-    for path in ("/", "/live", "/register", "/manage", "/history", "/analytics"):
+    for path in ("/classic", "/live", "/register", "/manage", "/history", "/analytics"):
         html = client.get(path).get_data(as_text=True)
         assert 'id="nav-toggle"' in html
         assert 'aria-controls="app-sidebar"' in html
@@ -201,7 +201,7 @@ def test_a8_navigation_js_script_and_features(client):
 
 def test_a9_google_fonts_in_templates_and_csp(client):
     """base.html loads the available font fallback and CSP permits its provider."""
-    resp = client.get("/")
+    resp = client.get("/classic")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'rel="preconnect" href="https://fonts.googleapis.com"' in html

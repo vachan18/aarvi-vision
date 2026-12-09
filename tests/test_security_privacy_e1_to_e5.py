@@ -45,7 +45,7 @@ def dummy_face_jpeg():
 
 def test_e1_csp_nonce_generated_and_unique_per_request(client):
     """Every HTTP request must generate a unique cryptographically random CSP nonce."""
-    resp1 = client.get("/")
+    resp1 = client.get("/classic")
     assert resp1.status_code == 200
     csp1 = resp1.headers.get("Content-Security-Policy", "")
     assert "script-src 'self' 'nonce-" in csp1
@@ -55,7 +55,7 @@ def test_e1_csp_nonce_generated_and_unique_per_request(client):
     nonce1 = match1.group(1)
     assert len(nonce1) >= 16
 
-    resp2 = client.get("/")
+    resp2 = client.get("/classic")
     assert resp2.status_code == 200
     csp2 = resp2.headers.get("Content-Security-Policy", "")
     match2 = re.search(r"'nonce-([A-Za-z0-9_\-]+)'", csp2)
@@ -68,7 +68,7 @@ def test_e1_csp_nonce_generated_and_unique_per_request(client):
 
 def test_e1_script_tags_contain_matching_nonce(client):
     """HTML rendered templates must include nonce attribute on <script> tags matching CSP header."""
-    for path in ["/", "/register", "/manage", "/history", "/diagnostics"]:
+    for path in ["/classic", "/register", "/manage", "/history", "/diagnostics"]:
         resp = client.get(path)
         assert resp.status_code == 200
         csp = resp.headers.get("Content-Security-Policy", "")

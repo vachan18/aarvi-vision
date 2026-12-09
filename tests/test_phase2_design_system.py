@@ -265,7 +265,7 @@ def test_phase2_isolated_showcase_page_renders_and_respects_csp(client):
 
 def test_phase2_existing_pages_preserved(client):
     """Confirm existing views are intact and operational without premature redesign."""
-    for path in ("/", "/register", "/manage", "/history", "/analytics"):
+    for path in ("/classic", "/register", "/manage", "/history", "/analytics"):
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)

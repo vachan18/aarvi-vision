@@ -21,7 +21,7 @@ def test_intro_assets_served(client):
 
 
 def test_intro_wired_into_pages_before_onboarding(client):
-    for path in ("/", "/register", "/manage", "/history"):
+    for path in ("/classic", "/register", "/manage", "/history"):
         html = client.get(path).get_data(as_text=True)
         assert 'href="/static/css/aarvi-intro.css"' in html
         script = re.search(r'<script nonce="[^"]+" src="/static/js/aarvi_intro\.js" defer></script>', html)
@@ -80,7 +80,7 @@ AUDIO = (STATIC / "js" / "aarvi_intro_audio.js").read_text(encoding="utf-8")
 def test_intro_audio_served_and_loaded_before_intro(client):
     resp = client.get("/static/js/aarvi_intro_audio.js")
     assert resp.status_code == 200 and "javascript" in resp.mimetype
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/classic").get_data(as_text=True)
     assert re.search(r'<script nonce="[^"]+" src="/static/js/aarvi_intro_audio\.js" defer></script>', html)
     assert html.index("aarvi_intro_audio.js") < html.index("aarvi_intro.js\"")
 
