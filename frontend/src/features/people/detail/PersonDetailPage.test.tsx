@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { routes } from '@/app/router/router';
 import { setAdminPrompt } from '@/services/api/client';
+import { peopleKeys } from '@/services/api/people';
 import { apiError, json, mockFetch } from '@/test/fetchMock';
 
 const AUTH = () => json({ status: 'ok', admin_protection_enabled: false, is_admin: true });
@@ -51,8 +52,10 @@ const ACTIVITY = {
   ],
 };
 
-function renderPerson(path = '/person/7') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPerson(
+  path = '/person/7',
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <AppProviders queryClient={queryClient}>
@@ -96,6 +99,21 @@ describe('Person profile page', () => {
     expect(within(nav).getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('PeopleMeera Nair');
     expect(await axe(document.body)).toHaveNoViolations();
+  });
+
+  it("keeps the person's name as the title when the data is already cached (route prefetch)", async () => {
+    mockFetch({ 'GET /api/auth/status': AUTH });
+    // The router's loader fills the cache before the page mounts, so the profile renders on the
+    // same pass as the shell; the shell's generic "Person" title must not overwrite the name.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    queryClient.setQueryData(peopleKeys.detail(7), { status: 'ok', person: PERSON });
+    queryClient.setQueryData(peopleKeys.activity(7), ACTIVITY);
+    renderPerson('/person/7', queryClient);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meera Nair' })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.title).toBe('Meera Nair | AARVI');
   });
 
   it('deletes one photo after confirmation', async () => {
