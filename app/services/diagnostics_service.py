@@ -9,7 +9,7 @@ import cv2
 from flask import current_app
 
 from app.db import get_db
-from app.services.face_detector import get_face_detector
+from app.services.face_detector import get_face_detector, largest_face
 from app.services.face_recognizer import get_face_recognizer
 from app.services.expressions import get_expression_classifier
 
@@ -229,7 +229,7 @@ class DiagnosticsService:
                 skipped += 1
                 continue
 
-            raw_face = faces[0]["raw_face"]
+            raw_face = largest_face(faces)["raw_face"]
             embedding = recognizer.extract_feature(img, raw_face)
             from app.services.embedding_crypto import seal_embedding
 

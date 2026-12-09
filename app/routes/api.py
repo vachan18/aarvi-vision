@@ -259,10 +259,24 @@ def update_person(person_id: int):
 @api_bp.post("/persons/<int:person_id>/image")
 @admin_required
 def replace_person_image(person_id: int):
-    """Replace an existing person's facial image and regenerate embeddings."""
+    """Replace one of a person's facial images and regenerate its embedding.
+
+    The optional ``image_id`` form field picks the photo; without it the
+    person's first photo is replaced.
+    """
     existing = PersonService.get_person(person_id)
     if not existing:
         return _error_response("Person not found.", 404)
+
+    image_id = None
+    raw_image_id = request.form.get("image_id")
+    if raw_image_id not in (None, ""):
+        try:
+            image_id = int(raw_image_id)
+        except ValueError:
+            return _error_response("image_id must be an integer.", 400)
+        if image_id < 1:
+            return _error_response("image_id must be a positive integer.", 400)
 
     file_storage = request.files.get("image")
     try:
@@ -275,7 +289,9 @@ def replace_person_image(person_id: int):
         return _error_response(str(exc), 400)
 
     try:
-        person = PersonService.replace_person_image(person_id, img_bytes, ext, metadata)
+        person = PersonService.replace_person_image(
+            person_id, img_bytes, ext, metadata, image_id=image_id
+        )
     except ValidationError as exc:
         return _error_response(str(exc), 400)
     except Exception:
@@ -283,6 +299,8 @@ def replace_person_image(person_id: int):
         return _error_response("Could not update facial image. Please try again.", 500)
 
     if not person:
+        if image_id is not None:
+            return _error_response("Photo not found for this person.", 404)
         return _error_response("Person not found.", 404)
 
     _publish_database_updated("photo_replaced", person_id=person_id)

@@ -126,6 +126,17 @@ class FaceDetector:
         return results
 
 
+def largest_face(faces: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Return the detection with the largest box area, or None for no faces.
+
+    YuNet orders detections by score, not size, so ``faces[0]`` is not the
+    subject of a photo that also shows a small background face.
+    """
+    if not faces:
+        return None
+    return max(faces, key=lambda f: f["box"]["width"] * f["box"]["height"])
+
+
 _detector_instance: Optional[FaceDetector] = None
 _detector_lock = threading.Lock()
 
