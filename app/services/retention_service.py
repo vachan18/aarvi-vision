@@ -118,7 +118,7 @@ class RetentionService:
         Idempotent: a profile already removed by a concurrent run is skipped, and a
         second run with nothing new to delete changes nothing.
         """
-        from app.services.person_service import PersonService
+        from app.services.person_service import ERASE_REASON_RETENTION, PersonService
 
         expired_persons = cls.get_expired_candidates()
         if dry_run:
@@ -144,11 +144,9 @@ class RetentionService:
 
         for person in expired_persons:
             pid = person["id"]
-            # Their history rows hold face thumbnails; consent has lapsed, so they go too.
-            db.execute("DELETE FROM recognition_logs WHERE person_id = ?", (pid,))
-            # delete_person commits the history delete with the person row (cascade to
-            # images and embeddings) and then removes the photo files.
-            if PersonService.delete_person(pid):
+            # Consent has lapsed: erase the person, photos, embeddings and their
+            # history thumbnails in one transaction, and record it ([H15] #207).
+            if PersonService.erase_person(pid, ERASE_REASON_RETENTION):
                 purged.append({"id": pid, "name": person["name"], "expires_at": person.get("expires_at")})
                 bus.publish(
                     "alert",
@@ -158,8 +156,6 @@ class RetentionService:
                         "message": f"Profile #{pid} was automatically purged under the data retention policy.",
                     },
                 )
-            else:
-                db.commit()
 
         history_deleted = 0
         cutoff = cls._history_cutoff()

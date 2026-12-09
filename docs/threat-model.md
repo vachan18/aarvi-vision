@@ -73,15 +73,16 @@ Trust boundaries:
 | Asset | Where it lives | Protection today | Sensitivity |
 |---|---|---|---|
 | Face photos | `data/faces/<uuid>.<ext>` | AES-256-GCM at rest ([photo-encryption.md](photo-encryption.md)); EXIF/GPS and other metadata stripped on upload; served only via the API with `no-store` | Biometric, special category |
-| Face embeddings (SFace, 128 floats) | `face_embeddings` table | **Plaintext** in the database and in backups ([#145](https://github.com/vachan18/aarvi-vision/issues/145)); tagged with the model version | Biometric template |
+| Face embeddings (SFace, 128 floats) | `face_embeddings` table | AES-256-GCM, bound to their row; plaintext rows from older versions encrypted and the file compacted on start (#145); tagged with the model version | Biometric template |
 | History thumbnails | `recognition_logs.thumbnail_enc` | AES-256-GCM (#81); `HISTORY_THUMBNAILS=known_only` keeps none for unknown people | Biometric |
 | Unknown-face crops | Process memory, 15 minutes | Never written to disk; admin-only API (#116) | Biometric of people who never consented |
 | Consent records | `persons.consent_*`, `client_ip_hash` | Policy text hash, version, timestamp, keyed IP hash | Legal evidence |
 | Names and recognition history | `persons`, `recognition_logs` | API key (optional) and admin for exports; ids only in events and audit logs | Personal data |
 | Session cookie and `SECRET_KEY` | Browser cookie / environment | Signed, HttpOnly, SameSite=Lax, Secure in production; revocable epochs | Grants access |
-| `ENCRYPTION_KEY` | Environment or `data/.encryption_key` (0600) | Required in production; never in backups or the image | Unlocks every photo and thumbnail; signs backups |
+| `ENCRYPTION_KEY` | Environment or `data/.encryption_key` (0600) | Required in production; never in backups or the image; `keys status` and `keys verify-backup-copy` check it (#206) | Unlocks every photo, thumbnail, embedding and backup; signs backups |
 | `API_KEY`, `ADMIN_PASSCODE` hash | Environment | Constant-time compare; Werkzeug hash only in production; redacted from logs | Grants access |
-| Backup ZIPs | Admin's download folder | HMAC-signed manifest, per-file hashes; photos stay encrypted; **archive not encrypted** | Contains all of the above except the key |
+| Backup ZIPs | Admin's download folder | Database and photos encrypted as one payload bound to an HMAC-signed manifest that holds no personal data (#205) | Contains all of the above except the key |
+| Erasure ledger | `erasure_ledger` table | One fingerprint per erased person (hash of id and timestamps), no name (#207) | Low: proves an erasure, identifies no one |
 | Logs | stdout, then the host's sink | Face data, vectors and credentials redacted; client IP pseudonymised (`LOG_CLIENT_IP=hashed`) | Operational, low after redaction |
 | ONNX model weights | `models/` | Pinned commit and SHA-256 (#116) | Integrity of every match |
 
@@ -114,7 +115,8 @@ Status values: **Mitigated**; **Partial** (some exposure remains, described in t
 | T6 | A malicious dependency or workflow change | Supply chain | Dependabot, `pip-audit`, `bandit` in CI; only a human merges to `main` | Partial: `main` has no required status checks yet ([#114](https://github.com/vachan18/aarvi-vision/issues/114)) |
 | R1 | An admin denies deleting, exporting or restoring data | Admin actions | `app.audit` "admin_action" record for every sign-in, sign-out, state change, refused write and bulk download, with outcome and target ids (#116); retention purge audited (#82) | Partial: audit records go to stdout, so their retention depends on the host's log sink (see checklist) |
 | R2 | A person is enrolled without consent | Consent records | `POST /api/persons`, batch enrolment (#116) and enrolment from an unknown-face suggestion (#162) require consent and store policy hash, version, time and keyed IP hash | Mitigated |
-| I1 | Database or backup theft reveals face templates | Embeddings | Photos and thumbnails are encrypted; embeddings are not | Open [#145](https://github.com/vachan18/aarvi-vision/issues/145) |
+| I1 | Database or backup theft reveals face templates | Embeddings | Embeddings are AES-256-GCM encrypted and bound to their row (#145); backups are encrypted as a whole (#205) | Mitigated |
+| I16 | Data of a deleted person, or one who withdrew consent, survives | Photos, embeddings, history thumbnails, names | One erase path for delete, withdrawal and the retention purge removes history thumbnails too; `secure_delete` zeroes freed cells; a restore re-erases everyone in the erasure ledger (#207). A backup file already downloaded still holds them, encrypted | Mitigated |
 | I2 | Database theft reveals face thumbnails | Thumbnails | AES-256-GCM, plaintext column removed and file compacted (#81) | Mitigated |
 | I3 | `/person/<id>` page shows a profile and history without the API key | Names, history | `/person/<id>` applies the `API_KEY` check and returns 401 before reading anything; the other pages are shells that load data through the protected API (#147) | Mitigated |
 | I4 | An API-key holder reads face crops of people who never consented | Unknown-face crops | `GET /api/suggestions/unknown` is admin-only; the React app polls it only for admins (#116) | Mitigated |
@@ -175,9 +177,10 @@ Go through this before exposing AARVI beyond `localhost`, and again after any in
 **Data and backups**
 
 - [ ] `DATA_DIR` on a persistent disk or volume (Render needs a disk added to the service).
-- [ ] **Back up `ENCRYPTION_KEY` separately from the data backups**, for example in a password manager. Without it, every photo and thumbnail is unreadable and no backup can be restored ([photo-encryption.md](photo-encryption.md)).
-- [ ] Regular backups (**Export backup** on Manage people, or **Download backup** on Diagnostics), stored encrypted and off the host, because the ZIP itself is not encrypted and embeddings in it are plaintext (I1).
-- [ ] A test restore on a separate instance at least once, with the same key.
+- [ ] **Back up `ENCRYPTION_KEY` separately from the data backups**, for example in a password manager. Without it, every photo, thumbnail and embedding is unreadable and no backup can be restored ([photo-encryption.md](photo-encryption.md)).
+- [ ] Regular backups (**Export backup** on Manage people, or **Download backup** on Diagnostics), stored off the host. They are encrypted with the instance key (#205), so anyone holding both a backup and the key can restore it.
+- [ ] A test restore on a separate instance at least once, with the same key, and `flask --app run keys status` exiting 0 afterwards.
+- [ ] `flask --app run keys verify-backup-copy` confirms the escrowed key copy after every rotation ([photo-encryption.md](photo-encryption.md#recovery-runbook-h14-206)).
 - [ ] `DATA_RETENTION_DAYS` and `HISTORY_THUMBNAILS` chosen on purpose and written down for the people enrolled.
 
 **Logs and monitoring**

@@ -9,7 +9,7 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_file
 
 from app.services.expressions import ModelNotLoadedError as FERModelNotLoadedError
 from app.services.face_detector import ModelNotLoadedError
-from app.services.person_service import PersonService
+from app.services.person_service import ERASE_REASON_CONSENT_WITHDRAWN, PersonService
 from app.services.recognition_log_service import RecognitionLogService
 from app.services.recognition_service import RecognitionService
 from app.validators import (
@@ -301,6 +301,29 @@ def delete_person(person_id: int):
 
     _publish_database_updated("person_deleted", person_id=person_id)
     return jsonify({"status": "ok", "message": "Person deleted successfully."})
+
+
+@api_bp.post("/persons/<int:person_id>/consent/withdraw")
+@admin_required
+def withdraw_person_consent(person_id: int):
+    """Record a withdrawal of biometric consent and erase the person completely ([H15] #207).
+
+    Removes the profile, photos, embeddings and every history row with their
+    face thumbnail, and keeps a tombstone without personal data so a backup
+    restore cannot bring them back. The receipt carries no name.
+    """
+    receipt = PersonService.erase_person(person_id, ERASE_REASON_CONSENT_WITHDRAWN)
+    if receipt is None:
+        return _error_response("Person not found.", 404)
+
+    _publish_database_updated("person_deleted", person_id=person_id)
+    return jsonify(
+        {
+            "status": "ok",
+            "message": "Consent withdrawn. The person's photos, face data and history were erased.",
+            "erasure": receipt,
+        }
+    )
 
 
 @api_bp.get("/persons/<int:person_id>/image")

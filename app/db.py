@@ -69,6 +69,9 @@ def get_db() -> sqlite3.Connection:
         conn = sqlite3.connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        # Deleted rows are overwritten with zeros, so an erased person's name and
+        # consent record do not linger in free pages ([H15] #207).
+        conn.execute("PRAGMA secure_delete = ON;")
         g.db = conn
     return g.db
 

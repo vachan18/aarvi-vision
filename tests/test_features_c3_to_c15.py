@@ -69,10 +69,11 @@ def test_c4_database_export_and_import(client, sample_face_bytes):
     zf = zipfile.ZipFile(io.BytesIO(backup_bytes), "r")
     names = zf.namelist()
     assert "manifest.json" in names
-    assert "people.db" in names
+    # The database travels encrypted inside payload.enc ([H13] #205).
+    assert "payload.enc" in names and "people.db" not in names
 
     manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-    assert manifest["format_version"] == 2
+    assert manifest["format_version"] == 3
     assert manifest["mac"]["alg"] == "HMAC-SHA256"
     assert manifest["persons_count"] >= 1
     assert "people_db_sha256" in manifest

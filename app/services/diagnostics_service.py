@@ -231,7 +231,10 @@ class DiagnosticsService:
 
             raw_face = faces[0]["raw_face"]
             embedding = recognizer.extract_feature(img, raw_face)
-            embedding_bytes = embedding.astype(np.float32).tobytes()
+            from app.services.embedding_crypto import seal_embedding
+
+            # Encrypted at rest and bound to this row ([H9] #145).
+            embedding_bytes = seal_embedding(embedding, r["person_id"], r["id"])
 
             # Check if embedding exists for this facial image
             existing = db.execute(
