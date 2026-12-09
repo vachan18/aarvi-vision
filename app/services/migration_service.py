@@ -149,6 +149,20 @@ MIGRATIONS: List[Tuple[int, str, Any]] = [
         BEGIN UPDATE gallery_state SET token = lower(hex(randomblob(8))) WHERE id = 1; END;
         """,
     ),
+    (
+        # Erasure tombstones ([H15] #207): one row per erased person, with no
+        # personal data, so a backup restore can re-erase them.
+        11,
+        "add_erasure_ledger",
+        """
+        CREATE TABLE IF NOT EXISTS erasure_ledger (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_fingerprint TEXT NOT NULL UNIQUE,
+            erased_at TEXT NOT NULL,
+            reason TEXT NOT NULL
+        );
+        """,
+    ),
 ]
 
 

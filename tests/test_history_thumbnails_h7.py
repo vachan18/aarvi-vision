@@ -19,12 +19,14 @@ from app import create_app
 from app.config import TestingConfig
 from app.db import SCHEMA_SQL, get_db
 from app.services.image_encryption_service import (
+    EncryptionKeyError,
     MAGIC_HEADER_V2,
     PREVIOUS_KEY_FILE_NAME,
     ImageEncryptionService,
     PhotoKey,
 )
 from app.services.recognition_log_service import RecognitionLogService
+from tests.backup_helpers import open_payload
 
 NOW = "2026-11-23T10:00:00+00:00"
 
@@ -327,7 +329,8 @@ def test_backup_export_contains_only_encrypted_thumbnails(app, client):
 
     resp = client.get("/api/database/export")
     assert resp.status_code == 200
-    db_bytes = zipfile.ZipFile(io.BytesIO(resp.data)).read("people.db")
+    with app.app_context():
+        db_bytes = open_payload(resp.data)["people.db"]
     assert b"data:image" not in db_bytes and b"/9j/" not in db_bytes
 
     path = os.path.join(app.config["DATA_DIR"], "exported.db")
@@ -391,6 +394,10 @@ def test_rotate_key_keeps_previous_key_when_a_thumbnail_cannot_be_read(app):
             (ImageEncryptionService.encrypt_bytes(_jpeg(), key=foreign), entry["id"]),
         )
         get_db().commit()
-        result = ImageEncryptionService.rotate_key()
+        # Rotating now would bury the only key that might still open it ([H14] #206).
+        with pytest.raises(EncryptionKeyError, match="cannot be decrypted"):
+            ImageEncryptionService.rotate_key()
+        # Re-encryption with the current keys reports it and keeps any previous key.
+        result = ImageEncryptionService.reencrypt_all()
     assert result["failed"] == [f"history thumbnail {entry['id']}"]
-    assert os.path.exists(os.path.join(app.config["DATA_DIR"], PREVIOUS_KEY_FILE_NAME))
+    assert not os.path.exists(os.path.join(app.config["DATA_DIR"], PREVIOUS_KEY_FILE_NAME))

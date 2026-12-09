@@ -14,6 +14,7 @@ from .security import (
     register_csrf_protection,
     register_security_headers,
 )
+from .services.embedding_crypto import run_embedding_migration
 from .services.image_encryption_service import init_photo_encryption
 from .services.recognition_log_service import init_history_thumbnails
 from .services.scheduler_service import start_maintenance_scheduler
@@ -43,6 +44,8 @@ def create_app(config_object=Config) -> Flask:
     init_photo_encryption(app)
     # Needs the photo key: encrypts any plaintext history thumbnails left from before [H7] #81.
     init_history_thumbnails(app)
+    # Needs the photo key: encrypts face embeddings stored in plaintext before [H9] #145.
+    run_embedding_migration(app)
     # Runs before authentication: a cross-site write is rejected whatever its credentials ([H10] #146).
     register_csrf_protection(app)
     register_api_auth(app)

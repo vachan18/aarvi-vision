@@ -1,5 +1,8 @@
 """Backup integrity ([N1] #116): signed manifests, per-file hashes, kept session
-epochs, and limits on how far an archive may expand."""
+epochs, and limits on how far an archive may expand.
+
+Most tests here use the signed, unencrypted format 2, which still imports; the
+encrypted format 3 has its own tests in test_backup_archive_encryption_205.py."""
 import hashlib
 import io
 import json
@@ -12,17 +15,25 @@ from app.db import get_db
 from app.services.backup_service import BackupService
 from app.services.person_service import PersonService
 from app.validators import ValidationError
+from tests.backup_helpers import open_payload, to_format_2
 
 
 @pytest.fixture()
-def backup(app, sample_image_bytes):
-    """A signed backup of one person with one photo."""
+def exported(app, sample_image_bytes):
+    """A current (format 3, encrypted) backup of one person with one photo."""
     with app.app_context():
         PersonService.create_person(
             name="Backup Person", photos=[(sample_image_bytes, "jpg", {})], require_face=False
         )
         archive, _ = BackupService.export_backup()
     return archive.getvalue()
+
+
+@pytest.fixture()
+def backup(app, exported):
+    """The same backup in the signed, unencrypted format 2."""
+    with app.app_context():
+        return to_format_2(exported)
 
 
 def _rewrite(archive: bytes, edit) -> bytes:
@@ -45,14 +56,17 @@ def _import(client, archive: bytes, **form):
     )
 
 
-def test_export_signs_manifest_and_lists_every_photo(backup):
-    with zipfile.ZipFile(io.BytesIO(backup)) as zf:
+def test_export_signs_manifest_and_lists_every_photo(app, exported):
+    with zipfile.ZipFile(io.BytesIO(exported)) as zf:
         manifest = json.loads(zf.read("manifest.json"))
-        faces = [n for n in zf.namelist() if n.startswith("faces/")]
-        assert faces and sorted(manifest["files"]) == sorted(faces)
-        for name in faces:
-            assert manifest["files"][name] == hashlib.sha256(zf.read(name)).hexdigest()
-    assert manifest["format_version"] == 2
+        assert sorted(zf.namelist()) == ["manifest.json", "payload.enc"]
+    with app.app_context():
+        files = open_payload(exported)
+    faces = [n for n in files if n.startswith("faces/")]
+    assert faces and sorted(manifest["files"]) == sorted(faces)
+    for name in faces:
+        assert manifest["files"][name] == hashlib.sha256(files[name]).hexdigest()
+    assert manifest["format_version"] == 3
     assert manifest["mac"]["alg"] == "HMAC-SHA256"
     assert manifest["mac"]["key_id"] == manifest["photo_key_id"]
 

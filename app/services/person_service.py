@@ -1,4 +1,5 @@
 """Service layer for Person profiles, facial images, and facial embeddings."""
+import hashlib
 import json
 import logging
 import mimetypes
@@ -13,6 +14,7 @@ from flask import current_app
 
 from app.db import get_db
 from app.services.consent_service import ConsentService
+from app.services.embedding_crypto import open_embedding, seal_embedding
 from app.services.face_detector import ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import get_face_recognizer
 from app.services.image_encryption_service import ImageEncryptionService
@@ -21,6 +23,23 @@ from app.services.retention_service import RetentionService, to_storage_iso
 from app.validators import ValidationError
 
 log = logging.getLogger(__name__)
+
+ERASE_REASON_DELETED = "deleted"
+ERASE_REASON_CONSENT_WITHDRAWN = "consent_withdrawn"
+ERASE_REASON_RETENTION = "retention_expired"
+ERASE_REASONS = (ERASE_REASON_DELETED, ERASE_REASON_CONSENT_WITHDRAWN, ERASE_REASON_RETENTION)
+_FINGERPRINT_LABEL = "aarvi-erasure-ledger:v1"
+
+
+def erasure_fingerprint(person_id: Any, created_at: Any, consent_given_at: Any) -> str:
+    """Identify an erased person record without storing personal data ([H15] #207).
+
+    A plain hash of the row id and its creation and consent timestamps: no
+    name, photo or template. Not keyed, so it still matches after a key rotation
+    and on another instance restoring the same backup.
+    """
+    material = f"{_FINGERPRINT_LABEL}|{int(person_id)}|{created_at or ''}|{consent_given_at or ''}"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
 def _get_upload_dir() -> str:
@@ -365,7 +384,15 @@ class PersonService:
                         (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (person_id, img_id, photo["embedding_blob"], "SFace", "2021dec", model_sig, now),
+                        (
+                            person_id,
+                            img_id,
+                            seal_embedding(photo["embedding_blob"], person_id, img_id),
+                            "SFace",
+                            "2021dec",
+                            model_sig,
+                            now,
+                        ),
                     )
 
             db.commit()
@@ -513,7 +540,15 @@ class PersonService:
                     (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (person_id, img_id, embedding_blob, "SFace", "2021dec", model_sig, now),
+                    (
+                        person_id,
+                        img_id,
+                        seal_embedding(embedding_blob, person_id, img_id),
+                        "SFace",
+                        "2021dec",
+                        model_sig,
+                        now,
+                    ),
                 )
 
             db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))
@@ -530,36 +565,63 @@ class PersonService:
         return PersonService.get_person(person_id)
 
     @staticmethod
-    def delete_person(person_id: int) -> bool:
-        """Delete a person, cascades to facial images and embeddings, cleans up disk files."""
-        db = get_db()
-        person_row = db.execute("SELECT id FROM persons WHERE id = ?", (person_id,)).fetchone()
-        if not person_row:
-            return False
+    def erase_person(person_id: int, reason: str = ERASE_REASON_DELETED) -> Optional[Dict[str, Any]]:
+        """Erase every trace of a person's biometric data ([H15] #207). None if not found.
 
-        img_rows = db.execute(
-            "SELECT file_path FROM facial_images WHERE person_id = ?",
-            (person_id,),
-        ).fetchall()
+        The single erase path for delete, consent withdrawal and the retention
+        purge. One transaction removes the person's history rows (their face
+        thumbnails; the FK would only null them), the person (cascading to photos
+        and embeddings) and records a tombstone without personal data, so a later
+        backup restore cannot bring them back. The photo files are removed after
+        the commit; the identity gallery is invalidated by its triggers.
+        """
+        if reason not in ERASE_REASONS:
+            raise ValueError(f"Unknown erase reason: {reason}")
+        db = get_db()
+        person_row = db.execute(
+            "SELECT id, created_at, consent_given_at FROM persons WHERE id = ?", (person_id,)
+        ).fetchone()
+        if not person_row:
+            return None
+
         files_to_delete = []
-        for img in img_rows:
+        for img in db.execute("SELECT file_path FROM facial_images WHERE person_id = ?", (person_id,)).fetchall():
             path = _resolve_safe_file_path(img["file_path"])
             if path:
                 files_to_delete.append(path)
 
+        fingerprint = erasure_fingerprint(person_id, person_row["created_at"], person_row["consent_given_at"])
+        erased_at = to_storage_iso(retention_service.utc_now())
         try:
-            # Foreign key cascade removes rows from persons, facial_images, and face_embeddings
+            history = db.execute("DELETE FROM recognition_logs WHERE person_id = ?", (person_id,)).rowcount
+            # Cascades to facial_images and face_embeddings.
             db.execute("DELETE FROM persons WHERE id = ?", (person_id,))
+            db.execute(
+                "INSERT OR IGNORE INTO erasure_ledger (person_fingerprint, erased_at, reason) VALUES (?, ?, ?)",
+                (fingerprint, erased_at, reason),
+            )
             db.commit()
         except Exception:
             db.rollback()
-            log.exception("Failed to delete person with ID %s from database.", person_id)
+            log.exception("Failed to erase person with ID %s from database.", person_id)
             raise
 
         for path in files_to_delete:
             _safe_remove_file(path)
 
-        return True
+        return {
+            "person_id": person_id,
+            "fingerprint": fingerprint,
+            "erased_at": erased_at,
+            "reason": reason,
+            "photos_deleted": len(files_to_delete),
+            "history_deleted": max(history or 0, 0),
+        }
+
+    @staticmethod
+    def delete_person(person_id: int) -> bool:
+        """Delete a person completely (see ``erase_person``)."""
+        return PersonService.erase_person(person_id, ERASE_REASON_DELETED) is not None
 
     @staticmethod
     def get_person_image_file(person_id: int) -> Optional[Tuple[str, str]]:
@@ -608,7 +670,7 @@ class PersonService:
         db = get_db()
         rows = db.execute(
             """
-            SELECT fe.person_id, p.name, fe.embedding, fe.facial_image_id, fe.model_name
+            SELECT fe.id, fe.person_id, p.name, fe.embedding, fe.facial_image_id, fe.model_name
             FROM face_embeddings fe
             JOIN persons p ON fe.person_id = p.id
             WHERE (p.expires_at IS NULL OR p.expires_at = '' OR p.expires_at > ?)
@@ -621,7 +683,13 @@ class PersonService:
         grouped: Dict[int, Dict[str, Any]] = {}
         for row in rows:
             pid = row["person_id"]
-            emb = np.frombuffer(row["embedding"], dtype=np.float32).reshape(1, 128)
+            try:
+                # Decrypted once per gallery rebuild, never per frame ([H9] #145).
+                emb = open_embedding(row["embedding"], pid, row["facial_image_id"])
+            except ValueError as exc:
+                # One unreadable row (wrong key, tampering) must not stop recognition for everyone.
+                log.error("Skipping face embedding %s: %s", row["id"], exc)
+                continue
             if pid not in grouped:
                 grouped[pid] = {
                     "person_id": pid,
@@ -737,7 +805,15 @@ class PersonService:
                     (person_id, facial_image_id, embedding, model_name, model_version, model_signature, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (person_id, img_id, embedding_blob, "SFace", "2021dec", model_sig, now),
+                    (
+                        person_id,
+                        img_id,
+                        seal_embedding(embedding_blob, person_id, img_id),
+                        "SFace",
+                        "2021dec",
+                        model_sig,
+                        now,
+                    ),
                 )
 
             db.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (now, person_id))

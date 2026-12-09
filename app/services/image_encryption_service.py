@@ -1,6 +1,8 @@
 """Face Photo Encryption at Rest (AES-256-GCM) ([E2] Issue #54, [H1] Issue #75).
 
-Stored facial images are encrypted with AES-256-GCM. The photo key is
+Stored facial images are encrypted with AES-256-GCM. The same keyring also seals
+face embeddings (#145) and backup archives (#205) under purpose-bound subkeys
+(``seal``/``unseal``), so one rotation covers every store. The photo key is
 independent of the Flask session secret (``SECRET_KEY``) and survives restarts:
 
 1. ``ENCRYPTION_KEY`` environment variable (any string), else
@@ -19,9 +21,11 @@ File formats:
 import base64
 import binascii
 import hashlib
+import hmac
 import logging
 import os
 import secrets
+import sqlite3
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Mapping, Optional
@@ -63,11 +67,24 @@ class EncryptionKeyError(RuntimeError):
     """The photo encryption key is missing, invalid, or unsafe to use."""
 
 
+class UnknownKeyError(ValueError):
+    """Sealed data names a key id that is not in the keyring."""
+
+    def __init__(self, key_id: bytes):
+        self.key_id = key_id
+        super().__init__(f"Data was encrypted with an unknown key (id {key_id.hex()}).")
+
+
 # --------------------------------------------------------------------------- #
 # Key derivation
 # --------------------------------------------------------------------------- #
 def _hkdf(secret: bytes, info: bytes, length: int) -> bytes:
     return HKDF(algorithm=hashes.SHA256(), length=length, salt=_HKDF_SALT, info=info).derive(secret)
+
+
+def derive_subkey(photo_key: "PhotoKey", label: bytes) -> bytes:
+    """A key for one purpose (embeddings, backups, MACs), derived from but never equal to ``photo_key``."""
+    return hmac.new(photo_key.key, label, hashlib.sha256).digest()
 
 
 def derive_legacy_v1_key(seed: str) -> bytes:
@@ -123,6 +140,75 @@ class PhotoKeyring:
             previous=dict(self.previous),
             legacy_v1_keys=legacy,
         )
+
+
+# --------------------------------------------------------------------------- #
+# Purpose-bound sealed data (embeddings #145, backup archives #205)
+# --------------------------------------------------------------------------- #
+# Layout: magic (8) | key id (8) | nonce (12) | AES-256-GCM ciphertext + tag.
+# Each purpose has its own magic and its own subkey of the photo key, so a blob
+# made for one purpose can never be opened as another. The AAD is the header
+# plus ``aad_extra``, which binds the blob to its context (a database row, a
+# backup manifest). Lookup by key id uses the whole keyring, so data written
+# under a previous key stays readable during a rotation.
+SEAL_HEADER_LENGTH = 8 + KEY_ID_LENGTH + NONCE_LENGTH
+
+
+def _live_keyring(keyring: Optional[PhotoKeyring]) -> PhotoKeyring:
+    if keyring is not None:
+        return keyring
+    live = current_app.extensions.get(KEYRING_EXTENSION)
+    if live is None:
+        raise EncryptionKeyError("Photo encryption is not initialised for this app.")
+    return live
+
+
+def is_sealed(data: bytes, magic: bytes) -> bool:
+    return bool(data) and data.startswith(magic) and len(data) >= SEAL_HEADER_LENGTH + TAG_LENGTH
+
+
+def sealed_key_id(data: bytes, magic: bytes) -> Optional[bytes]:
+    """Key id of a sealed blob, else None."""
+    if not is_sealed(data, magic):
+        return None
+    return data[len(magic) : len(magic) + KEY_ID_LENGTH]
+
+
+def seal(
+    plaintext: bytes,
+    magic: bytes,
+    label: bytes,
+    aad_extra: bytes = b"",
+    key: Optional[PhotoKey] = None,
+    keyring: Optional[PhotoKeyring] = None,
+) -> bytes:
+    """Encrypt ``plaintext`` for one purpose under ``key`` (default: the primary key)."""
+    photo_key = key or _live_keyring(keyring).primary
+    header = magic + photo_key.key_id
+    nonce = os.urandom(NONCE_LENGTH)
+    return header + nonce + AESGCM(derive_subkey(photo_key, label)).encrypt(nonce, plaintext, header + aad_extra)
+
+
+def unseal(
+    data: bytes,
+    magic: bytes,
+    label: bytes,
+    aad_extra: bytes = b"",
+    keyring: Optional[PhotoKeyring] = None,
+) -> bytes:
+    """Decrypt a sealed blob. Raises UnknownKeyError, or ValueError if it is not authentic."""
+    key_id = sealed_key_id(data, magic)
+    if key_id is None:
+        raise ValueError("Data is not in the expected encrypted format.")
+    photo_key = _live_keyring(keyring).find(key_id)
+    if photo_key is None:
+        raise UnknownKeyError(key_id)
+    header = data[: len(magic) + KEY_ID_LENGTH]
+    nonce = data[len(header) : SEAL_HEADER_LENGTH]
+    try:
+        return AESGCM(derive_subkey(photo_key, label)).decrypt(nonce, data[SEAL_HEADER_LENGTH:], header + aad_extra)
+    except Exception as exc:
+        raise ValueError("Decryption failed: authentication tag mismatch, wrong context or invalid key.") from exc
 
 
 # --------------------------------------------------------------------------- #
@@ -224,6 +310,27 @@ def _is_within(path: str, directory: str) -> bool:
         return False
 
 
+def keys_from_secret_text(text: str) -> List[PhotoKey]:
+    """Every key a pasted secret can stand for ([H14] #206).
+
+    An ``ENCRYPTION_KEY`` value, or the contents of a ``.encryption_key`` file
+    (base64 of 32 raw bytes), so an operator recovering a file-based key can
+    paste it into ``ENCRYPTION_KEY_PREVIOUS``. Keys are found by id, so an extra
+    candidate that matches nothing is harmless.
+    """
+    text = (text or "").strip()
+    if not text:
+        return []
+    keys = [PhotoKey.from_secret(text.encode("utf-8"))]
+    try:
+        raw = base64.urlsafe_b64decode(text)
+    except (binascii.Error, ValueError):
+        raw = b""
+    if len(raw) == KEY_LENGTH:
+        keys.append(PhotoKey.from_secret(raw))
+    return keys
+
+
 def build_keyring(config: Mapping[str, Any], static_folder: Optional[str] = None) -> PhotoKeyring:
     """Resolve the photo keyring from configuration (see module docstring for order)."""
     data_dir = config.get("DATA_DIR") or os.path.dirname(config["UPLOAD_DIR"])
@@ -261,8 +368,7 @@ def build_keyring(config: Mapping[str, Any], static_folder: Optional[str] = None
         old = PhotoKey.from_secret(_read_key_file(previous_file))
         previous[old.key_id] = old
     prev_env = (config.get("ENCRYPTION_KEY_PREVIOUS") or "").strip()
-    if prev_env:
-        old = PhotoKey.from_secret(prev_env.encode("utf-8"))
+    for old in keys_from_secret_text(prev_env):
         previous[old.key_id] = old
     previous.pop(primary.key_id, None)
 
@@ -480,7 +586,17 @@ class ImageEncryptionService:
                 os.path.basename(unreadable[0]),
                 _FIX_HINT,
             )
-        outdated = len(stats["v1"]) + len(stats["previous"]) + len(stats["plaintext"])
+        embeddings = cls._scan_embeddings(keyring)
+        bad_embeddings = len(embeddings["unknown_key"]) + len(embeddings["unreadable"])
+        if bad_embeddings:
+            logger.error(
+                "Encryption self-check failed: %d face embedding(s) cannot be decrypted with the "
+                "configured key. %s",
+                bad_embeddings,
+                _FIX_HINT,
+            )
+        # Plaintext embeddings are not counted: the startup migration encrypts them next.
+        outdated = len(stats["v1"]) + len(stats["previous"]) + len(stats["plaintext"]) + len(embeddings["previous"])
         if outdated:
             logger.warning(
                 "%d stored photo(s) are not encrypted with the current key (v1: %d, previous key: %d, "
@@ -488,8 +604,9 @@ class ImageEncryptionService:
                 outdated, len(stats["v1"]), len(stats["previous"]), len(stats["plaintext"]),
             )
         return {
-            "ok": not unreadable,
+            "ok": not unreadable and not bad_embeddings,
             "unreadable": [os.path.basename(p) for p in unreadable],
+            "unreadable_embeddings": bad_embeddings,
             "outdated": outdated,
             "key_id": keyring.primary.key_id_hex,
             "source": keyring.source,
@@ -528,6 +645,12 @@ class ImageEncryptionService:
         thumbs_reencrypted, thumbs_failed = cls._reencrypt_history_thumbnails(keyring)
         failed.extend(thumbs_failed)
 
+        from app.db import get_db
+        from app.services.embedding_crypto import reencrypt_embeddings
+
+        embeddings_reencrypted, embeddings_failed = reencrypt_embeddings(get_db(), keyring)
+        failed.extend(embeddings_failed)
+
         # A finished rotation no longer needs the previous key file.
         if not failed and keyring.source == "file" and keyring.key_file:
             previous_file = os.path.join(os.path.dirname(keyring.key_file), PREVIOUS_KEY_FILE_NAME)
@@ -541,7 +664,82 @@ class ImageEncryptionService:
             "reencrypted": reencrypted,
             "already_current": already_current,
             "thumbnails_reencrypted": thumbs_reencrypted,
+            "embeddings_reencrypted": embeddings_reencrypted,
             "failed": failed,
+        }
+
+    @staticmethod
+    def _scan_embeddings(keyring: PhotoKeyring) -> Dict[str, List[int]]:
+        from app.db import get_db
+        from app.services.embedding_crypto import scan_embeddings
+
+        try:
+            return scan_embeddings(get_db(), keyring)
+        except sqlite3.OperationalError:  # No database yet.
+            return {"current": [], "previous": [], "unknown_key": [], "plaintext": [], "unreadable": []}
+
+    @classmethod
+    def _scan_thumbnails(cls, keyring: PhotoKeyring) -> Dict[str, List[int]]:
+        from app.db import get_db
+
+        stats: Dict[str, List[int]] = {
+            "current": [], "previous": [], "unknown_key": [], "v1": [], "plaintext": [], "unreadable": [],
+        }
+        rows = get_db().execute(
+            "SELECT id, thumbnail_enc FROM recognition_logs WHERE thumbnail_enc IS NOT NULL ORDER BY id"
+        ).fetchall()
+        for log_id, blob in rows:
+            blob = bytes(blob)
+            fmt = cls.format_of(blob)
+            if fmt == "plaintext":
+                stats["plaintext"].append(log_id)
+                continue
+            if fmt == "v2" and keyring.find(cls.key_id_of(blob)) is None:
+                stats["unknown_key"].append(log_id)
+                continue
+            try:
+                cls.decrypt_bytes(blob, keyring=keyring)
+            except ValueError:
+                stats["unreadable"].append(log_id)
+                continue
+            if fmt == "v1":
+                stats["v1"].append(log_id)
+            else:
+                stats["current" if cls.key_id_of(blob) == keyring.primary.key_id else "previous"].append(log_id)
+        return stats
+
+    @classmethod
+    def status(cls, keyring: Optional[PhotoKeyring] = None) -> Dict[str, Any]:
+        """Every encrypted store, by key, with each item decrypted to prove it is readable ([H14] #206).
+
+        ``unreadable`` counts items no configured key opens; ``outdated`` counts
+        items a ``photos reencrypt`` would move to the current key.
+        """
+        keyring = keyring or cls.get_keyring()
+        photo_stats = cls.scan(keyring)
+        photo_unreadable: List[str] = []
+        for bucket in ("current", "previous", "v1"):
+            for path in list(photo_stats[bucket]):
+                try:
+                    cls.read_image_file(path)
+                except (OSError, ValueError):
+                    photo_stats[bucket].remove(path)
+                    photo_unreadable.append(path)
+        photo_stats["unreadable"] = photo_unreadable
+        stores = {
+            "photos": {k: len(v) for k, v in photo_stats.items()},
+            "thumbnails": {k: len(v) for k, v in cls._scan_thumbnails(keyring).items()},
+            "embeddings": {k: len(v) for k, v in cls._scan_embeddings(keyring).items()},
+        }
+        unreadable = sum(s.get("unknown_key", 0) + s.get("unreadable", 0) for s in stores.values())
+        outdated = sum(s.get("previous", 0) + s.get("v1", 0) + s.get("plaintext", 0) for s in stores.values())
+        return {
+            "key_id": keyring.primary.key_id_hex,
+            "source": keyring.source,
+            "previous_key_ids": sorted(k.hex() for k in keyring.previous),
+            "stores": stores,
+            "unreadable": unreadable,
+            "outdated": outdated,
         }
 
     @classmethod
@@ -603,6 +801,16 @@ class ImageEncryptionService:
             raise EncryptionKeyError(
                 f"An earlier rotation did not finish ({previous_file} exists). "
                 "Run `flask --app run photos reencrypt` until it reports no failures, then rotate again."
+            )
+
+        # Rotating while something is already unreadable would bury the only key that
+        # might still open it under a second generation ([H14] #206).
+        preflight = cls.status(keyring)
+        if preflight["unreadable"]:
+            raise EncryptionKeyError(
+                f"{preflight['unreadable']} encrypted item(s) cannot be decrypted with the configured keys, "
+                "so the key was not rotated. Run `flask --app run keys status` and restore the missing key "
+                "(ENCRYPTION_KEY_PREVIOUS) first."
             )
 
         old_raw = _read_key_file(keyring.key_file)

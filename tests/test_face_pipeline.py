@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from app.db import get_db
+from app.services.embedding_crypto import is_encrypted as is_embedding_encrypted, open_embedding
 from app.services.face_detector import FaceDetector, ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import FaceRecognizer, get_face_recognizer
 
@@ -149,7 +150,9 @@ def test_recognize_api_registered_person_success(client, sample_face_bytes, app)
             "SELECT * FROM face_embeddings WHERE person_id = ?", (person_id,)
         ).fetchone()
         assert emb_row is not None
-        assert len(emb_row["embedding"]) == 128 * 4  # 128 float32 = 512 bytes
+        # Stored encrypted ([H9] #145); it decrypts to 128 float32 values.
+        assert is_embedding_encrypted(emb_row["embedding"])
+        assert open_embedding(emb_row["embedding"], person_id, emb_row["facial_image_id"]).shape == (1, 128)
         assert emb_row["model_name"] == "SFace"
 
     # 2. Probe with same face via base64 JSON
