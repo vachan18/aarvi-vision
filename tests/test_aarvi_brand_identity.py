@@ -78,7 +78,7 @@ def test_aarvi_config_and_health_endpoint(client):
 
 def test_aarvi_branding_in_base_template_and_dashboard(client):
     """Header, metadata, social cards and dashboard present AARVI and no IRIS branding."""
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/classic").get_data(as_text=True)
 
     assert "<title>AARVI Dashboard | Your vision companion</title>" in html
     assert 'class="brand-lockup__name brand__name">AARVI</span>' in html
@@ -91,7 +91,7 @@ def test_aarvi_branding_in_base_template_and_dashboard(client):
 
 def test_aarvi_header_mark_is_static_and_decorative(client):
     """The sidebar brand mark is hidden from assistive tech and has no looping animation hooks."""
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/classic").get_data(as_text=True)
     start = html.index('class="brand-lockup"')
     lockup = html[start:html.index("</a>", start)]
     # The visible text is the accessible name (WCAG 2.5.3 Label in Name); no aria-label overrides it.
@@ -105,7 +105,7 @@ def test_aarvi_header_mark_is_static_and_decorative(client):
 
 def test_aarvi_pwa_strings_use_product_name(client):
     """Install banner and offline page use the product name, not the legacy app name."""
-    assert "Install AARVI for offline, full-screen access." in client.get("/").get_data(as_text=True)
+    assert "Install AARVI for offline, full-screen access." in client.get("/classic").get_data(as_text=True)
     offline = client.get("/offline").get_data(as_text=True)
     assert "Offline &bull; AARVI" in offline
 
@@ -193,11 +193,11 @@ _OVERCLAIMS = (
 
 def test_user_facing_copy_makes_no_overclaims(client):
     """Pages and the onboarding tour describe privacy accurately for both local and hosted setups."""
-    pages = ("/", "/register", "/manage", "/history", "/analytics", "/offline", "/design-system")
+    pages = ("/classic", "/register", "/manage", "/history", "/analytics", "/offline", "/design-system")
     sources = {path: client.get(path).get_data(as_text=True) for path in pages}
     sources["onboarding.js"] = (STATIC_DIR / "js" / "onboarding.js").read_text(encoding="utf-8")
     for name, text in sources.items():
         for phrase in _OVERCLAIMS:
             assert phrase.lower() not in text.lower(), f"{name} still says {phrase!r}"
-    assert "never sent to a third-party service" in sources["/"]
+    assert "never sent to a third-party service" in sources["/classic"]
     assert "never sent to a third-party service" in sources["/register"]

@@ -31,7 +31,7 @@ def test_dashboard_contains_phase6_ui_elements(client):
 
 def test_base_template_footer_updated_to_phase6(client):
     """Base template includes accessible description."""
-    resp = client.get("/")
+    resp = client.get("/classic")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "Faces are processed by AARVI itself and never sent to a third-party service." in html

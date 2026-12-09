@@ -285,7 +285,7 @@ No webcam? Use **Recognize from photo** on Live Vision to run the same pipeline 
 
 | Page | URL |
 |---|---|
-| Dashboard (overview) | `/` |
+| Dashboard (overview) | `/classic` |
 | Live Vision (camera, recognition, voice) | `/live` |
 | Register a person | `/register` |
 | Manage people | `/manage` |
@@ -296,7 +296,7 @@ No webcam? Use **Recognize from photo** on Live Vision to run the same pipeline 
 | System health (diagnostics) | `/diagnostics` |
 | Design system reference | `/design-system` |
 
-**New interface (preview).** The React app is served at `/app/` and is being built page by page (epic #138). Pages that have not moved yet link to the pages above. Build it with `cd frontend && npm ci && npm run build`; until then `/app/` answers `503` and the pages above are unaffected.
+**New interface.** The React app is served at `/app/` and is being built page by page (epic #138). The site root `/` redirects to it (`302`, #201); the classic dashboard moved to `/classic`. Pages that have not moved yet link to the pages above. Build it with `cd frontend && npm ci && npm run build`; until then `/app/` answers `503`, `/` shows the classic dashboard instead of redirecting, and the pages above are unaffected.
 
 ### API
 

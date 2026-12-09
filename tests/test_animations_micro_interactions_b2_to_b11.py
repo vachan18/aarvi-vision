@@ -115,7 +115,7 @@ def test_b6_button_press_ripple_and_tactile_compression():
 
 def test_b7_toast_notification_slide_in_system(client):
     """[B7] #20: Verify toast container markup, styles, and centralized manager."""
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/classic").get_data(as_text=True)
     assert 'id="toast-container"' in html
     assert 'class="toast-container"' in html
     assert 'aria-live="polite"' in html

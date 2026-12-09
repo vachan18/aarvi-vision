@@ -1,12 +1,28 @@
 """HTML pages for Dashboard, Person Registration, and Profile Management."""
 
-from flask import Blueprint, Response, render_template, request
+import os
+
+from flask import Blueprint, Response, current_app, redirect, render_template, request
 
 pages_bp = Blueprint("pages", __name__)
 
 
 @pages_bp.get("/")
+def root():
+    """Send visitors to the React app at /app/ (#201) until the full cutover (#144).
+
+    302, not 301: browsers cache a 301 for good, and #144 changes what / serves.
+    Without a React build (a dev checkout before `npm run build`) / keeps the classic
+    dashboard rather than redirecting to the /app/ 503.
+    """
+    if os.path.isfile(os.path.join(current_app.config["FRONTEND_DIST_DIR"], "index.html")):
+        return redirect("/app/", code=302)
+    return dashboard()
+
+
+@pages_bp.get("/classic")
 def dashboard():
+    """The classic dashboard, kept reachable while the React app takes over / (#201)."""
     return render_template("dashboard.html", active="dashboard")
 
 

@@ -161,7 +161,7 @@
   });
 
   // Auto-launch on first visit to Dashboard
-  const isDashboard = window.location.pathname === '/' || window.location.pathname.endsWith('/index');
+  const isDashboard = ['/', '/classic'].includes(window.location.pathname) || window.location.pathname.endsWith('/index');
   const hasCompleted = localStorage.getItem(STORAGE_KEY) === 'true';
 
   if (isDashboard && !hasCompleted) {

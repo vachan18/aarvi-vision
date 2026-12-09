@@ -25,7 +25,7 @@ TEMPLATES_DIR = REPO_ROOT / "app" / "templates"
 def test_navigation_consistency_and_active_states(client):
     """All main views must render desktop and mobile navigation with consistent active states."""
     routes = [
-        ("/", "Dashboard"),
+        ("/classic", "Dashboard"),
         ("/live", "Live Vision"),
         ("/register", "Register person"),
         ("/manage", "Manage people"),
@@ -57,7 +57,7 @@ def test_navigation_consistency_and_active_states(client):
 def test_navigation_clear_page_titles(client):
     """Every view must provide a clear, descriptive document title and page heading."""
     routes = [
-        ("/", "AARVI Dashboard", None),
+        ("/classic", "AARVI Dashboard", None),
         ("/live", "Live Vision", "Live Vision"),
         ("/register", "Register Person", "Register a person"),
         ("/manage", "Manage People", "Manage people"),
@@ -108,7 +108,7 @@ def test_dashboard_operational_clarity_three_core_questions(client):
     assert 'id="mute-speech-btn"' in html
 
     # The dashboard links to Live Vision.
-    assert 'href="/live"' in client.get("/").get_data(as_text=True)
+    assert 'href="/live"' in client.get("/classic").get_data(as_text=True)
 
 
 def test_dashboard_neutral_expression_terminology_and_secondary_diagnostics(client):
@@ -241,7 +241,7 @@ def test_analytics_neutral_terminology_and_metric_descriptions(client):
 
 def test_strict_csp_and_no_inline_scripts_styles_on_all_views(client):
     """All refreshed views maintain zero inline style attributes and valid CSP nonces."""
-    paths = ("/", "/register", "/manage", "/history", "/analytics")
+    paths = ("/classic", "/register", "/manage", "/history", "/analytics")
     for path in paths:
         resp = client.get(path)
         assert resp.status_code == 200

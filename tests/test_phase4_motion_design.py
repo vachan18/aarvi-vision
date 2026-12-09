@@ -126,7 +126,7 @@ def test_phase4_prefers_reduced_motion_accessibility():
 
 def test_phase4_strict_csp_and_transition_safety(client):
     """Verify transitions.js and pages strictly obey CSP with no dangerous APIs."""
-    for path in ("/", "/register", "/manage", "/history", "/analytics"):
+    for path in ("/classic", "/register", "/manage", "/history", "/analytics"):
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)

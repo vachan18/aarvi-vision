@@ -279,7 +279,7 @@ def test_phase4_person_detail_dossier_test_audio(client):
 
 def test_phase4_strict_csp_and_accessibility_invariants(client):
     """Verify all refreshed views maintain strict CSP (no inline styles, nonced scripts) and ARIA attributes."""
-    for path in ("/", "/register", "/manage", "/history", "/diagnostics"):
+    for path in ("/classic", "/register", "/manage", "/history", "/diagnostics"):
         resp = client.get(path)
         assert resp.status_code == 200
         html = resp.get_data(as_text=True)

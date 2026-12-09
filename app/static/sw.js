@@ -1,9 +1,10 @@
 /**
  * sw.js - Service Worker for Progressive Web App (PWA) Offline & Install Support ([C11] Issue #36).
  */
-const CACHE_NAME = 'aarvi-cache-v4'; // v4: new AARVI logo and icons
+const CACHE_NAME = 'aarvi-cache-v5'; // v5: / redirects to /app/, classic dashboard at /classic (#201)
 const STATIC_ASSETS = [
-  '/',
+  // Not '/': it redirects to /app/ (#201), and a redirected response cannot serve a navigation.
+  '/classic',
   '/offline',
   '/static/css/styles.css',
   '/static/js/theme.js',

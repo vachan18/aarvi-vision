@@ -96,7 +96,7 @@ def test_health_head_allowed(client):
 # ---- Dashboard and pages --------------------------------------------------
 
 def test_dashboard_renders(client):
-    resp = client.get("/")
+    resp = client.get("/classic")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "<h1" in html and "AARVI" in html
@@ -121,7 +121,7 @@ def test_live_vision_has_camera_controls_and_status_region(client):
 
 
 def test_dashboard_navigation(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/classic").get_data(as_text=True)
     assert re.search(r'<nav[^>]*aria-label="Main"', html)
     for label in ("Dashboard", "Live Vision", "Register person", "Manage people"):
         assert label in html
@@ -245,7 +245,7 @@ def test_oversized_request_rejected(app):
 # ---- Privacy / security headers ------------------------------------------
 
 def test_security_headers_present(client):
-    h = client.get("/").headers
+    h = client.get("/classic").headers
     assert "script-src 'self'" in h["Content-Security-Policy"]
     assert "'wasm-unsafe-eval'" in h["Content-Security-Policy"]
     assert "worker-src 'self'" in h["Content-Security-Policy"]
@@ -257,7 +257,7 @@ def test_security_headers_present(client):
 
 
 def test_dynamic_responses_not_cached(client):
-    assert client.get("/").headers["Cache-Control"] == "no-store"
+    assert client.get("/classic").headers["Cache-Control"] == "no-store"
     assert client.get("/api/health").headers["Cache-Control"] == "no-store"
 
 

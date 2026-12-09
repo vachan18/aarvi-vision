@@ -147,9 +147,39 @@ def test_missing_build_returns_a_clear_503(tmp_path):
     assert resp.status_code == 503
     assert "npm run build" in resp.get_data(as_text=True)
     # The classic interface is unaffected.
-    assert client.get("/").status_code == 200
+    assert client.get("/classic").status_code == 200
 
 
 def test_classic_pages_and_api_are_unaffected(frontend_client):
-    assert frontend_client.get("/").status_code == 200
+    assert frontend_client.get("/classic").status_code == 200
     assert frontend_client.get("/api/health").get_json()["status"] == "ok"
+
+
+def test_root_redirects_to_the_react_app_when_built(frontend_client):
+    # 302, not 301: browsers cache a 301 for good, and the cutover (#144) changes / again.
+    resp = frontend_client.get("/")
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == "/app/"
+    assert frontend_client.get("/", follow_redirects=True).request.path == "/app/"
+
+
+def test_root_keeps_the_classic_dashboard_without_a_build(tmp_path):
+    # A dev checkout before `npm run build` must not redirect into the /app/ 503.
+    client = _make_app(tmp_path, tmp_path / "no-build-here").test_client()
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert 'id="dashboard-metrics"' in resp.get_data(as_text=True)
+
+
+def test_classic_dashboard_is_linked_from_the_classic_nav(frontend_client):
+    html = frontend_client.get("/classic").get_data(as_text=True)
+    assert 'href="/classic"' in html
+    assert 'aria-current="page"' in html
+
+
+def test_service_worker_does_not_precache_the_redirecting_root():
+    # A redirected response cannot serve a navigation, so the offline copy is /classic.
+    sw = (ROOT / "app" / "static" / "sw.js").read_text(encoding="utf-8")
+    assets = sw.split("STATIC_ASSETS = [", 1)[1].split("];", 1)[0]
+    assert "'/classic'" in assets
+    assert "'/'," not in assets

@@ -918,7 +918,7 @@
   // First visit to the dashboard only. Mark as seen up front so a reload
   // mid-intro never replays it.
   var path = window.location.pathname;
-  if ((path === '/' || path.endsWith('/index')) && storageGet() !== 'true') {
+  if ((path === '/' || path === '/classic' || path.endsWith('/index')) && storageGet() !== 'true') {
     storageSet();
     try { play(); } catch (e) { fail(e); }
   }

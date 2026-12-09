@@ -107,7 +107,7 @@ def test_phase5_modal_scrollability_and_positioning():
 def test_phase5_heading_hierarchy_across_all_routes(client):
     """Verify strict heading hierarchy (h1 -> h2 -> h3) without skipping levels across routes."""
     routes = [
-        "/",
+        "/classic",
         "/register",
         "/manage",
         "/history",
@@ -139,7 +139,7 @@ def test_phase5_heading_hierarchy_across_all_routes(client):
 
 def test_phase5_no_duplicate_ids_across_all_routes(client):
     """Verify no duplicate element IDs exist on any rendered page (WCAG SC 4.1.2)."""
-    routes = ["/", "/register", "/manage", "/history", "/analytics"]
+    routes = ["/classic", "/register", "/manage", "/history", "/analytics"]
 
     for route in routes:
         resp = client.get(route)
@@ -161,7 +161,7 @@ def test_phase5_no_duplicate_ids_across_all_routes(client):
 
 def test_phase5_form_input_labels_and_accessibility(client):
     """Verify all interactive form controls have accessible labels (WCAG SC 3.3.2)."""
-    routes = ["/", "/register", "/manage", "/history", "/analytics"]
+    routes = ["/classic", "/register", "/manage", "/history", "/analytics"]
 
     for route in routes:
         resp = client.get(route)
@@ -212,7 +212,7 @@ def test_phase5_form_input_labels_and_accessibility(client):
 
 def test_phase5_dialog_semantics_and_focus_traps(client):
     """Verify dialogs have valid ARIA roles and JS modules implement focus traps."""
-    routes = ["/", "/live", "/register", "/manage", "/history", "/analytics", "/accessibility"]
+    routes = ["/classic", "/live", "/register", "/manage", "/history", "/analytics", "/accessibility"]
     for route in routes:
         resp = client.get(route)
         soup = BeautifulSoup(resp.data.decode("utf-8"), "html.parser")
@@ -233,7 +233,7 @@ def test_phase5_dialog_semantics_and_focus_traps(client):
 
 def test_phase5_screen_reader_live_regions(client):
     """Verify live feedback regions use polite announcements and atomic updates."""
-    routes = ["/", "/register", "/manage", "/history", "/analytics"]
+    routes = ["/classic", "/register", "/manage", "/history", "/analytics"]
 
     for route in routes:
         resp = client.get(route)
@@ -271,7 +271,7 @@ def test_phase5_prefers_reduced_motion_and_forced_colors():
 
 def test_phase5_strict_csp_compliance(client):
     """Verify zero inline style attributes in rendered HTML and strict nonce scripts."""
-    routes = ["/", "/register", "/manage", "/history", "/analytics"]
+    routes = ["/classic", "/register", "/manage", "/history", "/analytics"]
 
     for route in routes:
         resp = client.get(route)

@@ -105,7 +105,7 @@ def test_c4_database_import_rejects_invalid_zip(client):
 
 
 def test_c5_keyboard_shortcuts_modal_markup(client):
-    resp = client.get("/")
+    resp = client.get("/classic")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="shortcuts-modal"' in html
@@ -293,7 +293,7 @@ def test_c11_pwa_manifest_and_offline(client):
     assert "You’re offline" in html
     assert 'id="offline-retry-btn"' in html
 
-    base_resp = client.get("/")
+    base_resp = client.get("/classic")
     assert 'id="pwa-install-banner"' in base_resp.get_data(as_text=True)
 
 
@@ -303,7 +303,7 @@ def test_c11_pwa_manifest_and_offline(client):
 
 
 def test_c12_onboarding_tutorial_markup(client):
-    resp = client.get("/")
+    resp = client.get("/classic")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="onboarding-modal"' in html
