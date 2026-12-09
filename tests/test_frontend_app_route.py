@@ -178,8 +178,9 @@ def test_classic_dashboard_is_linked_from_the_classic_nav(frontend_client):
 
 
 def test_service_worker_does_not_precache_the_redirecting_root():
-    # A redirected response cannot serve a navigation, so the offline copy is /classic.
+    # A redirected response cannot serve a navigation. Since #202 the only page
+    # precached is /offline (see tests/test_service_worker_202.py).
     sw = (ROOT / "app" / "static" / "sw.js").read_text(encoding="utf-8")
     assets = sw.split("STATIC_ASSETS = [", 1)[1].split("];", 1)[0]
-    assert "'/classic'" in assets
+    assert "'/offline'" in assets
     assert "'/'," not in assets

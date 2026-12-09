@@ -2,7 +2,15 @@
 
 import os
 
-from flask import Blueprint, Response, current_app, redirect, render_template, request
+from flask import (
+    Blueprint,
+    Response,
+    current_app,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+)
 
 pages_bp = Blueprint("pages", __name__)
 
@@ -88,6 +96,16 @@ def diagnostics():
 def analytics():
     """Analytics & Insights Dashboard view ([G1-G4] Issue #64)."""
     return render_template("analytics.html", active="analytics")
+
+
+@pages_bp.get("/sw.js")
+def service_worker():
+    """The PWA service worker, served from the root so its scope covers every page (#202).
+
+    At /static/sw.js its scope was /static/ and it never controlled a page. security.py
+    marks this path no-store, so browsers fetch a new worker on the next visit.
+    """
+    return send_from_directory(current_app.static_folder, "sw.js", mimetype="text/javascript")
 
 
 @pages_bp.get("/offline")
