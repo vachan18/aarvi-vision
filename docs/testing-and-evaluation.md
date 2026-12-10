@@ -118,18 +118,79 @@ Measurements were collected using high-resolution timers (`time.perf_counter()`)
 
 ## 4. Face Recognition Evaluation
 
-### 4.1 Evaluation Methodology
-- **Matching Metric:** Cosine similarity via `FaceRecognizerSF_FR_COSINE`.
-- **Threshold Policy:**
-  - $\text{Cosine Similarity} \ge 0.363$: **Recognized** (high-confidence identity match).
-  - $0.300 \le \text{Cosine Similarity} < 0.363$: **Uncertain** (boundary match, flagged for re-attempt).
-  - $\text{Cosine Similarity} < 0.300$: **Unknown** (no match found).
+Recognition decisions are made by one function, `classify` in `app/services/match_policy.py`. Live recognition and the evaluation harness both call it, so the rates below are those of the code that runs ([#91](https://github.com/vachan18/aarvi-vision/issues/91)).
 
-### 4.2 Measured Separation Characteristics
-- **Same Identity (Identical Reference):** Cosine score = **1.0000** (Perfect self-match).
-- **Random Orthogonal Face Vectors:** Cosine score = **0.0412** ($\ll 0.300$, cleanly rejected as Unknown).
-- **Opposing Vector Test:** Cosine score = **-1.0000** (Full rejection).
-- **False Match Risk Mitigation:** The two-stage threshold ($0.300$ and $0.363$) creates a 0.063 buffer zone that prevents borderline detections from being prematurely announced to visually impaired users as confirmed friends or family.
+### 4.1 Decision policy
+
+Every face is scored against **every** enrolled person (`GallerySnapshot.match`): per person, the better of the cosine similarity to their nearest photo and to the mean of their photos. Then:
+
+| Check | Setting | Default | If it fails |
+|---|---|---|---|
+| Best person's score reaches the threshold | `RECOGNITION_COSINE_THRESHOLD` | **0.51** | uncertain, or unknown below the lower bound |
+| Lower edge of the uncertain band | `RECOGNITION_UNCERTAIN_LOWER` | **0.40** | unknown |
+| Best person beats the runner-up by the margin (look-alikes, [#95](https://github.com/vachan18/aarvi-vision/issues/95)) | `RECOGNITION_MIN_MARGIN` | **0.05** | uncertain |
+| Face's shorter side is at least this many pixels | `RECOGNITION_MIN_FACE_PX` | **0** (off) | uncertain |
+
+An uncertain face's name is never shown or spoken. On live streams a name must also be **confirmed** on 2 of the last 3 frames of the same face, with no other person named in them (`RECOGNITION_CONFIRM_FRAMES` / `RECOGNITION_CONFIRM_WINDOW`, [#92](https://github.com/vachan18/aarvi-vision/issues/92)); only confirmed names are shown, spoken and written to the history.
+
+The previous defaults (0.363 and 0.30) were OpenCV Zoo's SFace threshold, tuned for comparing *two* photos. Matching against a whole gallery gives an unknown face one chance per enrolled person, and two chances (nearest photo and mean) per person, so the same threshold lets far more strangers through, as the measurements show.
+
+### 4.2 Protocol
+
+`scripts/eval/evaluate_recognition.py` (library: `app/services/recognition_eval.py`, tests: `tests/test_recognition_eval.py`):
+
+- **Data.** Labeled Faces in the Wild (LFW): 13,233 photos of 5,749 people, fetched by `scripts/eval/fetch_lfw.py` into `data/eval/` (git-ignored) and checked against a pinned SHA-256. YuNet found a face in all 13,233. An optional local set of consented, webcam-style photos (`data/eval/local/`) is evaluated the same way.
+- **Open set.** *G* people are enrolled with *k* photos each (k = 4 is what the register flow asks for; k = 1 is a single-photo enrolment). Their other photos, at most 10 per person, are **genuine** probes. Up to 3,000 photos of people who are *not* enrolled (at most 2 each) are **impostor** probes. Three random enrolments (seeds 0–2) are pooled.
+- **Rates.** Only `recognized` counts as naming someone.
+  - **FAR**: impostor probes named as anyone.
+  - **Misidentification**: genuine probes named as the wrong enrolled person.
+  - **FRR**: genuine probes not named as themselves (includes misidentification, uncertain and unknown).
+- **Selection rule.** The lowest threshold whose FAR and misidentification are both ≤ 0.1% with k = 4 and a 50-person gallery (a household and its regular visitors, with room to spare). FRR is the price, checked for the other gallery sizes. A lower uncertain bound is chosen so that few strangers are reported as "uncertain". The margin and face-size gates are adopted only if they do not cost FRR or if the harness shows a benefit.
+
+### 4.3 Results (2026-12-09, model `sface-2021dec-0ba9fbfa01b5270c`)
+
+| Photos per person (k) | Gallery | Genuine / impostor probes | Old defaults (0.363, no margin): FAR / misid / FRR | **New defaults**: FAR / misid / FRR |
+|---|---|---|---|---|
+| 4 | 10 | 148 / 9,000 | 3.00% / 0.00% / 0.00% | **0.01% / 0.00% / 1.35%** |
+| 4 | 50 | 704 / 9,000 | 13.43% / 0.14% / 1.14% | **0.07% / 0.00% / 1.85%** |
+| 4 | 200 | 2,873 / 9,000 | 43.51% / 0.31% / 0.77% | **0.23% / 0.03% / 1.46%** |
+| 1 | 10 | 81 / 9,000 | 0.93% / 0.00% / 1.23% | **0.00% / 0.00% / 6.17%** |
+| 1 | 50 | 409 / 9,000 | 4.76% / 0.00% / 5.13% | **0.01% / 0.00% / 12.71%** |
+| 1 | 200 | 1,703 / 9,000 | 15.94% / 0.70% / 3.05% | **0.11% / 0.06% / 10.86%** |
+
+Lowest threshold meeting FAR and misidentification ≤ 0.1%, k = 4: **0.44** (10 people), **0.51** (50), **0.57** (200). Equal error rates (k = 4): 0.01%, 1.44% and 1.13%.
+
+What this means:
+
+- With the old threshold, **13% of strangers were named as someone** in a 50-person gallery, and 43% in a 200-person one. The new threshold brings this to 0.07% and 0.23%.
+- **Enrol 4 photos.** With a single photo, about 1 in 8 genuine sightings is not named. The register flow's four poses keep that under 2%.
+- **Large galleries need a higher threshold.** Above about 100 people, set `RECOGNITION_COSINE_THRESHOLD` to 0.57.
+- **Uncertain band.** With 50 people (k = 4), a lower bound of 0.30 reported 66% of strangers as "uncertain"; 0.40 reports 3.8%, while 0.7% of genuine probes fall in the band.
+- **Margin.** LFW contains no look-alikes, so the 0.05 margin made no measurable difference to FAR or FRR here. It is kept, at no measured cost, for twins and siblings, which a family gallery is likely to contain.
+- **Face-size gate.** LFW faces are all large (about 100 px), so the gate could not be evaluated and stays off.
+
+Pair statistics: same-person cosine median 0.668 (1st percentile 0.143), different-people median 0.085 (99.9th percentile 0.357). The tracker joins two frames' faces only above 0.35 (`RECOGNITION_TRACK_COSINE`), about the 99.9th percentile for different people.
+
+### 4.4 Multi-frame confirmation
+
+`simulate_tracks` builds tracks of *M* frames drawn from one person's probes and votes them with the production `vote`. Impostors have one or two photos, so their tracks repeat the same frame: the pessimistic case, because a repeated error is not voted away. Per track, new defaults:
+
+| k | Gallery | 1 of 1 (no voting): FAR / FRR | **2 of 3**: FAR / FRR | 2 of 2: FAR / FRR |
+|---|---|---|---|---|
+| 4 | 10 | 0.03% / 0.73% | **0.03% / 0.27%** | 0.01% / 1.54% |
+| 4 | 50 | 0.04% / 1.67% | **0.04% / 1.34%** | 0.02% / 2.75% |
+| 4 | 200 | 0.24% / 1.17% | **0.24% / 0.86%** | 0.20% / 2.11% |
+
+2 of 3 is the default: it never raises FAR and it lowers FRR, because one bad frame no longer loses the name. Its main value is against the *random* single-frame errors of a live camera (motion blur, a turned head), which independent photo draws understate. Confirmed names cost one extra frame (about 1.2 s) before the first announcement.
+
+### 4.5 Reproduce
+
+```sh
+python scripts/eval/fetch_lfw.py
+python scripts/eval/evaluate_recognition.py --lfw data/eval/lfw [--local data/eval/local]
+```
+
+The report (`report.md`, `report.json`) is written to `data/eval/reports/<UTC time>/`. Never commit anything under `data/`.
 
 ---
 
@@ -138,13 +199,18 @@ Measurements were collected using high-resolution timers (`time.perf_counter()`)
 ### 5.1 Model Specifications
 - **Architecture:** MobileFaceNet (Progressive Teacher framework, Jiang et al., 2021).
 - **Training Baseline:** Trained on RAF-DB (Real-world Affective Faces Database) with an 88.27% benchmark accuracy on static images.
-- **Classes:** 7 basic universal facial emotion categories (`angry`, `disgust`, `fearful`, `happy`, `neutral`, `sad`, `surprised`).
+- **Classes:** the model outputs 7 categories (`angry`, `disgust`, `fearful`, `happy`, `neutral`, `sad`, `surprised`). AARVI reports 6: `disgust` is never reported ([#70](https://github.com/vachan18/aarvi-vision/issues/70)). It is rare in everyday scenes, easily confused with anger in poor light, and an unkind thing to announce about someone by mistake. A face whose top class is disgust gets the best remaining class with its own, unboosted probability, so it is usually reported as uncertain.
 
 ### 5.2 Confidence Calibration & Uncertainty Handling
 - Logits are passed through a numerical Softmax function ($P(c) = \frac{e^{z_c}}{\sum_k e^{z_k}}$).
-- The sum of probabilities equals $1.0000 \pm 0.001$.
+- The reported probabilities are the 7-class ones without `disgust`, not renormalised, so they sum to at most 1.
 - Any prediction whose top class confidence is $< 0.45$ is categorized as `"uncertain"`.
 - Any face crop smaller than $24 \times 24$ pixels is flagged as `"unusable"` without classification.
+- On live streams only an expression that is the majority of the last 3 frames of a face (`expression.stable_label`) is spoken, so a flickering estimate stays silent.
+
+### 5.3 Accuracy on webcam faces: not measured yet
+
+There is no labelled, consented set of webcam faces yet, so the RAF-DB figure above has not been confirmed for AARVI's conditions, and `FER_CONFIDENCE_THRESHOLD` (0.45) and `FER_MIN_FACE_SIZE` (24) have not been retuned. `scripts/eval/evaluate_expressions.py` measures per-class recall, the confusion matrix and, for several confidence thresholds, how often an expression would be spoken and how often it would be right, from `data/eval/local_expr/<label>/*.jpg`. Run it once such a set exists and record the results here.
 
 ---
 
@@ -163,6 +229,7 @@ Measurements were collected using high-resolution timers (`time.perf_counter()`)
 
 ## 7. Known Limitations and Pending Evaluations
 
-1. **Academic Dataset Benchmark Validation:** Full cross-dataset validation across extensive public benchmarks (e.g., LFW, CASIA-WebFace, AffectNet) requires gigabyte-scale licensed datasets and is marked as an extended academic research evaluation beyond the scope of this self-contained local prototype.
+1. **Benchmark data is not webcam data.** Recognition was calibrated on LFW (§4): press photos of public figures, mostly frontal, well lit and large. Webcam frames are smaller, blurrier and at harder angles, so real FRR will be higher than measured. Collect a local consented set (`data/eval/local/`) and re-run the harness before trusting the numbers for a deployment. LFW is a research dataset (Huang et al., *Labeled Faces in the Wild*, UMass Amherst, 2007); it is downloaded for local evaluation only and never redistributed.
 2. **Dynamic Lighting & Extreme Angles:** Faces turned beyond 45 degrees or in extreme low light (< 20 lux) may drop detection confidence below the YuNet threshold (0.6), which is reported honestly as "No faces detected" rather than misclassifying.
-3. **Single Identity Gallery:** Multi-image gallery averaging per identity (e.g., 3-5 reference photos per person) is a documented future improvement that would increase angular tolerance.
+3. **Look-alikes and small faces untested.** LFW has neither twins nor small faces, so the look-alike margin and the face-size gate (§4.1) could not be measured.
+4. **Expression accuracy unmeasured** on webcam faces (§5.3).

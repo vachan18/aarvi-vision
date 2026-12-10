@@ -101,7 +101,8 @@ graph TD
   - Implements OpenCV Zoo SFace (`cv2.FaceRecognizerSF`) in ONNX format (`face_recognition_sface_2021dec.onnx`).
   - Aligns face crops using the 5 detected landmarks (`alignCrop`) and extracts 128-dimensional L2-normalized float32 feature embeddings (`feature`).
   - Computes cosine similarity between two embeddings (`compute_similarity`). Live matching uses the identity gallery below.
-  - Threshold rule: $\ge 0.363$ &rarr; Recognized, $0.300 \dots 0.363$ &rarr; Uncertain, $< 0.300$ &rarr; Unknown.
+  - Decision rule (`app/services/match_policy.py`, defaults calibrated in [testing-and-evaluation.md](testing-and-evaluation.md) §4): $\ge 0.51$ and at least $0.05$ ahead of the runner-up person &rarr; Recognized; $0.40 \dots 0.51$, or a look-alike tie &rarr; Uncertain; $< 0.40$ &rarr; Unknown.
+  - On live streams (`stream_id`), `app/services/face_track_service.py` follows each face across frames and confirms a name on 2 of the last 3 frames ([#92](https://github.com/vachan18/aarvi-vision/issues/92)); only confirmed names are shown, spoken and logged.
 - **Facial Expression Classifier (`app/services/expressions.py`):**
   - Implements OpenCV Zoo MobileFaceNet (`cv2.dnn.readNetFromONNX`) in ONNX format (`facial_expression_recognition_mobilefacenet_2022july.onnx`).
   - Performs 5-point landmark similarity affine warping to standard $112 \times 112$ anchor coordinates (`cv2.estimateAffinePartial2D`).
@@ -251,7 +252,7 @@ erDiagram
    - Responds with `faces_count: 0` without raising an error. The client announces "No faces detected in view" once upon scene departure.
 4. **Poor Quality / Small Face Crops (< 24px):**
    - Flagged with status `"unusable"`, bypassing expression inference to avoid hallucinated predictions.
-5. **Low Identity Confidence (0.300 to 0.363):**
+5. **Low Identity Confidence (0.40 to 0.51, or a look-alike tie):**
    - Categorized as `"uncertain"`. The voice synthesis communicates "Person not identified with confidence. Please try again" rather than falsely guessing an identity.
 6. **Network Request Aborts & Tab Unload:**
    - When continuous recognition is stopped or the tab unloads, `activeAbortController.abort()` cleanly cancels in-flight fetches, and `window.speechSynthesis.cancel()` immediately halts queued speech.

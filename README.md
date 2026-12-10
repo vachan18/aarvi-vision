@@ -71,12 +71,14 @@ Every feature below is implemented in this repository.
 ### Recognition and voice
 
 - **Face detection** with the YuNet model, including several faces in one frame.
-- **Familiar-person recognition:** SFace embeddings matched by cosine similarity against registered people (centroid plus nearest stored example).
+- **Familiar-person recognition:** SFace embeddings matched by cosine similarity against every registered person (centroid plus nearest stored example). The thresholds were calibrated for this whole-gallery matching on a public benchmark; the measured error rates are in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) §4.
+- **Look-alike protection:** a face that two registered people fit almost equally well is reported as uncertain, never named ([#95](https://github.com/vachan18/aarvi-vision/issues/95)).
+- **Multi-frame confirmation:** in continuous mode a name is shown, spoken and logged only after 2 of the last 3 frames of the same face agree, so one bad frame cannot announce the wrong person ([#92](https://github.com/vachan18/aarvi-vision/issues/92)).
 - **Unknown-person detection:** faces below the match threshold are announced as not recognized, and faces in the uncertain band prompt the user to try again with a clearer view.
 - **Voice announcements** through the browser's speech synthesis, for example *"Recognized Alice."* or *"Detected 2 people: Recognized Alice, 1 person not recognized."* You can mute, change the speed (0.8×–1.2×), set the repeat cooldown (4/6/10 s) and replay the last announcement. Repeats are suppressed during the cooldown.
 - **Audio cues:** different Web Audio chimes for a match and for an unknown visitor.
 - **Single-shot or continuous recognition** (one frame every 1.2 s), and a test-photo upload when no webcam is available.
-- **Estimated facial expression** (7 classes, MobileFaceNet), presented as a probabilistic visual cue.
+- **Estimated facial expression** (MobileFaceNet; angry, fearful, happy, neutral, sad, surprised; "disgust" is never reported, [#70](https://github.com/vachan18/aarvi-vision/issues/70)), presented as a probabilistic visual cue. In continuous mode only an expression held over several frames is spoken.
 - **Optional eye-blink counting**, run entirely in the browser and kept in memory only.
 
 ### Person registration and management
@@ -129,9 +131,9 @@ AARVI is a single Flask application. The browser captures camera frames and spea
 │ Flask app (app/)                                          │
 │  YuNet detector ─► face box + 5 landmarks                 │
 │     ├─► SFace embedding (128-d) ─► cosine match vs SQLite │
-│     │     ≥ 0.363 recognised · 0.30–0.363 uncertain       │
-│     │     < 0.30 unknown                                  │
-│     └─► MobileFaceNet expression (7 classes)              │
+│     │     ≥ 0.51 recognised · 0.40–0.51 uncertain         │
+│     │     < 0.40 unknown · live: 2 of 3 frames confirm    │
+│     └─► MobileFaceNet expression (6 reported classes)     │
 │  Services: people, history, analytics, backup,            │
 │  encryption, retention, migrations, rate limiting         │
 └───────────────┬───────────────────────────────────────────┘
@@ -227,8 +229,12 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `FLASK_DEBUG` | `0` | `1` enables the debugger and auto-reload (development only). |
 | `DATA_DIR`, `DATABASE_PATH`, `UPLOAD_DIR` | `data/`, `data/app.db`, `data/faces` | Where data is stored. |
 | `MODELS_DIR` (+ `YUNET_MODEL_PATH`, `SFACE_MODEL_PATH`, `FER_MODEL_PATH`) | `models/` | Model locations. |
-| `RECOGNITION_COSINE_THRESHOLD` | `0.363` | Minimum similarity to call a match. |
-| `RECOGNITION_UNCERTAIN_LOWER` | `0.30` | Lower edge of the "uncertain" band. |
+| `RECOGNITION_COSINE_THRESHOLD` | `0.51` | Minimum similarity to name someone. Calibrated in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) §4: raise it for galleries much larger than 50 people. |
+| `RECOGNITION_UNCERTAIN_LOWER` | `0.40` | Lower edge of the "uncertain" band. |
+| `RECOGNITION_MIN_MARGIN` | `0.05` | How far the best person must beat the runner-up; closer is "uncertain" (look-alikes). |
+| `RECOGNITION_MIN_FACE_PX` | `0` (off) | Faces smaller than this (shorter side, px) are never named. |
+| `RECOGNITION_CONFIRM_FRAMES` / `RECOGNITION_CONFIRM_WINDOW` | `2` / `3` | Live mode confirms a name when it fills this many of the last frames of one face. |
+| `RECOGNITION_TRACK_TTL_SECONDS` / `RECOGNITION_TRACK_COSINE` | `5` / `0.35` | How long an unseen face's track lives, and how alike two frames' faces must be to share a track. |
 | `YUNET_SCORE_THRESHOLD` / `YUNET_NMS_THRESHOLD` | `0.6` / `0.3` | Face detector sensitivity. |
 | `FER_CONFIDENCE_THRESHOLD` / `FER_MIN_FACE_SIZE` | `0.45` / `24` | Expression confidence and minimum face size (px). |
 | `RECOGNITION_LOG_ENABLED` / `RECOGNITION_LOG_DEBOUNCE_SECONDS` | `1` / `60` | History logging and repeat suppression. |
@@ -305,7 +311,7 @@ All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it a
 | Area | Endpoints |
 |---|---|
 | Health | `GET /health` |
-| Recognition | `POST /recognize` |
+| Recognition | `POST /recognize` (send the same `stream_id` with every frame of a live session to get multi-frame `confirmation`; see below) |
 | People | `GET, POST /persons` · `GET, PUT, DELETE /persons/<id>` · `GET, POST /persons/<id>/image` · `GET, POST /persons/<id>/images` · `GET, DELETE /persons/<id>/images/<image_id>` · `GET /persons/<id>/consent` · `POST /persons/<id>/consent/withdraw` |
 | Batch enrollment | `POST /persons/batch` (alias `POST /people/batch`) |
 | Unknown-face suggestions | `GET /suggestions/unknown` · `POST /suggestions/unknown/<cluster_id>/enroll` · `POST /suggestions/unknown/<cluster_id>/dismiss` · `POST /suggestions/unknown/clear` |
@@ -316,6 +322,14 @@ All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it a
 | Data retention | `POST /retention/purge` |
 | Auth | `GET /auth/verify` · `POST /auth/login` · `POST /auth/logout` · `POST /auth/key` · `POST /auth/key/logout` · `GET /auth/status` |
 | Live events | `GET /events` (Server-Sent Events) |
+
+**`POST /api/recognize`** takes `{"image": "<data URL>", "stream_id": "<optional>"}` (or multipart `image` and `stream_id`). `stream_id` is 8–64 of `A-Za-z0-9_-`, chosen by the client once per live session. Each face in the answer has:
+
+- `status`, `person_id`, `name`, `similarity`: **this frame's** decision (`recognized`, `uncertain` or `unknown`).
+- `confirmation`: `{state, person_id, name, frames_agreeing, frames_required}`, the **stable** identity. `state` is `confirmed`, `pending` (this face matched someone, not yet on enough frames) or `none`. Without `stream_id` a recognized face is confirmed from its one frame. Show, speak and log only confirmed names.
+- `track_id` (live streams), and `expression.stable_label`: the expression held over recent frames, or `null`.
+
+The answer also carries `match_threshold`, the server's cutoff, so clients never hard-code it.
 
 `GET /api/health` returns `"product": "AARVI"`, the tagline and the version. Its `"app"` field keeps the legacy value `"AI Person Recognition"` so existing monitors keep working.
 
@@ -389,7 +403,8 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 
 - **WebSocket streaming is not active:** the WebSocket server is never started, so the dashboard uses HTTP `POST /api/recognize` ([#88](https://github.com/vachan18/aarvi-vision/issues/88)).
 - **Single process:** rate limits, the frame queue and caches are in memory, so run one Gunicorn worker. Sign-in sessions are not a reason: they already work across workers (#80).
-- **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle ([#70](https://github.com/vachan18/aarvi-vision/issues/70)).
+- **Expression labels** come from a model trained on RAF-DB and can be wrong in poor lighting or at an angle. Their accuracy on webcam faces has not been measured yet: `scripts/eval/evaluate_expressions.py` does it once a labelled, consented set exists ([#70](https://github.com/vachan18/aarvi-vision/issues/70)).
+- **Recognition error rates** were measured on LFW (public photos), not on webcam frames; see [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) §4 and §7.
 - **Blink thresholds are heuristics** and have not been evaluated on representative webcam video.
 
 ## 12. Deployment
@@ -471,7 +486,7 @@ Planned work, tracked on the [project board](https://github.com/users/vachan18/p
 | Theme | Planned work |
 |---|---|
 | **Assistive experience** ([#97](https://github.com/vachan18/aarvi-vision/issues/97)) | Announce arrivals and departures instead of repeating names; spatial audio cues; spoken camera-framing guidance; a one-tap, phone-first Simple Mode. |
-| **Recognition trust** ([#91](https://github.com/vachan18/aarvi-vision/issues/91)) | Multi-frame smoothing before announcing; enrolment photo quality feedback; liveness checks; per-person thresholds; a spike on fully in-browser inference. |
+| **Recognition trust** ([#91](https://github.com/vachan18/aarvi-vision/issues/91)) | Enrolment photo quality feedback; liveness checks; per-person thresholds and a "why this match?" view; a spike on fully in-browser inference. |
 | **Privacy and security** ([#74](https://github.com/vachan18/aarvi-vision/issues/74)) | Open threats are listed in [docs/threat-model.md](docs/threat-model.md). |
 | **Reliability and performance** ([#83](https://github.com/vachan18/aarvi-vision/issues/83)) | Faster in-memory identity gallery, binary frame upload, thread-safe singletons, removal of the unused WebSocket pipeline. |
 | **Frontend and quality** ([#104](https://github.com/vachan18/aarvi-vision/issues/104), [#108](https://github.com/vachan18/aarvi-vision/issues/108)) | One consolidated design system, modular JavaScript, end-to-end and automated accessibility tests, coverage and performance budgets. |
