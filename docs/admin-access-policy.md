@@ -16,7 +16,8 @@ Under `/api/*`:
 
 1. **Every route that changes state** requires an admin session. That means any route accepting a method other than `GET`, `HEAD` or `OPTIONS`.
 2. **Every bulk export** requires an admin session, even though it is a `GET`.
-3. The only exceptions are the endpoints that must work without a session:
+3. **Every read that returns names, face photos, consent records or recognition history** requires an admin session ([I6] #211). The API key alone opens the API (live recognition, aggregate counts, health), not biometric data. Reads that only return counts (`/api/history/stats`, `/api/analytics/metrics`) stay open to API-key holders.
+4. The only exceptions are the endpoints that must work without a session:
 
 | Endpoint | Why it is exempt |
 |---|---|
@@ -39,6 +40,7 @@ Without a session, a protected endpoint returns `403`:
 | People | `POST /api/persons`, `PUT/DELETE /api/persons/<id>`, `POST /api/persons/<id>/image(s)`, `DELETE /api/persons/<id>/images/<id>`, `POST /api/persons/batch` (also `/api/people/batch`) |
 | Backup | `GET /api/database/export`, `POST /api/database/import` |
 | History | `DELETE /api/history`, `DELETE /api/history/<id>`, `GET /api/history/export` |
+| Biometric reads ([I6] #211) | `GET /api/persons`, `GET /api/persons/<id>`, `GET /api/persons/<id>/image`, `GET /api/persons/<id>/images`, `GET /api/persons/<id>/images/<id>`, `GET /api/persons/<id>/consent`, `GET /api/history`, `GET /api/history/<id>`, `GET /api/history/<id>/thumbnail`, `GET /api/analytics/presence` |
 | Analytics | `GET /api/analytics/presence/export` |
 | Unknown faces | `GET /api/suggestions/unknown` (it returns face crops of people who have not consented, [N1] #116), `POST /api/suggestions/unknown/<id>/enroll` (also requires `consent: true`, [H12] #162), `.../dismiss`, `POST /api/suggestions/unknown/clear` |
 | Maintenance | `POST /api/diagnostics/recompute`, `/reindex-embeddings`, `/clear-cache`, `POST /api/retention/purge`, `GET/POST /api/benchmark` |
@@ -129,10 +131,10 @@ Records go to stdout with the other logs, so keep them in an access-controlled l
 `tests/test_admin_route_policy.py` walks `app.url_map` and fails if any route breaks the rule. When you add a route:
 
 - If it changes state, decorate it with `@admin_required`, placed directly under the route decorator and above any `@rate_limit`.
-- If it is a bulk-export `GET`, or returns biometric data of people who have not consented, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
+- If it is a bulk-export `GET`, or returns names, photos, consent records or history, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
 - If it genuinely must stay open, decorate it with `@admin_exempt` **and** add it to `ADMIN_EXEMPT_ENDPOINTS`. Both are required, so the exemption is a reviewed decision.
 - Call it from the frontend with `AdminAuth.fetch(...)` rather than `fetch(...)`. For a download link, add the `data-admin-download` attribute.
 
 ## Not covered yet
 
-Single-record reads stay open: `GET /api/persons/<id>/image(s)`, `GET /api/history`, `GET /api/history/<id>/thumbnail`, `GET /api/analytics/presence` and `GET /api/events`. Whether reads also need protection is tracked under epic #74.
+Reads of people, photos, consent, history, thumbnails and presence need admin since [I6] #211. What stays on the API key alone: `POST /api/recognize` (a kiosk must recognise without a carer signed in), `GET /api/events` (live events carry person ids, never names), and aggregate counts such as `GET /api/history/stats`.

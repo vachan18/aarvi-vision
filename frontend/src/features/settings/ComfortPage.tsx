@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircleIcon, PlayIcon } from '@phosphor-icons/react';
 import { useId, useState, type ReactNode } from 'react';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { usePreferences } from '@/app/providers/PreferencesProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -77,9 +78,12 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 }
 
 function Preview({ onPlay }: { onPlay: (name: string) => void }) {
+  // Names are admin-only ([I6] #211): signed out, the preview uses "Your visitor".
+  const { canSeeAdminData } = useAuth();
   const people = useQuery({
     queryKey: peopleKeys.list(''),
     queryFn: ({ signal }) => peopleApi.list('', signal),
+    enabled: canSeeAdminData,
   });
   const person = people.data?.persons[0];
   const signature = useSignature(person?.id ?? 1);

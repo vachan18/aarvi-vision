@@ -24,3 +24,21 @@ frontend/playwright-report
 !.env.example
 *.pem
 *.key
+# Local tooling, caches and environments never belong in the image ([I6] #211)
+.venv/
+venv/
+.coverage
+coverage.json
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+.claude/
+.code-review-graph/
+.gstack/
+.vscode/
+.idea/
+graphify-out/
+data/eval/
+data/*.db
+data/.restore-*
+data/.faces-*

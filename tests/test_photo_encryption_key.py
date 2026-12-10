@@ -18,7 +18,7 @@ from app.services.backup_service import BackupService
 from app.services.image_encryption_service import (
     KEY_FILE_NAME,
     MAGIC_HEADER_V1,
-    MAGIC_HEADER_V2,
+    MAGIC_HEADER_V3,
     PREVIOUS_KEY_FILE_NAME,
     EncryptionKeyError,
     ImageEncryptionService,
@@ -71,7 +71,7 @@ def test_photos_survive_restart_with_no_env_vars(tmp_path, face_jpeg):
     first = make_app(data_dir)
     pid, path = enroll(first, face_jpeg)
     with open(path, "rb") as f:
-        assert f.read().startswith(MAGIC_HEADER_V2)
+        assert f.read().startswith(MAGIC_HEADER_V3)
 
     restarted = make_app(data_dir)  # new random SECRET_KEY, same DATA_DIR
     resp = restarted.test_client().get(f"/api/persons/{pid}/image")
@@ -121,13 +121,19 @@ def test_switching_from_key_file_to_env_key_keeps_photos_readable(tmp_path, face
 def test_production_without_encryption_key_fails_fast(tmp_path):
     passcode_hash = generate_password_hash("prod-admin-passcode")
     with pytest.raises(InsecureConfigError, match="ENCRYPTION_KEY is not set"):
-        make_app(tmp_path / "data", APP_ENV="production", ADMIN_PASSCODE=passcode_hash)
+        make_app(
+            tmp_path / "data",
+            APP_ENV="production",
+            ADMIN_PASSCODE=passcode_hash,
+            API_KEY=secrets.token_urlsafe(32),
+        )
     assert not (tmp_path / "data" / KEY_FILE_NAME).exists()
     make_app(
         tmp_path / "data",
         APP_ENV="production",
         ADMIN_PASSCODE=passcode_hash,
         ENCRYPTION_KEY=secrets.token_urlsafe(32),
+        API_KEY=secrets.token_urlsafe(32),
     )
 
 
@@ -168,7 +174,7 @@ def test_v1_files_readable_then_migrated_to_v2(tmp_path, face_jpeg):
     assert result.exit_code == 0, result.output
     assert "Re-encrypted 1 photo" in result.output
     with open(path, "rb") as f:
-        assert f.read().startswith(MAGIC_HEADER_V2)
+        assert f.read().startswith(MAGIC_HEADER_V3)
 
     # Once migrated, the old session secret is no longer needed.
     later = make_app(data_dir, SECRET_KEY="something-else")
@@ -212,7 +218,7 @@ def test_backup_restores_on_another_instance_with_same_key(tmp_path, face_jpeg):
     instance_b = make_app(tmp_path / "b", ENCRYPTION_KEY="shared-photo-key")
     with instance_b.app_context():
         result = BackupService.import_backup(archive.getvalue())
-    assert "warning" not in result
+    assert "different key" not in result.get("warning", "")
     assert instance_b.test_client().get(f"/api/persons/{pid}/image").data == face_jpeg
 
 

@@ -87,19 +87,18 @@ export function LiveVisionPage() {
   const cameraOn = camera.status === 'on';
   const blink = useEyeBlink(videoRef, cameraOn, blinkEnabled);
 
-  // Suggestions carry face crops of people who never consented, so the server
-  // returns them to admins only (#116). Kiosk users never poll or see a prompt.
-  const { status: authStatus } = useAuth();
-  const canReviewSuggestions =
-    authStatus !== undefined && (authStatus.is_admin || !authStatus.admin_protection_enabled);
+  // Suggestions (face crops of people who never consented, #116), names, face photos
+  // and history ([I6] #211) are admin-only on the server. Kiosk users never poll for
+  // them or see a passcode prompt: the cards just show no face and no "earlier today".
+  const { canSeeAdminData } = useAuth();
   const suggestions = useQuery({
     queryKey: ['suggestions', 'unknown'],
     queryFn: ({ signal }) => recognitionApi.suggestions(signal),
-    enabled: canReviewSuggestions,
+    enabled: canSeeAdminData,
     staleTime: SUGGESTION_CHECK_GAP_MS,
     refetchOnWindowFocus: false,
   });
-  const topSuggestion = canReviewSuggestions ? suggestions.data?.suggestions[0] : undefined;
+  const topSuggestion = canSeeAdminData ? suggestions.data?.suggestions[0] : undefined;
 
   const playChimes = useCallback((outcome: ScanOutcome) => {
     chimes.current ??= new ChimePlayer();
@@ -156,12 +155,12 @@ export function LiveVisionPage() {
       }
 
       // Check for a recurring unknown visitor at most every 5 seconds.
-      if (canReviewSuggestions && Date.now() - lastSuggestionCheck.current >= SUGGESTION_CHECK_GAP_MS) {
+      if (canSeeAdminData && Date.now() - lastSuggestionCheck.current >= SUGGESTION_CHECK_GAP_MS) {
         lastSuggestionCheck.current = Date.now();
         void suggestions.refetch();
       }
     },
-    [autoSnapshot, canReviewSuggestions, playChimes, reducedMotion, suggestions, voice],
+    [autoSnapshot, canSeeAdminData, playChimes, reducedMotion, suggestions, voice],
   );
 
   const captureFrame = useCallback((): Frame | null => {
@@ -234,6 +233,7 @@ export function LiveVisionPage() {
   const people = useQuery({
     queryKey: peopleKeys.list(''),
     queryFn: ({ signal }) => peopleApi.list('', signal),
+    enabled: canSeeAdminData,
   });
   const imageFor = useCallback(
     (personId: number) => people.data?.persons.find((p) => p.id === personId)?.image_url ?? null,
@@ -243,6 +243,7 @@ export function LiveVisionPage() {
   const earlier = useQuery({
     queryKey: activityKeys.history({ start: today, limit: 50 }),
     queryFn: ({ signal }) => activityApi.history({ start: today, limit: 50 }, signal),
+    enabled: canSeeAdminData,
     refetchInterval: 60_000,
   });
   // The latest sighting of each known person today, newest first.

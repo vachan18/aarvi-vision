@@ -3,19 +3,25 @@ services:
     # Kept from before the AARVI rename (repo is now aarvi-vision): changing the service
     # name can make Render create a new service with a new URL instead of updating this one.
     name: ai-person-recognition
-    env: python
-    # Free plan: no persistent disk, so the filesystem (database, photos, history) is
-    # wiped on every deploy and restart (#185). Export a backup before redeploying.
+    # The live service runs the Docker image: it builds the React app, verifies the
+    # model hashes and runs gunicorn with gunicorn.conf.py ([I6] #211).
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # Free plan: no persistent disk, so the filesystem (database, photos, history,
+    # erasure ledger) is wiped on every deploy and restart (#185, kept by the owner's
+    # decision in #188). Export a backup and the erasure ledger before redeploying.
+    # This is NOT production-ready storage for biometric data: see docs/deployment.md.
     plan: free
-    buildCommand: "pip install -r requirements.txt && python scripts/download_models.py"
-    startCommand: "gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app"
+    healthCheckPath: /api/health/ready
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.15.2
+      # Tells the app its storage is ephemeral, so it warns on every start.
+      - key: PERSISTENT_STORAGE
+        value: "false"
       - key: FLASK_DEBUG
         value: "0"
-      # Production mode refuses to start without the three secrets below ([H4] #78).
-      # sync: false makes Render ask for each value; set them in the dashboard.
+      # Production mode refuses to start without the four secrets below ([H4] #78,
+      # [I6] #211). sync: false makes Render ask for each value; set them in the
+      # dashboard (env group aarvi-production).
       - key: APP_ENV
         value: production
       - key: SECRET_KEY
@@ -23,6 +29,8 @@ services:
       - key: ENCRYPTION_KEY
         sync: false
       - key: ADMIN_PASSCODE
+        sync: false
+      - key: API_KEY
         sync: false
       # Proxy hops that append to X-Forwarded-For ([H5] #79). Render requests pass
       # Cloudflare (appends the client IP) then Render's proxy (appends the

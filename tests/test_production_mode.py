@@ -37,6 +37,7 @@ def prod_config(tmp_path, **overrides):
         "SECRET_KEY": secrets.token_hex(32),
         "ENCRYPTION_KEY": secrets.token_urlsafe(32),
         "ADMIN_PASSCODE": generate_password_hash(PASSCODE),
+        "API_KEY": secrets.token_urlsafe(32),
     }
     attrs.update(overrides)
     return make_config(tmp_path, **attrs)
@@ -84,11 +85,17 @@ def test_production_with_nothing_set_names_every_missing_secret(tmp_path):
         SECRET_KEY=None,
         ENCRYPTION_KEY=None,
         ADMIN_PASSCODE=None,
+        API_KEY=None,
     )
     with pytest.raises(InsecureConfigError) as exc:
         create_app(cfg)
     message = str(exc.value)
-    for name in ("SECRET_KEY is not set", "ENCRYPTION_KEY is not set", "ADMIN_PASSCODE is not set"):
+    for name in (
+        "SECRET_KEY is not set",
+        "ENCRYPTION_KEY is not set",
+        "ADMIN_PASSCODE is not set",
+        "API_KEY is not set",
+    ):
         assert name in message
     assert "HOST='0.0.0.0' is not a loopback address" in message
     # Refused before any data directory, database or key file is created.
@@ -101,6 +108,8 @@ def test_production_with_nothing_set_names_every_missing_secret(tmp_path):
         ({"SECRET_KEY": "short-secret"}, "SECRET_KEY is shorter than 32 characters"),
         ({"ENCRYPTION_KEY": "short-key"}, "ENCRYPTION_KEY is shorter than 32 characters"),
         ({"ADMIN_PASSCODE": "plaintext-passcode"}, "ADMIN_PASSCODE must be a Werkzeug password hash"),
+        ({"API_KEY": None}, "API_KEY is not set"),
+        ({"API_KEY": "short-api-key"}, "API_KEY is shorter than 32 characters"),
         ({"DEBUG": True}, "FLASK_DEBUG is on"),
     ],
 )
@@ -254,5 +263,5 @@ def test_procfile_runs_in_production_mode():
 def test_render_blueprint_runs_in_production_mode_and_asks_for_secrets():
     text = (ROOT / "render.yaml").read_text()
     assert re.search(r"- key: APP_ENV\s+value: production", text)
-    for name in ("SECRET_KEY", "ENCRYPTION_KEY", "ADMIN_PASSCODE"):
+    for name in ("SECRET_KEY", "ENCRYPTION_KEY", "ADMIN_PASSCODE", "API_KEY"):
         assert re.search(rf"- key: {name}\s+sync: false", text), name

@@ -102,6 +102,24 @@ describe('AppShell', () => {
     expect(await axe(container)).toHaveNoViolations();
   }, 20_000);
 
+  it('asks a signed-out visitor to sign in instead of loading names and history', async () => {
+    const { calls } = mockFetch({ 'GET /api/auth/status': () => status(true, false), ...HOME_ROUTES });
+    const { container, user } = renderApp('/');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home: Today' })).toBeInTheDocument();
+    expect(await screen.findByText('Sign in as the carer to see who came by today.')).toBeInTheDocument();
+    expect(screen.getByText('Sign in as the carer to see who was recognised.')).toBeInTheDocument();
+    expect(await screen.findByText('All systems ready')).toBeInTheDocument();
+    // Admin-only reads ([I6] #211) are never sent, so no passcode dialog pops up on load.
+    expect(calls.some((c) => c.path.startsWith('/api/persons'))).toBe(false);
+    expect(calls.some((c) => /^\/api\/history(\?|$)/.test(c.path))).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('dialog', { name: 'Admin sign-in' })).toBeInTheDocument();
+  }, 20_000);
+
   it('shows four tabs, marks the current one and the section tab', async () => {
     mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     renderApp('/history');
@@ -250,6 +268,35 @@ describe('admin session', () => {
       expect(screen.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Not signed in/);
     });
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/auth/logout')).toBe(true);
+  });
+
+  it('signs out on Home without asking for the passcode or reloading names and history', async () => {
+    let signedIn = true;
+    const adminOnly = (ok: () => Response) => (): Response =>
+      signedIn ? ok() : apiError(403, 'Admin authorization required');
+    const { calls } = mockFetch({
+      ...HOME_ROUTES,
+      'GET /api/persons': adminOnly(() => json({ status: 'ok', count: 0, persons: [] })),
+      'GET /api/history': adminOnly(() => json({ status: 'ok', total: 0, logs: [] })),
+      'GET /api/auth/status': () => status(true, signedIn),
+      'POST /api/auth/logout': () => {
+        signedIn = false;
+        return json({ status: 'ok', message: 'Logged out successfully.' });
+      },
+    });
+    const { user } = renderApp('/');
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Signed in/);
+    });
+    await user.click(within(await openCarerMenu(user)).getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByText('Sign in as the carer to see who came by today.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Carer/ })).toHaveAccessibleName(/Not signed in/);
+
+    const loggedOutAt = calls.findIndex((call) => call.path === '/api/auth/logout');
+    const after = calls.slice(loggedOutAt + 1).map((call) => call.path);
+    expect(after.filter((path) => /^\/api\/(persons|history)(\?|$)/.test(path))).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 

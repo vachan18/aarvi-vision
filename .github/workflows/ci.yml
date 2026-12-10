@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Same as the Dockerfile (python:3.15-slim) and render.yaml (PYTHON_VERSION 3.15.x), #164
+  # Same as the Dockerfile (python:3.15-slim), which Render builds (runtime: docker), #164
   PYTHON_VERSION: "3.15"
   # Same as the Dockerfile's frontend build stage (node:26-alpine, Active LTS), #164
   NODE_VERSION: "26"
@@ -76,7 +76,7 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Verify model weights are present
-        run: python scripts/download_models.py
+        run: python scripts/download_models.py --strict
 
       # Line + branch coverage of app/ (#111). pytest-cov fails the run when the
       # overall total is below [report] fail_under in .coveragerc.
@@ -141,7 +141,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Verify model weights are present
-        run: python scripts/download_models.py
+        run: python scripts/download_models.py --strict
 
       - uses: actions/setup-node@v7
         with:
@@ -190,6 +190,34 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: aarvi-vision:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Boot the image as production does (#211): it must pass its startup
+      # checks with real secrets, report ready, and serve the React app.
+      - name: Run the image and check readiness
+        run: |
+          set -euo pipefail
+          HASH=$(docker run --rm aarvi-vision:ci python -c "from werkzeug.security import generate_password_hash as h; print(h('ci-passcode-not-secret'))")
+          docker run -d --name aarvi-smoke -p 5000:5000 \
+            -e SECRET_KEY="$(openssl rand -hex 32)" \
+            -e ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+            -e API_KEY="$(openssl rand -hex 32)" \
+            -e ADMIN_PASSCODE="$HASH" \
+            -e DATA_DIR=/tmp/aarvi-data \
+            aarvi-vision:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5000/api/health/ready; then break; fi
+            if [ "$i" = 30 ]; then docker logs aarvi-smoke; exit 1; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:5000/app/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/api/persons)" = 401
+          docker stop -t 30 aarvi-smoke
+          test "$(docker inspect -f '{{.State.ExitCode}}' aarvi-smoke)" = 0
+
+      - name: Container logs
+        if: failure()
+        run: docker logs aarvi-smoke || true

@@ -144,8 +144,10 @@ def migrate_plaintext_embeddings(
 
 def run_embedding_migration(app: Flask, db_path: Optional[str] = None) -> Dict[str, Any]:
     """Run ``migrate_plaintext_embeddings`` on the app database with the primary key."""
+    from app.db import connect
+
     keyring = app.extensions[KEYRING_EXTENSION]
-    conn = sqlite3.connect(db_path or app.config["DATABASE_PATH"])
+    conn = connect(db_path or app.config["DATABASE_PATH"])
     try:
         return migrate_plaintext_embeddings(conn, keyring.primary)
     finally:

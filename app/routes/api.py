@@ -1,6 +1,7 @@
 """JSON API endpoints for health check, person registration, and real-time face recognition."""
 import base64
 import io
+import os
 import re
 from datetime import datetime, timezone
 
@@ -57,6 +58,9 @@ from app.services.retention_service import RetentionService
 
 api_bp = Blueprint("api", __name__)
 
+# Room for multipart boundaries and form fields around an uploaded archive.
+_MULTIPART_OVERHEAD = 1024 * 1024
+
 # A live camera session's id, chosen by the client (#92).
 _STREAM_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
@@ -101,7 +105,40 @@ def health():
     )
 
 
+@api_bp.get("/health/ready")
+def health_ready():
+    """Readiness probe for the container and Render ([I6] #211).
+
+    Ready means: the database answers, the data directory is writable and the
+    face models load. The body never says which check failed (the log does),
+    because the probe is reachable without the API key.
+    """
+    problems = []
+    try:
+        from app.db import get_db
+
+        get_db().execute("SELECT 1").fetchone()
+    except Exception:
+        problems.append("database")
+    data_dir = current_app.config.get("DATA_DIR") or os.path.dirname(current_app.config["DATABASE_PATH"])
+    if not (os.path.isdir(data_dir) and os.access(data_dir, os.W_OK)):
+        problems.append("data directory not writable")
+    try:
+        from app.services.face_detector import get_face_detector
+        from app.services.face_recognizer import get_face_recognizer
+
+        get_face_detector()
+        get_face_recognizer()
+    except Exception:
+        problems.append("face models")
+    if problems:
+        current_app.logger.error("Readiness check failed: %s", ", ".join(problems))
+        return jsonify({"status": "not_ready"}), 503
+    return jsonify({"status": "ready"}), 200
+
+
 @api_bp.get("/persons")
+@admin_required
 def list_persons():
     """List registered people with optional ?q= search filtering."""
     query = request.args.get("q", "").strip()
@@ -229,6 +266,7 @@ def create_person():
 
 
 @api_bp.get("/persons/<int:person_id>")
+@admin_required
 def get_person(person_id: int):
     """Retrieve a single person's profile."""
     person = PersonService.get_person(person_id)
@@ -349,6 +387,7 @@ def withdraw_person_consent(person_id: int):
 
 
 @api_bp.get("/persons/<int:person_id>/image")
+@admin_required
 def get_person_image(person_id: int):
     """Serve a person's registered facial image safely through an application route."""
     file_info = PersonService.get_person_image_file(person_id)
@@ -369,6 +408,7 @@ def get_person_image(person_id: int):
 
 
 @api_bp.get("/persons/<int:person_id>/images")
+@admin_required
 def list_person_images(person_id: int):
     """List all registered facial images for a person ([C2] Issue #27)."""
     person = PersonService.get_person(person_id)
@@ -430,6 +470,7 @@ def add_person_image(person_id: int):
 
 
 @api_bp.get("/persons/<int:person_id>/images/<int:image_id>")
+@admin_required
 def get_specific_person_image(person_id: int, image_id: int):
     """Serve a specific registered facial image file ([C2] Issue #27)."""
     file_info = PersonService.get_person_image_by_id(person_id, image_id)
@@ -579,6 +620,7 @@ def recognize():
 # ==========================================================================
 
 @api_bp.get("/history")
+@admin_required
 def list_history():
     """List recognition history records with optional search, person, and date range filters."""
     query = request.args.get("q")
@@ -650,6 +692,7 @@ def history_stats():
 
 
 @api_bp.get("/history/<int:log_id>")
+@admin_required
 def get_history_item(log_id: int):
     """Retrieve details for a single recognition log entry."""
     entry = RecognitionLogService.get_log(log_id)
@@ -659,6 +702,7 @@ def get_history_item(log_id: int):
 
 
 @api_bp.get("/history/<int:log_id>/thumbnail")
+@admin_required
 def get_history_thumbnail(log_id: int):
     """Serve a recognition-log face thumbnail, decrypted on the fly ([H7] Issue #81)."""
     try:
@@ -726,14 +770,15 @@ def export_database():
 @rate_limit(limit=5, window_seconds=60.0)
 def import_database():
     """Safely restore or merge profiles from an uploaded backup ZIP archive."""
+    # Backups may be larger than the app-wide 10 MB request limit ([I6] #211).
+    max_backup_bytes = 50 * 1024 * 1024
+    if request.content_length and request.content_length > max_backup_bytes + _MULTIPART_OVERHEAD:
+        return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
+    request.max_content_length = max_backup_bytes + _MULTIPART_OVERHEAD
+
     file_storage = request.files.get("backup") or request.files.get("file")
     if not file_storage:
         return _error_response("A backup ZIP archive file is required.", 400)
-
-    # Validate upload size (max 50 MB)
-    max_backup_bytes = 50 * 1024 * 1024
-    if request.content_length and request.content_length > max_backup_bytes:
-        return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
 
     try:
         from app.services.backup_service import BackupService
@@ -742,7 +787,12 @@ def import_database():
             return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
         mode = request.form.get("mode", "restore")
         allow_unsigned = request.form.get("allow_unsigned", "").strip().lower() in {"1", "true", "yes", "on"}
-        result = BackupService.import_backup(raw_bytes, mode=mode, allow_unsigned=allow_unsigned)
+        # Optional signed erasure-ledger export from the instance the backup came from.
+        ledger_storage = request.files.get("ledger")
+        ledger_bytes = ledger_storage.read(5 * 1024 * 1024) if ledger_storage else None
+        result = BackupService.import_backup(
+            raw_bytes, mode=mode, allow_unsigned=allow_unsigned, ledger_bytes=ledger_bytes
+        )
         _publish_database_updated("backup_restored", count=result.get("persons_restored", 0))
         return jsonify(result), 200
     except ValidationError as exc:
@@ -803,6 +853,12 @@ def clear_diagnostics_cache():
 @admin_required
 def batch_register_people():
     """Process a ZIP archive containing face images organized by person for batch enrollment."""
+    # Batch archives may be larger than the app-wide 10 MB request limit ([I6] #211).
+    max_zip_size = 50 * 1024 * 1024
+    if request.content_length and request.content_length > max_zip_size + _MULTIPART_OVERHEAD:
+        return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
+    request.max_content_length = max_zip_size + _MULTIPART_OVERHEAD
+
     file_storage = (
         request.files.get("batch")
         or request.files.get("file")
@@ -810,10 +866,6 @@ def batch_register_people():
     )
     if not file_storage:
         return _error_response("A ZIP archive file containing images is required.", 400)
-
-    max_zip_size = 50 * 1024 * 1024
-    if request.content_length and request.content_length > max_zip_size:
-        return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
 
     # The operator confirms that every person in the archive consented ([N1] #116);
     # each new profile then gets the same consent record as POST /api/persons.
@@ -1046,6 +1098,7 @@ def purge_retention():
 
 
 @api_bp.get("/persons/<int:person_id>/consent")
+@admin_required
 def get_person_consent(person_id: int):
     """Retrieve verifiable biometric consent audit record and digital certificate ([E4] Issue #56)."""
     person = PersonService.get_person(person_id)
@@ -1226,6 +1279,7 @@ def analytics_latency():
 
 
 @api_bp.get("/analytics/presence")
+@admin_required
 def analytics_presence():
     """Retrieve individual or global person presence summaries and interaction timelines ([G4] Issue #68)."""
     from app.services.analytics_service import AnalyticsService

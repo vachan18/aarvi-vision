@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
 import {
   createContext,
   lazy,
@@ -12,15 +12,39 @@ import {
   type ReactNode,
 } from 'react';
 
+import { activityKeys } from '@/services/api/activity';
 import { ApiError, setAdminPrompt, type SignInKind } from '@/services/api/client';
 import { api, queryKeys } from '@/services/api/endpoints';
+import { peopleKeys } from '@/services/api/people';
 import type { AuthStatus } from '@/services/api/schemas';
 
 import { useToast } from './ToastProvider';
 
+/** Cached data only an admin may read: names, photos, history, presence, suggestions ([I6] #211). */
+const ADMIN_DATA_KEYS: readonly (readonly unknown[])[] = [
+  peopleKeys.all,
+  ['activity', 'history'],
+  activityKeys.presence,
+  ['suggestions'],
+];
+
+function isAdminData(query: Query): boolean {
+  return ADMIN_DATA_KEYS.some((prefix) => prefix.every((part, i) => query.queryKey[i] === part));
+}
+
+function isAuthStatus(query: Query): boolean {
+  return queryKeys.authStatus.every((part, i) => query.queryKey[i] === part);
+}
+
 interface AuthContextValue {
   status: AuthStatus | undefined;
   isLoading: boolean;
+  /**
+   * True once the server will return names, face photos, history and suggestions:
+   * the user is an admin, or admin protection is off. False while status loads.
+   * Gate those queries on it, so signed-out users never get a passcode dialog ([I6] #211).
+   */
+  canSeeAdminData: boolean;
   /** Opens the sign-in dialog (admin passcode by default). Resolves true once signed in, false if cancelled. */
   requestSignIn: (kind?: SignInKind) => Promise<boolean>;
   signOut: () => Promise<void>;
@@ -105,7 +129,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useMutation({
     mutationFn: () => api.logout(),
     onSuccess: async () => {
-      await queryClient.invalidateQueries();
+      // Learn the new status before anything refetches: admin-only queries are then
+      // disabled instead of answering 403 with a passcode prompt. Their cached data
+      // is dropped, so names and faces do not linger after sign-out ([I6] #211).
+      await queryClient.refetchQueries({ queryKey: queryKeys.authStatus });
+      queryClient.removeQueries({ predicate: isAdminData });
+      await queryClient.invalidateQueries({
+        predicate: (query) => !isAdminData(query) && !isAuthStatus(query),
+      });
       notify('Signed out. Admin actions will ask for the passcode again.', 'success');
     },
     onError: (error) => {
@@ -148,6 +179,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status: statusQuery.data,
       isLoading: statusQuery.isPending,
+      canSeeAdminData: Boolean(
+        statusQuery.data && (statusQuery.data.is_admin || !statusQuery.data.admin_protection_enabled),
+      ),
       requestSignIn,
       signOut: async () => {
         try {

@@ -5,42 +5,23 @@ whose hash does not match, already on disk or freshly downloaded, is never used:
 an existing one is replaced, and a bad download stops the build (exit code 1),
 because a swapped model could silently match the wrong people.
 """
-import hashlib
+import argparse
 import os
 import sys
 import urllib.request
 
-# opencv/opencv_zoo commit that holds all three files (verified against models/ on 2026-11-24).
-OPENCV_ZOO_COMMIT = "f12e12798e8314f7c074a6656816c048dcc95b7a"
-_BASE = f"https://github.com/opencv/opencv_zoo/raw/{OPENCV_ZOO_COMMIT}/models"
+# Run as a script, the repo root is not on sys.path yet; the pins live in the app.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
-# filename: (url, sha256)
-MODELS = {
-    "face_detection_yunet_2023mar.onnx": (
-        f"{_BASE}/face_detection_yunet/face_detection_yunet_2023mar.onnx",
-        "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
-    ),
-    "face_recognition_sface_2021dec.onnx": (
-        f"{_BASE}/face_recognition_sface/face_recognition_sface_2021dec.onnx",
-        "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
-    ),
-    "facial_expression_recognition_mobilefacenet_2022july.onnx": (
-        f"{_BASE}/facial_expression_recognition/facial_expression_recognition_mobilefacenet_2022july.onnx",
-        "4f61307602fc089ce20488a31d4e4614e3c9753a7d6c41578c854858b183e1a9",
-    ),
-}
+from app.model_integrity import MODELS, OPENCV_ZOO_COMMIT, sha256_of  # noqa: E402
+
+__all__ = ["MODELS", "OPENCV_ZOO_COMMIT", "ModelIntegrityError", "ensure_models", "sha256_of", "verify_models"]
 
 
 class ModelIntegrityError(RuntimeError):
     """A downloaded model does not match its pinned SHA-256."""
-
-
-def sha256_of(path: str) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _download(url: str, dest: str) -> None:
@@ -51,9 +32,23 @@ def _download(url: str, dest: str) -> None:
             out_f.write(chunk)
 
 
-def ensure_models(models_dir: str = None, download=_download) -> None:
+def verify_models(models_dir: str = None) -> list:
+    """Problems with the models already on disk, without downloading anything."""
+    models_dir = models_dir or os.path.join(_ROOT, "models")
+    problems = []
+    for filename, (_url, expected) in MODELS.items():
+        path = os.path.join(models_dir, filename)
+        if not os.path.isfile(path):
+            problems.append(f"{filename} is missing")
+        elif sha256_of(path) != expected:
+            problems.append(f"{filename} does not match its pinned SHA-256")
+    return problems
+
+
+def ensure_models(models_dir: str = None, download=_download, strict: bool = False) -> None:
+    """Download any missing or mismatching model. With ``strict``, a failed download is an error."""
     if models_dir is None:
-        models_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+        models_dir = os.path.join(_ROOT, "models")
     os.makedirs(models_dir, exist_ok=True)
 
     for filename, (url, expected) in MODELS.items():
@@ -69,10 +64,12 @@ def ensure_models(models_dir: str = None, download=_download) -> None:
         try:
             download(url, partial)
         except Exception as exc:
-            # A network failure leaves no model; the app reports it as unavailable.
-            print(f"[WARNING] Could not download {filename}: {exc}", file=sys.stderr)
             if os.path.exists(partial):
                 os.remove(partial)
+            if strict:
+                raise ModelIntegrityError(f"{filename}: download failed ({exc}).") from exc
+            # A network failure leaves no model; the app reports it as unavailable.
+            print(f"[WARNING] Could not download {filename}: {exc}", file=sys.stderr)
             continue
 
         actual = sha256_of(partial)
@@ -85,9 +82,32 @@ def ensure_models(models_dir: str = None, download=_download) -> None:
         print(f"[DOWNLOADED] {filename} (SHA-256 verified)")
 
 
-if __name__ == "__main__":
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--strict", action="store_true", help="fail (exit 1) when a model cannot be downloaded"
+    )
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="download nothing; fail (exit 1) unless every model is present and matches its pin",
+    )
+    args = parser.parse_args(argv)
+    if args.verify_only:
+        problems = verify_models()
+        for problem in problems:
+            print(f"[ERROR] {problem}", file=sys.stderr)
+        if problems:
+            return 1
+        print(f"[OK] All {len(MODELS)} models match their pinned SHA-256")
+        return 0
     try:
-        ensure_models()
+        ensure_models(strict=args.strict)
     except ModelIntegrityError as err:
         print(f"[ERROR] {err}", file=sys.stderr)
-        sys.exit(1)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

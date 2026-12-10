@@ -13,6 +13,14 @@ personal data. Formats 1 and 2 (plaintext database) still import.
 
 Erasure ([H15] #207): a restore re-erases everyone in the live erasure ledger,
 so an older backup cannot bring back a person who was deleted or withdrew consent.
+An instance with no ledger of its own (a fresh one after a disaster) can be given
+a signed ledger export from the old one ([I6] #211).
+
+Restore is staged ([I6] #211): the backup is verified, upgraded, re-encrypted
+and re-erased in a private directory under DATA_DIR first. Only then are the
+photos swapped in (directory rename) and the database copied over with SQLite's
+online backup API, so a failure at any earlier step leaves the live data as it
+was, and live photos the backup does not have are removed with the old directory.
 """
 
 import hashlib
@@ -22,14 +30,16 @@ import json
 import os
 import shutil
 import sqlite3
-import tempfile
+import threading
+import uuid
 import zipfile
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from flask import current_app
 
-from app.db import SCHEMA_SQL, get_db, close_db
+from app.db import SCHEMA_SQL, close_db, connect, get_db
+from app.secure_files import secure_remove
 from app.services import identity_gallery
 from app.services.embedding_crypto import run_embedding_migration
 from app.services.image_encryption_service import (
@@ -50,6 +60,12 @@ _MAC_KEY_LABEL = b"aarvi-backup-manifest-mac:v1"
 PAYLOAD_NAME = "payload.enc"
 BACKUP_MAGIC = b"AERBAK1\0"
 _ARCHIVE_LABEL = b"aarvi-backup-archive:v1"
+LEDGER_KIND = "aarvi-erasure-ledger"
+LEDGER_FORMAT_VERSION = 1
+# One restore at a time per process: two would race on the staged swap.
+_RESTORE_LOCK = threading.Lock()
+
+LedgerEntry = Tuple[str, str, str]
 
 
 def _mac_key(photo_key: PhotoKey) -> bytes:
@@ -67,11 +83,14 @@ def sign_manifest(manifest: Dict[str, Any], photo_key: PhotoKey) -> Dict[str, An
     return {**manifest, "mac": {"alg": MAC_ALGORITHM, "key_id": photo_key.key_id_hex, "value": value}}
 
 
-def verify_manifest(manifest: Dict[str, Any]) -> None:
-    """Raise ValidationError unless the manifest MAC verifies with a configured key."""
+def verify_manifest(manifest: Dict[str, Any], what: str = "backup") -> None:
+    """Raise ValidationError unless the manifest MAC verifies with a configured key.
+
+    ``what`` names the signed file in the error ("backup" or "erasure ledger").
+    """
     mac = manifest.get("mac")
     if not isinstance(mac, dict) or mac.get("alg") != MAC_ALGORITHM:
-        raise ValidationError("Backup signature is missing or uses an unknown algorithm.")
+        raise ValidationError(f"{what.capitalize()} signature is missing or uses an unknown algorithm.")
     try:
         key_id = bytes.fromhex(str(mac.get("key_id", "")))
     except ValueError:
@@ -79,12 +98,12 @@ def verify_manifest(manifest: Dict[str, Any]) -> None:
     photo_key = ImageEncryptionService.get_keyring().find(key_id)
     if photo_key is None:
         raise ValidationError(
-            f"This backup was signed with a different encryption key (id {mac.get('key_id') or 'unknown'}). "
+            f"This {what} was signed with a different encryption key (id {mac.get('key_id') or 'unknown'}). "
             "Set ENCRYPTION_KEY_PREVIOUS to that instance's key, restart, and import again."
         )
     expected = hmac.new(_mac_key(photo_key), _canonical_manifest(manifest), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, str(mac.get("value", ""))):
-        raise ValidationError("Backup signature is invalid. The file may be corrupt or tampered with.")
+        raise ValidationError(f"{what.capitalize()} signature is invalid. The file may be corrupt or tampered with.")
 
 
 def _decrypt_payload(ciphertext: bytes, manifest: Dict[str, Any]) -> bytes:
@@ -119,7 +138,7 @@ def _read_auth_epochs(db_path: str) -> Dict[str, int]:
     """Session epochs of the live database, so a restore cannot roll back a revocation."""
     if not os.path.exists(db_path):
         return {}
-    conn = sqlite3.connect(db_path)
+    conn = connect(db_path)
     try:
         rows = conn.execute("SELECT scope, epoch FROM auth_state").fetchall()
     except sqlite3.Error:
@@ -142,11 +161,11 @@ def _keep_newest_auth_epochs(conn: sqlite3.Connection, epochs: Dict[str, int]) -
     conn.commit()
 
 
-def _read_erasure_ledger(db_path: str) -> List[Tuple[str, str, str]]:
+def _read_erasure_ledger(db_path: str) -> List[LedgerEntry]:
     """Erasure tombstones of the live database, carried into the restored one."""
     if not os.path.exists(db_path):
         return []
-    conn = sqlite3.connect(db_path)
+    conn = connect(db_path)
     try:
         return [
             (str(fp), str(at), str(reason))
@@ -160,18 +179,29 @@ def _read_erasure_ledger(db_path: str) -> List[Tuple[str, str, str]]:
         conn.close()
 
 
-def _reapply_erasures(db_path: str, ledger: List[Tuple[str, str, str]]) -> int:
-    """Merge the live ledger into the restored database and erase anyone it names.
+def _count_persons(db_path: str) -> int:
+    if not os.path.exists(db_path):
+        return 0
+    conn = connect(db_path)
+    try:
+        return int(conn.execute("SELECT COUNT(*) FROM persons").fetchone()[0])
+    except sqlite3.Error:
+        return 0
+    finally:
+        conn.close()
+
+
+def _reapply_erasures(db_path: str, ledger: List[LedgerEntry], faces_dir: str) -> int:
+    """Merge ``ledger`` into the (staged) database and erase anyone it names.
 
     Returns how many restored people were erased again. Their history rows,
-    photos and embeddings go with them, and their restored photo files are removed.
+    photos and embeddings go with them, and their photo files in ``faces_dir``
+    are overwritten and removed.
     """
-    from app.services.person_service import _resolve_safe_file_path, _safe_remove_file, erasure_fingerprint
+    from app.services.person_service import erasure_fingerprint
 
-    conn = sqlite3.connect(db_path)
+    conn = connect(db_path)
     try:
-        conn.execute("PRAGMA foreign_keys = ON;")
-        conn.execute("PRAGMA secure_delete = ON;")
         conn.executemany(
             "INSERT OR IGNORE INTO erasure_ledger (person_fingerprint, erased_at, reason) VALUES (?, ?, ?)",
             ledger,
@@ -187,22 +217,22 @@ def _reapply_erasures(db_path: str, ledger: List[Tuple[str, str, str]]) -> int:
         files: List[str] = []
         for pid in targets:
             for (file_path,) in conn.execute("SELECT file_path FROM facial_images WHERE person_id = ?", (pid,)):
-                path = _resolve_safe_file_path(file_path)
-                if path:
-                    files.append(path)
+                name = os.path.basename(str(file_path or ""))
+                if name and not name.startswith("."):
+                    files.append(os.path.join(faces_dir, name))
             conn.execute("DELETE FROM recognition_logs WHERE person_id = ?", (pid,))
             conn.execute("DELETE FROM persons WHERE id = ?", (pid,))
         conn.commit()
     finally:
         conn.close()
     for path in files:
-        _safe_remove_file(path)
+        secure_remove(path)
     return len(targets)
 
 
 def _snapshot_database(db_path: str) -> bytes:
     """A transaction-consistent copy of the SQLite database, as bytes."""
-    src_conn = sqlite3.connect(db_path)
+    src_conn = connect(db_path)
     dest_conn = sqlite3.connect(":memory:")
     src_conn.backup(dest_conn)
     src_conn.close()
@@ -211,20 +241,102 @@ def _snapshot_database(db_path: str) -> bytes:
     if db_data is not None:
         dest_conn.close()
         return db_data
-    # Fallback for Python versions without serialize()
-    with tempfile.NamedTemporaryFile(delete=False) as tf:
-        temp_tf_name = tf.name
-    temp_dest = sqlite3.connect(temp_tf_name)
-    dest_conn.backup(temp_dest)
-    temp_dest.close()
-    dest_conn.close()
-    with open(temp_tf_name, "rb") as f:
-        db_data = f.read()
+    # Fallback for Python versions without serialize(): a private file under DATA_DIR,
+    # never the shared system temp directory ([I6] #211).
+    stage = _private_dir(_data_dir())
     try:
-        os.remove(temp_tf_name)
-    except OSError:
-        pass
-    return db_data
+        temp_tf_name = os.path.join(stage, "snapshot.db")
+        temp_dest = sqlite3.connect(temp_tf_name)
+        dest_conn.backup(temp_dest)
+        temp_dest.close()
+        dest_conn.close()
+        with open(temp_tf_name, "rb") as f:
+            return f.read()
+    finally:
+        _remove_private_dir(stage)
+
+
+def _data_dir() -> str:
+    return current_app.config.get("DATA_DIR") or os.path.dirname(os.path.abspath(current_app.config["DATABASE_PATH"]))
+
+
+def _private_dir(parent: str, prefix: str = ".restore-") -> str:
+    """A directory only this process's user can read, for decrypted restore data."""
+    os.makedirs(parent, exist_ok=True)
+    path = os.path.join(parent, f"{prefix}{uuid.uuid4().hex}")
+    os.mkdir(path, 0o700)
+    return path
+
+
+def _remove_private_dir(path: str) -> None:
+    """Overwrite every file (a decrypted database, photos) and remove the directory."""
+    if not path or not os.path.isdir(path):
+        return
+    for root, _dirs, files in os.walk(path):
+        for name in files:
+            secure_remove(os.path.join(root, name))
+    shutil.rmtree(path, ignore_errors=True)
+
+
+# ---- Erasure ledger export ([I6] #211) ------------------------------------------
+
+
+def export_ledger() -> bytes:
+    """The live erasure ledger as signed JSON (fingerprints only, no personal data)."""
+    keyring = ImageEncryptionService.get_keyring()
+    entries = _read_erasure_ledger(current_app.config["DATABASE_PATH"])
+    document = {
+        "kind": LEDGER_KIND,
+        "format_version": LEDGER_FORMAT_VERSION,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "entries": [list(entry) for entry in entries],
+    }
+    return json.dumps(sign_manifest(document, keyring.primary), indent=2).encode("utf-8")
+
+
+def parse_ledger(raw: bytes) -> List[LedgerEntry]:
+    """Verify a ledger export and return its entries. Raises ValidationError."""
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise ValidationError("The erasure ledger file is not valid JSON.")
+    if not isinstance(document, dict) or document.get("kind") != LEDGER_KIND:
+        raise ValidationError("This file is not an AARVI erasure ledger export.")
+    verify_manifest(document, what="erasure ledger")
+    entries = document.get("entries")
+    if not isinstance(entries, list):
+        raise ValidationError("The erasure ledger has no entries list.")
+    result: List[LedgerEntry] = []
+    for entry in entries:
+        if not (isinstance(entry, list) and len(entry) == 3 and all(isinstance(x, str) for x in entry)):
+            raise ValidationError("The erasure ledger has a malformed entry.")
+        result.append((entry[0], entry[1], entry[2]))
+    return result
+
+
+def import_ledger(raw: bytes) -> Dict[str, int]:
+    """Merge a verified ledger export into the live ledger and erase anyone it names."""
+    from app.services.person_service import PersonService, erasure_fingerprint
+
+    entries = parse_ledger(raw)
+    db = get_db()
+    before = db.execute("SELECT COUNT(*) FROM erasure_ledger").fetchone()[0]
+    db.executemany(
+        "INSERT OR IGNORE INTO erasure_ledger (person_fingerprint, erased_at, reason) VALUES (?, ?, ?)",
+        entries,
+    )
+    db.commit()
+    erased = {row[0] for row in db.execute("SELECT person_fingerprint FROM erasure_ledger")}
+    targets = [
+        row["id"]
+        for row in db.execute("SELECT id, created_at, consent_given_at FROM persons").fetchall()
+        if erasure_fingerprint(row["id"], row["created_at"], row["consent_given_at"]) in erased
+    ]
+    for pid in targets:
+        PersonService.erase_person(pid)
+    identity_gallery.invalidate()
+    after = db.execute("SELECT COUNT(*) FROM erasure_ledger").fetchone()[0]
+    return {"entries_added": after - before, "re_erased": len(targets)}
 
 
 class BackupService:
@@ -250,19 +362,14 @@ class BackupService:
         file_hashes: Dict[str, str] = {}
         with zipfile.ZipFile(inner_buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as inner:
             inner.writestr("people.db", db_data)
-            if os.path.exists(upload_dir):
-                for root, _, files in os.walk(upload_dir):
-                    for file in files:
-                        full_path = os.path.join(root, file)
-                        rel_path = os.path.relpath(full_path, upload_dir)
-                        # Avoid path traversal characters
-                        clean_rel_path = rel_path.replace("\\", "/").lstrip("/")
-                        with open(full_path, "rb") as f:
-                            file_bytes = f.read()
-                        arcname = f"faces/{clean_rel_path}"
-                        inner.writestr(arcname, file_bytes)
-                        file_hashes[arcname] = hashlib.sha256(file_bytes).hexdigest()
-                        image_count += 1
+            # Stored photos only: never half-written ".tmp" files or stray dotfiles ([I6] #211).
+            for full_path in ImageEncryptionService._stored_files(upload_dir):
+                with open(full_path, "rb") as f:
+                    file_bytes = f.read()
+                arcname = f"faces/{os.path.basename(full_path)}"
+                inner.writestr(arcname, file_bytes)
+                file_hashes[arcname] = hashlib.sha256(file_bytes).hexdigest()
+                image_count += 1
 
         with get_db() as db:
             person_count = db.execute("SELECT COUNT(*) as cnt FROM persons").fetchone()["cnt"]
@@ -341,17 +448,28 @@ class BackupService:
 
     @classmethod
     def import_backup(
-        cls, zip_file_bytes: bytes, mode: str = "restore", allow_unsigned: bool = False
+        cls,
+        zip_file_bytes: bytes,
+        mode: str = "restore",
+        allow_unsigned: bool = False,
+        ledger_bytes: Optional[bytes] = None,
     ) -> Dict[str, Any]:
         """Replace the database and photos with a backup ZIP archive.
 
         A signed backup must verify (manifest MAC plus every file hash); an
         encrypted one must also decrypt. An unsigned backup from before #116 is
-        accepted only with ``allow_unsigned``. ``mode`` is accepted for API
-        compatibility; the only mode is a full restore.
+        accepted only with ``allow_unsigned``, and never in production ([I6] #211).
+        ``ledger_bytes`` is an optional signed erasure-ledger export from the
+        instance the backup came from. ``mode`` is accepted for API compatibility;
+        the only mode is a full restore.
         """
         if not zip_file_bytes:
             raise ValidationError("Backup archive is empty.")
+        if allow_unsigned and _is_production():
+            raise ValidationError(
+                "Unsigned backups cannot be imported in production: their contents cannot be verified."
+            )
+        extra_ledger = parse_ledger(ledger_bytes) if ledger_bytes else []
 
         try:
             outer = zipfile.ZipFile(io.BytesIO(zip_file_bytes))
@@ -360,13 +478,19 @@ class BackupService:
                 "Invalid ZIP archive. Please upload a valid backup file."
             )
 
-        with outer:
-            zf, manifest_data, signed = cls._open_archive(outer, allow_unsigned)
-            with zf:
-                return cls._restore(zf, manifest_data, signed)
+        if not _RESTORE_LOCK.acquire(blocking=False):
+            raise ValidationError("Another restore is already running. Try again when it has finished.")
+        try:
+            with outer:
+                zf, manifest_data, signed = cls._open_archive(outer, allow_unsigned)
+                with zf:
+                    return cls._restore(zf, manifest_data, signed, extra_ledger)
+        finally:
+            _RESTORE_LOCK.release()
 
-    @classmethod
-    def _restore(cls, zf: zipfile.ZipFile, manifest_data: Dict[str, Any], signed: bool) -> Dict[str, Any]:
+    @staticmethod
+    def _verify_members(zf: zipfile.ZipFile, manifest_data: Dict[str, Any], signed: bool) -> bytes:
+        """Check the database and every photo against the manifest; return the database bytes."""
         namelist = zf.namelist()
         if "people.db" not in namelist:
             raise ValidationError("Corrupt backup: missing 'people.db' database.")
@@ -378,8 +502,8 @@ class BackupService:
             raise ValidationError(
                 "Database integrity checksum mismatch. The backup file may be corrupt or tampered with."
             )
-        file_hashes: Optional[Dict[str, str]] = manifest_data.get("files") if signed else None
         if signed:
+            file_hashes = manifest_data.get("files")
             if not isinstance(file_hashes, dict):
                 raise ValidationError("Backup manifest does not list its files.")
             face_members = {m for m in namelist if m.startswith("faces/") and not m.endswith("/")}
@@ -390,119 +514,168 @@ class BackupService:
                     raise ValidationError(
                         "Backup photo checksum mismatch. The backup file may be corrupt or tampered with."
                     )
+        return db_bytes
 
-        # Validate SQLite integrity before applying
-        with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tf:
-            temp_db_path = tf.name
-            tf.write(db_bytes)
-
+    @staticmethod
+    def _check_database(db_path: str) -> int:
+        """SQLite integrity and core tables of the staged database; returns its person count."""
+        conn = connect(db_path)
         try:
-            test_conn = sqlite3.connect(temp_db_path)
-            integrity_check = test_conn.execute("PRAGMA integrity_check").fetchone()
+            integrity_check = conn.execute("PRAGMA integrity_check").fetchone()
             if not integrity_check or integrity_check[0].lower() != "ok":
-                test_conn.close()
-                raise ValidationError(
-                    "Database integrity check failed. SQLite file is corrupt."
-                )
-
-            # Ensure expected tables exist
-            tables = {
-                row[0]
-                for row in test_conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            }
+                raise ValidationError("Database integrity check failed. SQLite file is corrupt.")
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             required_tables = {"persons", "facial_images", "face_embeddings"}
             if not required_tables.issubset(tables):
-                test_conn.close()
-                raise ValidationError(
-                    f"Backup is missing core tables: {required_tables - tables}"
-                )
+                raise ValidationError(f"Backup is missing core tables: {required_tables - tables}")
+            return int(conn.execute("SELECT COUNT(*) FROM persons").fetchone()[0])
+        except sqlite3.DatabaseError as exc:
+            raise ValidationError("Database integrity check failed. SQLite file is corrupt.") from exc
+        finally:
+            conn.close()
 
-            restored_person_count = test_conn.execute(
-                "SELECT COUNT(*) as cnt FROM persons"
-            ).fetchone()[0]
-            test_conn.close()
+    @staticmethod
+    def _extract_faces(zf: zipfile.ZipFile, faces_dir: str) -> int:
+        """Write the backup's photos into ``faces_dir`` (flat names only: no zip slip)."""
+        count = 0
+        for member in zf.namelist():
+            if not member.startswith("faces/") or member.endswith("/"):
+                continue
+            name = member[len("faces/"):]
+            if not name or "/" in name or "\\" in name or name in (".", "..") or name.startswith("."):
+                continue
+            with open(os.path.join(faces_dir, name), "wb") as out_f:
+                out_f.write(zf.read(member))
+            count += 1
+        return count
 
-            # Safely extract and replace
-            live_db_path = current_app.config["DATABASE_PATH"]
-            live_upload_dir = current_app.config["UPLOAD_DIR"]
+    @staticmethod
+    def _encrypt_plaintext_photos(faces_dir: str) -> int:
+        """Photos from very old backups were stored unencrypted: encrypt them before going live."""
+        count = 0
+        for path in ImageEncryptionService._stored_files(faces_dir):
+            with open(path, "rb") as f:
+                data = f.read()
+            if data and ImageEncryptionService.format_of(data) == "plaintext":
+                ImageEncryptionService.write_encrypted_image(path, data)
+                count += 1
+        return count
 
-            # Close active DB connection if any
-            close_db()
+    @classmethod
+    def _restore(
+        cls,
+        zf: zipfile.ZipFile,
+        manifest_data: Dict[str, Any],
+        signed: bool,
+        extra_ledger: List[LedgerEntry],
+    ) -> Dict[str, Any]:
+        db_bytes = cls._verify_members(zf, manifest_data, signed)
+
+        live_db_path = current_app.config["DATABASE_PATH"]
+        live_upload_dir = os.path.abspath(current_app.config["UPLOAD_DIR"])
+        upload_parent = os.path.dirname(live_upload_dir)
+        app = current_app._get_current_object()
+
+        # Everything decrypted lives in private staging directories until the swap.
+        # The photo stage sits next to UPLOAD_DIR so the swap is a same-filesystem rename.
+        stage = _private_dir(_data_dir())
+        staged_faces = _private_dir(upload_parent, prefix=".faces-restore-")
+        retired_faces = None
+        try:
+            staged_db = os.path.join(stage, "people.db")
+            with open(staged_db, "wb") as f:
+                f.write(db_bytes)
+            restored_person_count = cls._check_database(staged_db)
+            extracted_images = cls._extract_faces(zf, staged_faces)
 
             # Revoked sessions stay revoked: keep the newer epoch of live and backup.
             live_epochs = _read_auth_epochs(live_db_path)
-            # Erased people stay erased ([H15] #207).
+            # Erased people stay erased ([H15] #207), including erasures recorded in a
+            # ledger export from the instance the backup came from ([I6] #211).
             live_ledger = _read_erasure_ledger(live_db_path)
-
-            # Replace database atomically
-            os.makedirs(os.path.dirname(live_db_path), exist_ok=True)
-            shutil.copy2(temp_db_path, live_db_path)
+            fresh_instance = not live_ledger and _count_persons(live_db_path) == 0
 
             # A backup from an older version may lack newer columns or still hold
-            # plaintext history thumbnails or embeddings: upgrade and encrypt it now
-            # ([H7] #81, [H9] #145).
-            with sqlite3.connect(live_db_path) as live_conn:
-                live_conn.executescript(SCHEMA_SQL)
-                MigrationService.run_migrations(live_conn)
-                _keep_newest_auth_epochs(live_conn, live_epochs)
-            live_conn.close()
-            app = current_app._get_current_object()
-            run_thumbnail_migration(app, live_db_path)
-            run_embedding_migration(app, live_db_path)
+            # plaintext history thumbnails, embeddings or photos: upgrade and encrypt
+            # it in the stage ([H7] #81, [H9] #145, [I6] #211).
+            conn = connect(staged_db)
+            try:
+                conn.executescript(SCHEMA_SQL)
+                MigrationService.run_migrations(conn)
+                _keep_newest_auth_epochs(conn, live_epochs)
+            finally:
+                conn.close()
+            run_thumbnail_migration(app, staged_db)
+            run_embedding_migration(app, staged_db)
+            cls._encrypt_plaintext_photos(staged_faces)
+            re_erased = _reapply_erasures(staged_db, live_ledger + extra_ledger, staged_faces)
 
-            # Extract faces cleanly
-            os.makedirs(live_upload_dir, exist_ok=True)
-            real_live_upload_dir = os.path.realpath(live_upload_dir)
-            extracted_images = 0
-            for member in namelist:
-                if member.startswith("faces/") and not member.endswith("/"):
-                    # Security check against zip slips
-                    clean_name = os.path.normpath(member)
-                    if (
-                        ".." in clean_name
-                        or clean_name.startswith("/")
-                        or clean_name.startswith("\\")
-                    ):
-                        continue
-                    rel_face_name = clean_name.replace("faces/", "").replace(
-                        "faces\\", ""
-                    )
-                    dest_file_path = os.path.abspath(os.path.join(live_upload_dir, rel_face_name))
-                    # Strictly verify dest_file_path stays within real_live_upload_dir
-                    if not os.path.realpath(dest_file_path).startswith(real_live_upload_dir + os.sep) and os.path.realpath(dest_file_path) != real_live_upload_dir:
-                        continue
-
-                    os.makedirs(os.path.dirname(dest_file_path), exist_ok=True)
-                    with open(dest_file_path, "wb") as out_f:
-                        out_f.write(zf.read(member))
-                    extracted_images += 1
-
-            # After the photos are on disk, so a re-erased person's files go too.
-            re_erased = _reapply_erasures(live_db_path, live_ledger)
+            # Swap. Photos first (a reversible rename), then the database through
+            # SQLite's online backup, which is one transaction for every reader.
+            close_db()
+            if os.path.isdir(live_upload_dir):
+                retired_faces = os.path.join(upload_parent, f".faces-retired-{uuid.uuid4().hex}")
+                os.rename(live_upload_dir, retired_faces)
+            os.rename(staged_faces, live_upload_dir)
+            staged_faces = None
+            try:
+                os.makedirs(os.path.dirname(os.path.abspath(live_db_path)), exist_ok=True)
+                source = connect(staged_db)
+                try:
+                    target = connect(live_db_path)
+                    try:
+                        source.backup(target)
+                    finally:
+                        target.close()
+                finally:
+                    source.close()
+            except Exception:
+                # Put the old photos back so they still match the untouched database.
+                failed_faces = os.path.join(upload_parent, f".faces-failed-{uuid.uuid4().hex}")
+                os.rename(live_upload_dir, failed_faces)
+                if retired_faces:
+                    os.rename(retired_faces, live_upload_dir)
+                    retired_faces = None
+                _remove_private_dir(failed_faces)
+                raise
             # The restored DB carries its own gallery token; drop the snapshot anyway ([I2] #85).
             identity_gallery.invalidate()
-
-            result = {
-                "status": "ok",
-                "message": "Database and reference photos restored successfully.",
-                "persons_restored": restored_person_count - re_erased,
-                "images_restored": extracted_images,
-                "re_erased": re_erased,
-                "exported_at": manifest_data.get("exported_at"),
-            }
-            unreadable = ImageEncryptionService.scan()["unknown_key"]
-            if unreadable:
-                result["warning"] = (
-                    f"{len(unreadable)} restored photo(s) were encrypted with a different key "
-                    f"(id {manifest_data.get('photo_key_id') or 'unknown'}). Configure the source "
-                    "instance's ENCRYPTION_KEY (or ENCRYPTION_KEY_PREVIOUS) to read them."
-                )
-            return result
         finally:
-            if os.path.exists(temp_db_path):
-                try:
-                    os.remove(temp_db_path)
-                except OSError:
-                    pass
+            _remove_private_dir(stage)
+            if staged_faces:
+                _remove_private_dir(staged_faces)
+        # Live photos the backup does not have (people enrolled after it) go with the
+        # old directory, overwritten first.
+        if retired_faces:
+            _remove_private_dir(retired_faces)
+
+        result = {
+            "status": "ok",
+            "message": "Database and reference photos restored successfully.",
+            "persons_restored": restored_person_count - re_erased,
+            "images_restored": extracted_images,
+            "re_erased": re_erased,
+            "exported_at": manifest_data.get("exported_at"),
+        }
+        warnings = []
+        if fresh_instance and not extra_ledger:
+            warnings.append(
+                "This instance had no erasure record of its own, so only erasures recorded in the "
+                "backup itself were applied. If people were erased after this backup was made, "
+                "import the old instance's erasure ledger (`flask --app run ledger import`)."
+            )
+        status = ImageEncryptionService.status()
+        if status["unreadable"]:
+            warnings.append(
+                f"{status['unreadable']} restored item(s) (photos, history thumbnails or face data) "
+                f"were encrypted with a different key (backup key id "
+                f"{manifest_data.get('photo_key_id') or 'unknown'}). Configure the source instance's "
+                "ENCRYPTION_KEY (or ENCRYPTION_KEY_PREVIOUS) to read them."
+            )
+        if warnings:
+            result["warning"] = " ".join(warnings)
+        return result
+
+
+def _is_production() -> bool:
+    return str(current_app.config.get("APP_ENV", "development")).strip().lower() == "production"

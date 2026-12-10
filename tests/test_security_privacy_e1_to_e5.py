@@ -91,12 +91,12 @@ def test_e1_script_tags_contain_matching_nonce(client):
 def test_e2_encryption_service_encrypt_and_decrypt(dummy_face_jpeg, app):
     """AES-256-GCM encryption produces magic header and decrypts back to exact plaintext."""
     with app.app_context():
-        encrypted = ImageEncryptionService.encrypt_bytes(dummy_face_jpeg)
+        encrypted = ImageEncryptionService.encrypt_bytes(dummy_face_jpeg, context="file=a.jpg")
         assert encrypted.startswith(MAGIC_HEADER)
         assert len(encrypted) > len(dummy_face_jpeg)
         assert ImageEncryptionService.is_encrypted(encrypted) is True
 
-        decrypted = ImageEncryptionService.decrypt_bytes(encrypted)
+        decrypted = ImageEncryptionService.decrypt_bytes(encrypted, context="file=a.jpg")
         assert decrypted == dummy_face_jpeg
 
         # Decrypting plaintext directly returns raw bytes (backward-compatible)
@@ -173,9 +173,10 @@ def test_e2_key_rotation(app, dummy_face_jpeg):
         with open(test_file, "rb") as f:
             enc2 = f.read()
         assert ImageEncryptionService.key_id_of(enc2) == new_key.key_id
-        assert ImageEncryptionService.decrypt_bytes(enc2, key=new_key) == dummy_face_jpeg
+        context = ImageEncryptionService.file_context(test_file)
+        assert ImageEncryptionService.decrypt_bytes(enc2, key=new_key, context=context) == dummy_face_jpeg
         with pytest.raises(ValueError):
-            ImageEncryptionService.decrypt_bytes(enc2, key=old_key)
+            ImageEncryptionService.decrypt_bytes(enc2, key=old_key, context=context)
 
 
 # ==============================================================================
@@ -385,9 +386,10 @@ def test_e5_protected_mode_rejects_unauthorized_destructive_actions(protected_cl
     resp_purge = protected_client.post("/api/retention/purge")
     assert resp_purge.status_code == 403
 
-    # 5. But view-only dashboard endpoints remain open!
-    resp_list = protected_client.get("/api/persons")
-    assert resp_list.status_code == 200
+    # 5. Reads that expose names or photos need admin too ([I6] #211);
+    #    aggregate counts stay open.
+    assert protected_client.get("/api/persons").status_code == 403
+    assert protected_client.get("/api/history/stats").status_code == 200
 
     resp_auth_status = protected_client.get("/api/auth/status")
     assert resp_auth_status.status_code == 200

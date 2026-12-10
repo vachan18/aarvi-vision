@@ -125,7 +125,7 @@ def migrate_plaintext_thumbnails(
     A value that is not a JPEG data URL is discarded, never kept in plaintext.
     Idempotent and safe to re-run, or to run from several processes at once.
     """
-    from app.services.image_encryption_service import ImageEncryptionService
+    from app.services.image_encryption_service import ImageEncryptionService, thumbnail_context
 
     result: Dict[str, Any] = {"encrypted": 0, "discarded": 0, "column_dropped": False}
     if not _has_plaintext_column(conn):
@@ -145,7 +145,7 @@ def migrate_plaintext_thumbnails(
                 conn.execute(
                     "UPDATE recognition_logs SET thumbnail_enc = ?, thumbnail = NULL "
                     "WHERE id = ? AND thumbnail IS NOT NULL",
-                    (ImageEncryptionService.encrypt_bytes(jpeg, key=key), log_id),
+                    (ImageEncryptionService.encrypt_bytes(jpeg, key=key, context=thumbnail_context(log_id)), log_id),
                 )
                 result["encrypted"] += 1
             else:
@@ -192,8 +192,10 @@ def run_thumbnail_migration(app: Flask, db_path: Optional[str] = None) -> Dict[s
     from app.services.image_encryption_service import KEYRING_EXTENSION
 
     keyring = app.extensions[KEYRING_EXTENSION]
+    from app.db import connect
+
     policy = thumbnail_policy(app.config)
-    conn = sqlite3.connect(db_path or app.config["DATABASE_PATH"])
+    conn = connect(db_path or app.config["DATABASE_PATH"])
     try:
         return migrate_plaintext_thumbnails(conn, keyring.primary, policy)
     finally:
@@ -379,9 +381,8 @@ class RecognitionLogService:
                 valid_person_id = person_id
 
         # Only events the HISTORY_THUMBNAILS policy keeps get a thumbnail ([H7] #81).
-        thumbnail_enc = None
+        jpeg = None
         if keeps_thumbnail(thumbnail_policy(current_app.config), valid_person_id is not None):
-            jpeg = None
             if thumbnail_data is not None:
                 jpeg = decode_thumbnail_data_url(thumbnail_data)
                 if jpeg is None:
@@ -391,18 +392,25 @@ class RecognitionLogService:
                     jpeg = cls.encode_thumbnail(image_bgr, box=box)
                 except Exception as exc:
                     log.warning("Could not generate thumbnail for recognition log: %s", exc)
-            if jpeg:
-                from app.services.image_encryption_service import ImageEncryptionService
-
-                thumbnail_enc = ImageEncryptionService.encrypt_bytes(jpeg)
 
         cursor = db.execute(
             """
-            INSERT INTO recognition_logs (person_id, timestamp, confidence, expression, thumbnail_enc)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO recognition_logs (person_id, timestamp, confidence, expression)
+            VALUES (?, ?, ?, ?)
             """,
-            (valid_person_id, iso_timestamp, conf_rounded, expr_clean, thumbnail_enc),
+            (valid_person_id, iso_timestamp, conf_rounded, expr_clean),
         )
+        if jpeg:
+            from app.services.image_encryption_service import ImageEncryptionService, thumbnail_context
+
+            # Bound to its row ([I6] #211): written in the same transaction, once the id is known.
+            db.execute(
+                "UPDATE recognition_logs SET thumbnail_enc = ? WHERE id = ?",
+                (
+                    ImageEncryptionService.encrypt_bytes(jpeg, context=thumbnail_context(cursor.lastrowid)),
+                    cursor.lastrowid,
+                ),
+            )
         db.commit()
 
         try:
@@ -427,14 +435,16 @@ class RecognitionLogService:
 
         Raises ValueError when the stored blob cannot be decrypted with the configured keys.
         """
-        from app.services.image_encryption_service import ImageEncryptionService
+        from app.services.image_encryption_service import ImageEncryptionService, thumbnail_context
 
         row = get_db().execute(
             "SELECT thumbnail_enc FROM recognition_logs WHERE id = ?", (log_id,)
         ).fetchone()
         if not row or not row["thumbnail_enc"]:
             return None
-        return ImageEncryptionService.decrypt_bytes(bytes(row["thumbnail_enc"]))
+        return ImageEncryptionService.decrypt_bytes(
+            bytes(row["thumbnail_enc"]), context=thumbnail_context(log_id)
+        )
 
     @classmethod
     def get_log(cls, log_id: int) -> Optional[Dict[str, Any]]:

@@ -117,6 +117,19 @@ describe('Register page', () => {
     );
   });
 
+  it('does not look up names or ask for the passcode while a signed-out carer types', async () => {
+    const { calls } = mockFetch({
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: true, is_admin: false }),
+      'GET /api/persons': () => apiError(403, 'Admin authorization required'),
+    });
+    const { user } = renderRegister();
+    await user.type(await screen.findByLabelText(/Full name/), 'asha rao');
+    // Longer than the 400 ms debounce before the lookup would be sent.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(calls.some((call) => call.path.startsWith('/api/persons'))).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('needs a photo, then registers with the classic multipart shape', async () => {
     const { calls } = mockFetch({
       'GET /api/auth/status': AUTH,

@@ -380,6 +380,19 @@ ADMIN_GUARDED_GET_ENDPOINTS = frozenset(
         "api.run_performance_benchmark",
         # Face crops of people who never consented ([N1] #116).
         "api.get_unknown_suggestions",
+        # Reads that return names, face photos, consent records or recognition
+        # history. Without an admin session they would expose biometric data to
+        # anyone holding (or not needing) the API key ([I6] #211).
+        "api.list_persons",
+        "api.get_person",
+        "api.get_person_image",
+        "api.list_person_images",
+        "api.get_specific_person_image",
+        "api.get_person_consent",
+        "api.list_history",
+        "api.get_history_item",
+        "api.get_history_thumbnail",
+        "api.analytics_presence",
     }
 )
 
@@ -417,6 +430,7 @@ API_KEY_EXEMPT_PATHS = frozenset(
         "/api/auth/key",
         "/api/auth/key/logout",
         "/api/health",
+        "/api/health/ready",
     }
 )
 

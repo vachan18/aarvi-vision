@@ -98,6 +98,7 @@ def test_production_session_cookie_is_secure(tmp_path):
         HOST="0.0.0.0",
         SECRET_KEY=secrets.token_hex(32),
         ENCRYPTION_KEY=secrets.token_urlsafe(32),
+        API_KEY=secrets.token_urlsafe(32),
     )
     assert app.config["SESSION_COOKIE_SECURE"] is True
     resp = app.test_client().post(
@@ -308,10 +309,21 @@ def test_api_key_cookie_no_longer_authenticates(tmp_path):
 
 def test_api_key_headers_still_work(tmp_path):
     client = api_app(tmp_path).test_client()
-    assert client.get("/api/persons", headers={"X-API-Key": API_KEY}).status_code == 200
-    assert client.get("/api/persons", headers={"Authorization": f"Bearer {API_KEY}"}).status_code == 200
-    assert client.get("/api/persons", headers={"X-API-Key": "wrong"}).status_code == 401
-    assert client.get("/api/persons", headers={"X-API-Key": "ünïcode"}).status_code == 401
+    url = "/api/history/stats"
+    assert client.get(url, headers={"X-API-Key": API_KEY}).status_code == 200
+    assert client.get(url, headers={"Authorization": f"Bearer {API_KEY}"}).status_code == 200
+    assert client.get(url, headers={"X-API-Key": "wrong"}).status_code == 401
+    assert client.get(url, headers={"X-API-Key": "ünïcode"}).status_code == 401
+
+
+def test_api_key_alone_cannot_read_biometric_data(tmp_path):
+    """The API key opens the API, not names, photos or history ([I6] #211)."""
+    client = api_app(tmp_path).test_client()
+    headers = {"X-API-Key": API_KEY}
+    for url in ("/api/persons", "/api/persons/1/image", "/api/history", "/api/analytics/presence"):
+        assert client.get(url, headers=headers).status_code == 403, url
+    assert login(client).status_code == 200
+    assert client.get("/api/persons", headers=headers).status_code == 200
 
 
 def test_api_key_sign_in_sets_a_session_for_api_and_events(tmp_path):
@@ -326,7 +338,7 @@ def test_api_key_sign_in_sets_a_session_for_api_and_events(tmp_path):
     assert API_KEY not in resp.get_data(as_text=True)
     assert "HttpOnly" in our_set_cookie(resp)
 
-    assert client.get("/api/persons").status_code == 200
+    assert client.get("/api/history/stats").status_code == 200
     assert client.get("/api/auth/status").get_json()["api_authenticated"] is True
     events = client.get("/api/events")  # EventSource: the cookie, no query string
     assert events.status_code == 200
@@ -342,10 +354,10 @@ def test_api_key_session_survives_restart_and_logout_revokes_it(tmp_path):
     client.post("/api/auth/key", json={"api_key": API_KEY})
     cookie = session_cookie(client)
     other = with_cookie(api_app(tmp_path), cookie)
-    assert other.get("/api/persons").status_code == 200
+    assert other.get("/api/history/stats").status_code == 200
 
     assert client.post("/api/auth/key/logout").status_code == 200
-    assert other.get("/api/persons").status_code == 401
+    assert other.get("/api/history/stats").status_code == 401
 
 
 def test_api_key_change_invalidates_key_sessions(tmp_path):

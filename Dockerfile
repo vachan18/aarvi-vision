@@ -29,15 +29,20 @@ COPY . .
 # The built React app, served by Flask at /app/* ([O1] #140)
 COPY --from=frontend /frontend/dist ./frontend/dist
 
-# Ensure runtime directories exist and setup non-root user
-RUN mkdir -p data/faces models \
+# The committed models must match their pinned SHA-256, or the build stops ([I6] #211).
+RUN python scripts/download_models.py --verify-only
+
+# Code stays owned by root and read-only for the app user; only data/ is writable.
+# chmod also clears the read-only bit a Windows build context can carry ([I6] #211).
+RUN mkdir -p data/faces \
     && groupadd -r appuser && useradd -r -g appuser -d /app appuser \
-    && chown -R appuser:appuser /app
+    && chown -R appuser:appuser data \
+    && chmod -R u+rwX,go-rwx data
 
 USER appuser
 
-# Production mode refuses to start without SECRET_KEY, ENCRYPTION_KEY and a hashed
-# ADMIN_PASSCODE ([H4] #78). See README "Production mode".
+# Production mode refuses to start without SECRET_KEY, ENCRYPTION_KEY, API_KEY and a
+# hashed ADMIN_PASSCODE ([H4] #78, [I6] #211). See docs/deployment.md.
 ENV APP_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=5000
@@ -45,4 +50,12 @@ ENV FLASK_DEBUG=0
 
 EXPOSE 5000
 
-CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 120 run:app"]
+# Mount persistent storage at /app/data (`docker run -v aarvi-data:/app/data ...`) or
+# set DATA_DIR to one: it holds the database, encrypted photos and erasure ledger.
+
+# Ready = database answers, data dir writable, models load (GET /api/health/ready).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/api/health/ready' % os.environ.get('PORT', '5000'), timeout=4)"
+
+# Exec form: gunicorn is PID 1 and receives SIGTERM directly for a graceful stop.
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "run:app"]

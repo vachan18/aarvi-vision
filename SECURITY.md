@@ -52,6 +52,18 @@ Out of scope:
 - face spoofing with a photo or a screen: AARVI has no liveness check yet. This is a known, documented risk ([#94](https://github.com/vachan18/aarvi-vision/issues/94));
 - volumetric denial of service, social engineering, and physical access to the server.
 
+## Data protection
+
+What AARVI stores about people, and how it is protected. Details and commands are in the linked pages.
+
+- **Encryption at rest.** Face photos, history face thumbnails, face embeddings and backup archives are encrypted with AES-256-GCM under one key (`ENCRYPTION_KEY`), with a separate HKDF/HMAC subkey per purpose. Each ciphertext is bound to its record: a photo to its file name, a thumbnail to its history row, an embedding to its person and photo, a backup payload to its signed manifest. A ciphertext moved to another record fails to decrypt ([I6] #211). In production, unencrypted data is never served. See [docs/photo-encryption.md](docs/photo-encryption.md).
+- **Not encrypted.** The SQLite database itself is not: names, consent records and history timestamps are plaintext on the server's disk. Protect the disk and the host.
+- **Keys.** Production refuses to start without `ENCRYPTION_KEY`, `SECRET_KEY`, a hashed `ADMIN_PASSCODE` and `API_KEY`. Rotation keeps older keys decrypt-only (`ENCRYPTION_KEY_PREVIOUS`, comma-separated) until everything is re-encrypted. A missing key file is never silently replaced while encrypted data exists.
+- **Access.** Names, photos, consent records and recognition history are readable only with an admin session; the API key alone allows live recognition ([docs/admin-access-policy.md](docs/admin-access-policy.md)).
+- **Erasure.** Deleting a person or withdrawing consent removes the profile, photos, embeddings and history in one transaction. SQLite `secure_delete` overwrites freed database pages, and photo files are overwritten before they are unlinked. On SSDs and copy-on-write or journaling filesystems an overwrite does not guarantee the old blocks are gone; the encryption is what protects those remnants. A signed erasure ledger stops a restore from bringing an erased person back ([docs/disaster-recovery.md](docs/disaster-recovery.md)).
+- **Backups.** Encrypted and signed; verified before anything is changed, restored in one staged swap, and unsigned archives are refused in production.
+- **Deployment.** Model files are checked against pinned SHA-256s at build and start. See [docs/deployment.md](docs/deployment.md), including the current limit: the live Render service has no persistent disk, so it does not meet production readiness.
+
 ## Safe harbour
 
 Test only against your own local instance (see the README's [Installation](README.md#6-installation)). Do not test against the live deployment, and never access, change or keep other people's data. If you follow this policy in good faith, we will not take action against you.
@@ -61,3 +73,5 @@ Test only against your own local instance (see the README's [Installation](READM
 - [docs/threat-model.md](docs/threat-model.md): assets, trust boundaries, STRIDE threats with their mitigations or accepted risks, and the production hardening checklist.
 - [docs/admin-access-policy.md](docs/admin-access-policy.md): which endpoints need admin, sessions, rate limits and the audit trail.
 - [docs/photo-encryption.md](docs/photo-encryption.md): encryption keys, backups and key rotation.
+- [docs/disaster-recovery.md](docs/disaster-recovery.md): key escrow, backups, the erasure ledger and the restore runbook.
+- [docs/deployment.md](docs/deployment.md): the Docker image, Render, health checks and model integrity.
