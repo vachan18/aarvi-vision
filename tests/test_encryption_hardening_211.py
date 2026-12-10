@@ -1,7 +1,6 @@
 """[I6] #211: context-bound photos and thumbnails, no plaintext in production,
 several previous keys, and secure deletion."""
 import os
-import sqlite3
 
 import pytest
 
@@ -177,12 +176,8 @@ def test_every_connection_sets_secure_delete(tmp_path):
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     finally:
         conn.close()
-    # A plain connection does not, which is why every code path uses connect().
-    plain = sqlite3.connect(app.config["DATABASE_PATH"])
-    try:
-        assert plain.execute("PRAGMA secure_delete").fetchone()[0] == 0
-    finally:
-        plain.close()
+    # No check that a plain sqlite3 connection has it off: some SQLite builds (the
+    # Linux CI runner's) turn it on by default, so that depends on the platform.
 
 
 def test_secure_remove_overwrites_before_deleting(tmp_path, monkeypatch):
