@@ -108,15 +108,16 @@ Status values: **Mitigated**; **Partial** (some exposure remains, described in t
 | S4 | Spoofing the client IP with `X-Forwarded-For` to dodge limits or frame others | Boundary 2 | Header ignored unless `TRUSTED_PROXY_COUNT` > 0, then only the declared hops are trusted (#79) | Mitigated |
 | S5 | Presenting a printed photo or a screen to be recognised as someone | Recognition | None yet: blink detection is not liveness ([eye-blink-detection.md](eye-blink-detection.md)). AARVI announces names to its user; it does not open doors or grant access | Open [#94](https://github.com/vachan18/aarvi-vision/issues/94) |
 | T1 | Cross-site request makes an admin's browser change data | `/api/*` writes | Origin / `Sec-Fetch-Site` check on unsafe methods (#146); SameSite=Lax cookie | Mitigated |
-| T2 | An edited backup adds people, swaps photos or rolls back session revocations | Boundary 4 | Manifest HMAC keyed from the photo key, SHA-256 of every file, unsigned backups refused unless `allow_unsigned=true`; restore keeps the newer `auth_state` epoch (#116) | Mitigated |
+| T2 | An edited backup adds people, swaps photos or rolls back session revocations | Boundary 4 | Manifest HMAC keyed from the photo key, SHA-256 of every file, unsigned backups refused unless `allow_unsigned=true` and always in production; restore keeps the newer `auth_state` epoch (#116, #211) | Mitigated |
 | T3 | Path traversal from a ZIP (backup or batch) writes outside `data/faces` | Server disk | Zip-slip checks on every member; batch paths normalised (`_is_safe_zip_path`) | Mitigated |
-| T4 | A tampered model file matches the wrong people | Boundary 5 | `scripts/download_models.py` pins an OpenCV Zoo commit and each SHA-256; a mismatching download fails the build (#116) | Mitigated |
+| T4 | A tampered model file matches the wrong people | Boundary 5 | `app/model_integrity.py` pins an OpenCV Zoo commit and each SHA-256; a mismatch fails the Docker build and stops a production start (#116, #211) | Mitigated |
+| T7 | Someone with disk or database access swaps encrypted photos or thumbnails between people | Photos, thumbnails | v3 format binds each ciphertext to its file name or history row in the GCM associated data, so a moved ciphertext fails to decrypt (#211) | Mitigated |
 | T5 | A malicious upload exploits the image decoder | Photos | Extension allow-list, Pillow `verify()`, JPEG/PNG/WEBP only, size and dimension limits, for single and batch uploads (#116); Dependabot and pip-audit keep Pillow and OpenCV current | Mitigated |
 | T6 | A malicious dependency or workflow change | Supply chain | Dependabot, `pip-audit`, `bandit` in CI; only a human merges to `main` | Partial: `main` has no required status checks yet ([#114](https://github.com/vachan18/aarvi-vision/issues/114)) |
 | R1 | An admin denies deleting, exporting or restoring data | Admin actions | `app.audit` "admin_action" record for every sign-in, sign-out, state change, refused write and bulk download, with outcome and target ids (#116); retention purge audited (#82) | Partial: audit records go to stdout, so their retention depends on the host's log sink (see checklist) |
 | R2 | A person is enrolled without consent | Consent records | `POST /api/persons`, batch enrolment (#116) and enrolment from an unknown-face suggestion (#162) require consent and store policy hash, version, time and keyed IP hash | Mitigated |
 | I1 | Database or backup theft reveals face templates | Embeddings | Embeddings are AES-256-GCM encrypted and bound to their row (#145); backups are encrypted as a whole (#205) | Mitigated |
-| I16 | Data of a deleted person, or one who withdrew consent, survives | Photos, embeddings, history thumbnails, names | One erase path for delete, withdrawal and the retention purge removes history thumbnails too; `secure_delete` zeroes freed cells; a restore re-erases everyone in the erasure ledger (#207). A backup file already downloaded still holds them, encrypted | Mitigated |
+| I16 | Data of a deleted person, or one who withdrew consent, survives | Photos, embeddings, history thumbnails, names | One erase path for delete, withdrawal and the retention purge removes history thumbnails too; `secure_delete` on every connection; photo files overwritten before unlinking; a restore re-erases everyone in the erasure ledger (#207), and a signed ledger export carries it to a new instance (#211). A backup file already downloaded still holds them, encrypted; SSD and copy-on-write remnants stay encrypted | Mitigated |
 | I2 | Database theft reveals face thumbnails | Thumbnails | AES-256-GCM, plaintext column removed and file compacted (#81) | Mitigated |
 | I3 | `/person/<id>` page shows a profile and history without the API key | Names, history | `/person/<id>` applies the `API_KEY` check and returns 401 before reading anything; the other pages are shells that load data through the protected API (#147) | Mitigated |
 | I4 | An API-key holder reads face crops of people who never consented | Unknown-face crops | `GET /api/suggestions/unknown` is admin-only; the React app polls it only for admins (#116) | Mitigated |
@@ -125,16 +126,17 @@ Status values: **Mitigated**; **Partial** (some exposure remains, described in t
 | I7 | Face data, vectors or credentials leak into logs | Logs | `BiometricRedactionFilter` and `SecretRedactionFilter` on every record (#80, #90) | Mitigated |
 | I8 | Photo metadata reveals where and with which phone a photo was taken | Photos | EXIF/GPS, XMP, comments and PNG text removed before storage (#116) | Mitigated |
 | I9 | Version details help an attacker pick exploits | `/api/health`, `/api/diagnostics` | Python version removed from health; runtime versions only for admins (#116) | Mitigated |
-| I10 | Anyone can use `/api/recognize` to look up a face when `API_KEY` is unset | Names | `API_KEY` locks the whole API; the hardening checklist requires it on a public host | Partial: production does not yet refuse to start without `API_KEY` ([#78](https://github.com/vachan18/aarvi-vision/issues/78)) |
-| I11 | API-key holders can read single records (photos, history, thumbnails, presence, events) without admin | Names, photos | Documented in [admin-access-policy.md](admin-access-policy.md#not-covered-yet); the key is given only to trusted devices | Accepted risk |
+| I10 | Anyone can use `/api/recognize` to look up a face when `API_KEY` is unset | Names | `API_KEY` locks the whole API; production refuses to start without it (#211) | Mitigated |
+| I11 | API-key holders can read single records (photos, history, thumbnails, presence, events) without admin | Names, photos | Names, photos, consent, history, thumbnails and presence need an admin session (#211). The live-event stream (person ids, no names) and recognition results stay on the API key; see [admin-access-policy.md](admin-access-policy.md#not-covered-yet) | Accepted risk |
 | I12 | Traffic is downgraded to HTTP and sniffed | Boundary 1 | TLS at the proxy; `Strict-Transport-Security` on HTTPS responses (#116); `Secure` cookie | Mitigated |
 | I13 | Secrets are baked into the Docker image | `ENCRYPTION_KEY`, `.env` | `.dockerignore` excludes the key file, `.env*` and key material (#116); secrets are passed at runtime | Mitigated |
 | I14 | The key file is readable by other local users on Windows | `ENCRYPTION_KEY` | `chmod 0600` works on Linux and in Docker; on Windows use `ENCRYPTION_KEY` instead of the file | Accepted risk |
 | I15 | Google Fonts sees the IP of classic-UI viewers | Boundary 6 | The React app self-hosts fonts; the classic UI is being replaced (#138) | Accepted risk |
 | D1 | Flooding recognition or enrolment exhausts CPU | Recognition | Per-IP limits: `/recognize` 10/s, people 30/min; a bounded frame queue (`FRAME_QUEUE_MAX_SIZE`) drops the oldest frames | Partial: a full queue still accepts work instead of answering 503 ([#148](https://github.com/vachan18/aarvi-vision/issues/148)) |
-| D2 | A backup ZIP bomb fills memory or disk | Backup import | 50 MB upload cap; refused if it expands past `BACKUP_MAX_UNCOMPRESSED_BYTES` (512 MB) or has more than `BACKUP_MAX_ENTRIES` files (#116) | Mitigated |
+| D2 | A backup ZIP bomb fills memory or disk | Backup import | 50 MB upload cap on the import and batch routes only, 10 MB everywhere else (#211); refused if it expands past `BACKUP_MAX_UNCOMPRESSED_BYTES` (512 MB) or has more than `BACKUP_MAX_ENTRIES` files (#116) | Mitigated |
 | D3 | Live-event streams hold every server thread | SSE | `SSE_MAX_SUBSCRIBERS` (2) and a 300 s stream lifetime (#84) | Mitigated |
 | D4 | Batch upload and unknown-face enrolment have no rate limit | Admin routes | Admin-only, 50 MB cap on batch archives | Accepted risk |
+| D5 | A restart or deploy loses every enrolled person, photo, history row and the erasure ledger | `data/` on the live service | `PERSISTENT_STORAGE=false` logs a warning on every start; [disaster-recovery.md](disaster-recovery.md#ephemeral-hosts-render-free-plan) gives the export-and-restore routine | Accepted risk: production readiness not met |
 | E1 | Open mode (no `ADMIN_PASSCODE`) makes every caller an admin | All writes | Production refuses to start without a hashed passcode (#78); open mode logs a warning | Mitigated |
 | E2 | A new route forgets `@admin_required` | All writes | `tests/test_admin_route_policy.py` fails on any unsafe `/api` route without it (#76) | Mitigated |
 | E3 | CORS lets another site act with the admin's cookie | Session | CORS off by default; `*` never with credentials (#77) | Mitigated |
@@ -148,10 +150,11 @@ Each accepted risk names who accepted it (the maintainer, as part of #116) and w
 | ID | Why it is accepted | Revisit when |
 |---|---|---|
 | S3 | AARVI runs as one Gunicorn worker by design (in-memory frame queue and caches), so per-process limits are complete for the supported deployment. The global login pause also limits a restart-based reset. | More than one worker or instance is supported. |
-| I11 | A kiosk needs these reads to announce names and show history. The API key is the boundary for trusted devices; admin protects changes and bulk exports. | Untrusted devices get API keys, or per-user accounts are added. |
+| I11 | A kiosk needs live recognition and the event stream to announce visitors. Everything that lists names or shows faces needs an admin session (#211); what remains carries person ids or a single recognition result. | Untrusted devices get API keys, or per-user accounts are added. |
 | I14 | Windows is a development platform here. Production runs in Linux containers, where the file is 0600, and production requires `ENCRYPTION_KEY` in the environment anyway. | Windows becomes a supported production host. |
 | I15 | Affects only the legacy classic UI, which the React app is replacing (#138). Google sees an IP and a font request, not face data. | The classic UI stays after the React migration. |
 | D4 | Both routes need an admin session, and their inputs are size-capped. An admin flooding their own server is outside the threat model. | Non-admin roles can reach these routes. |
+| D5 | The owner keeps the live service on Render's free plan, which has no disk (#188, #211). The live site is a demo until a disk is attached. | Real people are enrolled on the live service. |
 
 ## 6. Production hardening checklist
 
@@ -159,11 +162,11 @@ Go through this before exposing AARVI beyond `localhost`, and again after any in
 
 **Secrets and mode**
 
-- [ ] `APP_ENV=production` (the default when `HOST` is not loopback). The app refuses to start without the next three.
+- [ ] `APP_ENV=production` (the default when `HOST` is not loopback). The app refuses to start without the next four.
 - [ ] `SECRET_KEY`: random, at least 32 characters (`python -c "import secrets; print(secrets.token_hex(32))"`).
 - [ ] `ENCRYPTION_KEY`: random, at least 32 characters, set in the environment rather than relying on the key file.
 - [ ] `ADMIN_PASSCODE`: a Werkzeug hash from `flask --app run hash-passcode`, never the plaintext.
-- [ ] `API_KEY` set on any host reachable from the internet. Without it, anyone can use face lookup and read names (I10).
+- [ ] `API_KEY`: random, at least 32 characters. Without it, anyone can use face lookup (I10).
 - [ ] `FLASK_DEBUG=0`.
 - [ ] Secrets live only in the host's secret store or an env file outside the repository and the image.
 
@@ -176,10 +179,11 @@ Go through this before exposing AARVI beyond `localhost`, and again after any in
 
 **Data and backups**
 
-- [ ] `DATA_DIR` on a persistent disk or volume (Render needs a disk added to the service).
+- [ ] `DATA_DIR` on a persistent disk or volume (Render needs a paid plan and a disk), and `PERSISTENT_STORAGE` not set to `false`. Restart once and check an enrolled person is still there ([deployment.md](deployment.md#verify-a-deployment)).
 - [ ] **Back up `ENCRYPTION_KEY` separately from the data backups**, for example in a password manager. Without it, every photo, thumbnail and embedding is unreadable and no backup can be restored ([photo-encryption.md](photo-encryption.md)).
 - [ ] Regular backups (**Export backup** on Manage people, or **Download backup** on Diagnostics), stored off the host. They are encrypted with the instance key (#205), so anyone holding both a backup and the key can restore it.
-- [ ] A test restore on a separate instance at least once, with the same key, and `flask --app run keys status` exiting 0 afterwards.
+- [ ] An erasure-ledger export (`flask --app run ledger export`) kept with each backup.
+- [ ] A test restore on a separate instance at least once, with the same key and the ledger, and `flask --app run keys status` exiting 0 afterwards ([disaster-recovery.md](disaster-recovery.md#test-it)).
 - [ ] `flask --app run keys verify-backup-copy` confirms the escrowed key copy after every rotation ([photo-encryption.md](photo-encryption.md#recovery-runbook-h14-206)).
 - [ ] `DATA_RETENTION_DAYS` and `HISTORY_THUMBNAILS` chosen on purpose and written down for the people enrolled.
 
@@ -190,7 +194,8 @@ Go through this before exposing AARVI beyond `localhost`, and again after any in
 
 **Operations**
 
-- [ ] Models installed with `python scripts/download_models.py`, which checks the pinned SHA-256s.
+- [ ] Models installed with `python scripts/download_models.py`, which checks the pinned SHA-256s; production checks them again at start.
+- [ ] The platform health check points at `/api/health/ready`.
 - [ ] Dependabot alerts, `pip-audit` and `bandit` green before each deploy.
 - [ ] When an admin leaves, or a device with the API key is lost: change the passcode or key, or run `flask --app run auth revoke-sessions`.
 - [ ] Private vulnerability reporting stays enabled for the repository ([SECURITY.md](../SECURITY.md)).

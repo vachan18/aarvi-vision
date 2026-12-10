@@ -390,8 +390,8 @@ AARVI handles biometric data, so privacy is a design requirement, not an option.
 - **Model versions:** face data is only matched against data made by the same recognition model. After a model change, older face data is skipped until an admin re-indexes it from Diagnostics (#82).
 - **Logs:** structured logs redact embeddings, image data and credentials (API key, passcode, tokens, session cookies) (#80). Client IPs are logged as a keyed pseudonym (`LOG_CLIENT_IP`), and live events and logs carry person ids, not names (#116).
 - **Audit trail:** every admin sign-in, sign-out, change, refused change and bulk download writes one `event_type: admin_action` log record with its outcome and target ids (#116). See [Audit trail](docs/admin-access-policy.md#audit-trail).
-- **Backups:** the manifest is signed with a key derived from the photo key and lists a hash of every file, so an edited backup is refused. The ZIP itself is not encrypted, so store it encrypted and off the host ([docs/photo-encryption.md](docs/photo-encryption.md)).
-- **Access control:** an optional `API_KEY` protects the API. `ADMIN_PASSCODE` protects every action that changes or bulk-exports data ([docs/admin-access-policy.md](docs/admin-access-policy.md)). Live recognition stays open.
+- **Backups:** encrypted with the instance key and signed, so an edited backup is refused (#205). A restore is verified before anything changes and swapped in as one step. Keep backups, and an export of the erasure ledger, off the host ([docs/disaster-recovery.md](docs/disaster-recovery.md)).
+- **Access control:** `API_KEY` protects the API and is required in production. `ADMIN_PASSCODE` protects every action that changes or bulk-exports data, and every read of names, photos, consent or history (#211). Live recognition needs only the API key ([docs/admin-access-policy.md](docs/admin-access-policy.md)).
 - **Sessions:** sign-ins live in a signed, HttpOnly, `SameSite=Lax` cookie (`Secure` in production). They survive restarts and work across workers; logging out, or changing the passcode or key, ends every session on every device (#80). See [Sessions](docs/admin-access-policy.md#sessions).
 - **Login brute-force protection:** `POST /api/auth/login` allows 10 attempts per minute per client, plus an exponential lockout after repeated failures and a global pause during a distributed attack. The client IP comes only from the socket or from declared proxies (`TRUSTED_PROXY_COUNT`), so rotating `X-Forwarded-For` does not reset the limits (#79).
 - **Hardening:** same-origin API by default, a strict Content-Security-Policy, HSTS on HTTPS, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, a `Permissions-Policy` that allows only the camera, rate limiting, upload checks and parameterised SQL.
@@ -420,9 +420,8 @@ Before exposing AARVI beyond `localhost`, work through the **[production hardeni
 | `SECRET_KEY` | At least 32 characters | `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `ENCRYPTION_KEY` | At least 32 characters. **Back it up**: losing it makes stored photos unreadable ([docs/photo-encryption.md](docs/photo-encryption.md)) | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
 | `ADMIN_PASSCODE` | A Werkzeug password hash, not the plaintext passcode | `flask --app run hash-passcode` |
+| `API_KEY` | At least 32 characters. Kiosks and scripts send it; browsers sign in with it once | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
 | `FLASK_DEBUG` | Must be `0` (the default) | |
-
-`API_KEY` stays optional. Also set it if the recognition and read-only API should not be public.
 
 For local use, keep `HOST=127.0.0.1`, which runs in development mode and logs an open-mode warning. You can also set `APP_ENV=development` explicitly.
 
@@ -430,7 +429,7 @@ For local use, keep `HOST=127.0.0.1`, which runs in development mode and logs an
 
 ```bash
 docker build -t aarvi .
-# prod.env holds SECRET_KEY, ENCRYPTION_KEY and ADMIN_PASSCODE (see Production mode)
+# prod.env holds SECRET_KEY, ENCRYPTION_KEY, ADMIN_PASSCODE and API_KEY (see Production mode)
 docker run -d -p 5000:5000 \
   --env-file prod.env \
   -v aarvi-data:/app/data \
@@ -443,19 +442,19 @@ Without those variables the container exits immediately and lists what is missin
 
 An older container may have kept its photo key only in `data/.encryption_key`. Setting `ENCRYPTION_KEY` keeps those photos readable, because the old file becomes a decrypt-only key. Run `flask --app run photos reencrypt` to move the photos to the new key ([docs/photo-encryption.md](docs/photo-encryption.md)).
 
-The image runs Gunicorn (1 worker, 4 threads) as a non-root user.
+The image runs Gunicorn (1 worker, 4 threads, [`gunicorn.conf.py`](gunicorn.conf.py)) as a non-root user, checks the model hashes at build time and reports health at `/api/health/ready`. Stop it with `docker stop -t 30` so in-flight requests can finish. More in [docs/deployment.md](docs/deployment.md).
 
 ### Render
 
 [`render.yaml`](render.yaml) defines the service (**New + → Blueprint** in Render):
 
-- **Build:** `pip install -r requirements.txt && python scripts/download_models.py`
-- **Start:** `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app`
-- Keep `SSE_MAX_SUBSCRIBERS` below `--threads`. To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
+- **Runtime:** Docker, from the same `Dockerfile` (the React app is built in the image).
+- **Health check:** `/api/health/ready`.
+- Keep `SSE_MAX_SUBSCRIBERS` below `GUNICORN_THREADS` (4). To check a deployment, run `python scripts/sse_load_test.py --base-url <url> --sse-clients 10`.
 
-The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_KEY` and `ADMIN_PASSCODE` (see [Production mode](#production-mode)). Set them under **Environment** as secret values **before** deploying this version. Otherwise the new deploy fails to boot and Render keeps the previous one running. If the service already has an `ENCRYPTION_KEY`, keep it unchanged; to replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
+The blueprint sets `APP_ENV=production` and asks for `SECRET_KEY`, `ENCRYPTION_KEY`, `ADMIN_PASSCODE` and `API_KEY` (see [Production mode](#production-mode)). Set them under **Environment** as secret values **before** deploying this version. Otherwise the new deploy fails to boot and Render keeps the previous one running. If the service already has an `ENCRYPTION_KEY`, keep it unchanged; to replace a short one, follow the rotation steps in [docs/photo-encryption.md](docs/photo-encryption.md).
 
-Add a persistent disk for `data/` (or set `DATA_DIR`). Keep `ALLOWED_ORIGINS` empty unless another site must call the API. Serve over HTTPS: browsers block the camera on plain HTTP outside localhost.
+The live service uses the free plan, which has no disk, so `render.yaml` sets `PERSISTENT_STORAGE=false` and every restart starts empty. **That is not production-ready** ([docs/deployment.md](docs/deployment.md)): for real use, add a disk mounted at `/app/data` and remove that setting. Keep `ALLOWED_ORIGINS` empty unless another site must call the API. Serve over HTTPS: browsers block the camera on plain HTTP outside localhost.
 
 ### Client IP behind a proxy
 

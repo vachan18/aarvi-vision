@@ -131,10 +131,10 @@ Records go to stdout with the other logs, so keep them in an access-controlled l
 `tests/test_admin_route_policy.py` walks `app.url_map` and fails if any route breaks the rule. When you add a route:
 
 - If it changes state, decorate it with `@admin_required`, placed directly under the route decorator and above any `@rate_limit`.
-- If it is a bulk-export `GET`, or returns biometric data of people who have not consented, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
+- If it is a bulk-export `GET`, or returns names, photos, consent records or history, decorate it with `@admin_required` **and** add its endpoint name to `ADMIN_GUARDED_GET_ENDPOINTS` in `app/auth.py`.
 - If it genuinely must stay open, decorate it with `@admin_exempt` **and** add it to `ADMIN_EXEMPT_ENDPOINTS`. Both are required, so the exemption is a reviewed decision.
 - Call it from the frontend with `AdminAuth.fetch(...)` rather than `fetch(...)`. For a download link, add the `data-admin-download` attribute.
 
 ## Not covered yet
 
-Single-record reads stay open: `GET /api/persons/<id>/image(s)`, `GET /api/history`, `GET /api/history/<id>/thumbnail`, `GET /api/analytics/presence` and `GET /api/events`. Whether reads also need protection is tracked under epic #74.
+Reads of people, photos, consent, history, thumbnails and presence need admin since [I6] #211. What stays on the API key alone: `POST /api/recognize` (a kiosk must recognise without a carer signed in), `GET /api/events` (live events carry person ids, never names), and aggregate counts such as `GET /api/history/stats`.
