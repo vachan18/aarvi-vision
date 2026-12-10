@@ -31,6 +31,24 @@ jobs:
       - name: Audit runtime dependencies
         run: pip-audit -r requirements.txt --strict
 
+  frontend-audit:
+    name: Dependency audit (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      # High and critical advisories in the React app's dependency tree fail the run (#211).
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=high
+
   static-analysis:
     name: Static security analysis (bandit)
     runs-on: ubuntu-latest

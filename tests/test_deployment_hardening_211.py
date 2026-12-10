@@ -180,7 +180,24 @@ def test_gunicorn_config_is_single_worker_with_a_graceful_stop(monkeypatch):
     assert conf["bind"] == "0.0.0.0:6123"
     assert conf["workers"] == 1
     assert 0 < conf["graceful_timeout"] < 30
-    assert callable(conf["worker_exit"])
+    assert conf["control_socket_disable"] is True  # /app is read-only in the image.
+
+
+def test_worker_exit_stops_the_scheduler_of_the_loaded_app_only():
+    from types import SimpleNamespace
+
+    from app.services.scheduler_service import EXTENSION_KEY
+
+    conf = runpy.run_path(str(ROOT / "gunicorn.conf.py"))
+    stopped = []
+    scheduler = SimpleNamespace(stop=lambda timeout: stopped.append(timeout))
+    server = SimpleNamespace(log=logging.getLogger("test"))
+    app = SimpleNamespace(extensions={EXTENSION_KEY: scheduler})
+    conf["worker_exit"](server, SimpleNamespace(wsgi=app))
+    assert stopped == [5.0]
+    # A worker that failed to boot has no app; the hook must not load one.
+    conf["worker_exit"](server, SimpleNamespace())
+    assert stopped == [5.0]
 
 
 def test_render_blueprint_uses_the_docker_image_and_the_readiness_probe():

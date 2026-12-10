@@ -21,13 +21,19 @@ accesslog = "-"
 errorlog = "-"
 # Nothing (keys, photos) is ever written to a shared temp dir by the server itself.
 worker_tmp_dir = "/dev/shm" if os.path.isdir("/dev/shm") else None
+# No runtime control socket (gunicornc): nothing uses it, and in the image the
+# app user's home (/app) is read-only, so creating one would fail.
+control_socket_disable = True
 
 
 def worker_exit(server, worker):
     """Stop the maintenance scheduler so a purge in progress ends cleanly."""
+    # The app this worker loaded; absent when the worker failed to boot, and
+    # it must not be imported again here.
+    app = getattr(worker, "wsgi", None)
+    if app is None or not hasattr(app, "extensions"):
+        return
     try:
-        from run import app
-
         from app.services.scheduler_service import EXTENSION_KEY
 
         scheduler = app.extensions.get(EXTENSION_KEY)
