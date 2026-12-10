@@ -21,6 +21,12 @@ import { useToast } from './ToastProvider';
 interface AuthContextValue {
   status: AuthStatus | undefined;
   isLoading: boolean;
+  /**
+   * True once the server will return names, face photos, history and suggestions:
+   * the user is an admin, or admin protection is off. False while status loads.
+   * Gate those queries on it, so signed-out users never get a passcode dialog ([I6] #211).
+   */
+  canSeeAdminData: boolean;
   /** Opens the sign-in dialog (admin passcode by default). Resolves true once signed in, false if cancelled. */
   requestSignIn: (kind?: SignInKind) => Promise<boolean>;
   signOut: () => Promise<void>;
@@ -148,6 +154,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status: statusQuery.data,
       isLoading: statusQuery.isPending,
+      canSeeAdminData: Boolean(
+        statusQuery.data && (statusQuery.data.is_admin || !statusQuery.data.admin_protection_enabled),
+      ),
       requestSignIn,
       signOut: async () => {
         try {

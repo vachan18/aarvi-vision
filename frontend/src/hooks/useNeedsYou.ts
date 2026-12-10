@@ -79,19 +79,21 @@ export function needsFrom(persons: readonly PersonSummary[], suggestions: number
   return needs;
 }
 
-/** "Needs you" for the bell and Home. Suggestions are carer-only, so they are skipped without admin. */
+/**
+ * "Needs you" for the bell and Home. People and suggestions are carer-only
+ * (#116, [I6] #211), so they are skipped without admin.
+ */
 export function useNeedsYou() {
-  const { status } = useAuth();
-  const canSeeSuggestions = Boolean(status && (!status.admin_protection_enabled || status.is_admin));
+  const { status, canSeeAdminData } = useAuth();
   const people = useQuery({
     queryKey: peopleKeys.list(''),
     queryFn: ({ signal }) => peopleApi.list('', signal),
-    enabled: status?.api_authenticated ?? true,
+    enabled: canSeeAdminData && (status?.api_authenticated ?? true),
   });
   const suggestions = useQuery({
     queryKey: ['suggestions', 'unknown'],
     queryFn: ({ signal }) => recognitionApi.suggestions(signal),
-    enabled: canSeeSuggestions,
+    enabled: canSeeAdminData,
     retry: false,
   });
   const needs = needsFrom(people.data?.persons ?? [], suggestions.data?.suggestions.length ?? 0);

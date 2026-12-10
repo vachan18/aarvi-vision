@@ -102,6 +102,7 @@ def health():
 
 
 @api_bp.get("/persons")
+@admin_required
 def list_persons():
     """List registered people with optional ?q= search filtering."""
     query = request.args.get("q", "").strip()
@@ -229,6 +230,7 @@ def create_person():
 
 
 @api_bp.get("/persons/<int:person_id>")
+@admin_required
 def get_person(person_id: int):
     """Retrieve a single person's profile."""
     person = PersonService.get_person(person_id)
@@ -349,6 +351,7 @@ def withdraw_person_consent(person_id: int):
 
 
 @api_bp.get("/persons/<int:person_id>/image")
+@admin_required
 def get_person_image(person_id: int):
     """Serve a person's registered facial image safely through an application route."""
     file_info = PersonService.get_person_image_file(person_id)
@@ -369,6 +372,7 @@ def get_person_image(person_id: int):
 
 
 @api_bp.get("/persons/<int:person_id>/images")
+@admin_required
 def list_person_images(person_id: int):
     """List all registered facial images for a person ([C2] Issue #27)."""
     person = PersonService.get_person(person_id)
@@ -430,6 +434,7 @@ def add_person_image(person_id: int):
 
 
 @api_bp.get("/persons/<int:person_id>/images/<int:image_id>")
+@admin_required
 def get_specific_person_image(person_id: int, image_id: int):
     """Serve a specific registered facial image file ([C2] Issue #27)."""
     file_info = PersonService.get_person_image_by_id(person_id, image_id)
@@ -579,6 +584,7 @@ def recognize():
 # ==========================================================================
 
 @api_bp.get("/history")
+@admin_required
 def list_history():
     """List recognition history records with optional search, person, and date range filters."""
     query = request.args.get("q")
@@ -650,6 +656,7 @@ def history_stats():
 
 
 @api_bp.get("/history/<int:log_id>")
+@admin_required
 def get_history_item(log_id: int):
     """Retrieve details for a single recognition log entry."""
     entry = RecognitionLogService.get_log(log_id)
@@ -659,6 +666,7 @@ def get_history_item(log_id: int):
 
 
 @api_bp.get("/history/<int:log_id>/thumbnail")
+@admin_required
 def get_history_thumbnail(log_id: int):
     """Serve a recognition-log face thumbnail, decrypted on the fly ([H7] Issue #81)."""
     try:
@@ -1046,6 +1054,7 @@ def purge_retention():
 
 
 @api_bp.get("/persons/<int:person_id>/consent")
+@admin_required
 def get_person_consent(person_id: int):
     """Retrieve verifiable biometric consent audit record and digital certificate ([E4] Issue #56)."""
     person = PersonService.get_person(person_id)
@@ -1226,6 +1235,7 @@ def analytics_latency():
 
 
 @api_bp.get("/analytics/presence")
+@admin_required
 def analytics_presence():
     """Retrieve individual or global person presence summaries and interaction timelines ([G4] Issue #68)."""
     from app.services.analytics_service import AnalyticsService

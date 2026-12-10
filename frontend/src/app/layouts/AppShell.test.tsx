@@ -102,6 +102,24 @@ describe('AppShell', () => {
     expect(await axe(container)).toHaveNoViolations();
   }, 20_000);
 
+  it('asks a signed-out visitor to sign in instead of loading names and history', async () => {
+    const { calls } = mockFetch({ 'GET /api/auth/status': () => status(true, false), ...HOME_ROUTES });
+    const { container, user } = renderApp('/');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home: Today' })).toBeInTheDocument();
+    expect(await screen.findByText('Sign in as the carer to see who came by today.')).toBeInTheDocument();
+    expect(screen.getByText('Sign in as the carer to see who was recognised.')).toBeInTheDocument();
+    expect(await screen.findByText('All systems ready')).toBeInTheDocument();
+    // Admin-only reads ([I6] #211) are never sent, so no passcode dialog pops up on load.
+    expect(calls.some((c) => c.path.startsWith('/api/persons'))).toBe(false);
+    expect(calls.some((c) => /^\/api\/history(\?|$)/.test(c.path))).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('dialog', { name: 'Admin sign-in' })).toBeInTheDocument();
+  }, 20_000);
+
   it('shows four tabs, marks the current one and the section tab', async () => {
     mockFetch({ 'GET /api/auth/status': () => status(false, false), ...HOME_ROUTES });
     renderApp('/history');

@@ -35,6 +35,17 @@ NEWLY_GUARDED_ROUTES = [
     ("POST", "/api/diagnostics/clear-cache", {}),
     ("GET", "/api/benchmark?iterations=1", {}),
     ("POST", "/api/benchmark?iterations=1", {}),
+    # Names, face photos, consent records and history ([I6] #211).
+    ("GET", "/api/persons", {}),
+    ("GET", "/api/persons/999999", {}),
+    ("GET", "/api/persons/999999/image", {}),
+    ("GET", "/api/persons/999999/images", {}),
+    ("GET", "/api/persons/999999/images/1", {}),
+    ("GET", "/api/persons/999999/consent", {}),
+    ("GET", "/api/history", {}),
+    ("GET", "/api/history/999999", {}),
+    ("GET", "/api/history/999999/thumbnail", {}),
+    ("GET", "/api/analytics/presence", {}),
 ]
 
 

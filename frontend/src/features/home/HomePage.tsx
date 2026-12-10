@@ -13,6 +13,7 @@ import {
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { NewFace } from '@/components/ui/faces';
@@ -88,19 +89,22 @@ function TodayBand({
   sightings,
   people,
 }: {
-  knownToday: number;
+  /** Null when who came by is not known: names and history are admin-only ([I6] #211). */
+  knownToday: number | null;
   newToday: boolean;
   sightings: number | null;
   people: readonly PersonSummary[] | null;
 }) {
   const now = new Date();
-  const came = knownToday + (newToday ? 1 : 0);
+  const came = knownToday === null ? null : knownToday + (newToday ? 1 : 0);
   const headline =
-    came === 0
-      ? 'Nobody has come by yet today'
-      : came === 1
-        ? '1 person came by today'
-        : `${String(came)} people came by today`;
+    came === null
+      ? 'Today'
+      : came === 0
+        ? 'Nobody has come by yet today'
+        : came === 1
+          ? '1 person came by today'
+          : `${String(came)} people came by today`;
   const photos = people?.reduce((sum, p) => sum + p.images_count, 0);
   const visitors = people?.filter((p) => p.is_guest).length;
   const kpis: { value: string; label: string }[] = [
@@ -155,17 +159,22 @@ function LastRecognised({
   log,
   person,
   isLoading,
+  signedOut,
 }: {
   log: HistoryLog | null;
   person: PersonSummary | null;
   isLoading: boolean;
+  /** Names and history are admin-only ([I6] #211). */
+  signedOut: boolean;
 }) {
   return (
     <section aria-labelledby="last-title" className={cn(card, 'flex flex-col p-5 md:p-6')}>
       <h2 id="last-title" className="text-base font-medium text-text-2">
         Last recognised
       </h2>
-      {isLoading ? (
+      {signedOut ? (
+        <p className="mt-3 text-text-2">Sign in as the carer to see who was recognised.</p>
+      ) : isLoading ? (
         <p role="status" className="mt-4 text-text-2">
           Loading…
         </p>
@@ -263,11 +272,14 @@ function TodayCard({
   isLoading,
   isError,
   onRetry,
+  onSignIn,
 }: {
   visits: readonly Visit[];
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  /** Set when names and history need a carer sign-in first ([I6] #211). */
+  onSignIn?: (() => void) | undefined;
 }) {
   return (
     <section aria-labelledby="today-title" className={cn(card, 'p-5 md:p-6')}>
@@ -279,7 +291,14 @@ function TodayCard({
           See all history
         </Link>
       </div>
-      {isLoading ? (
+      {onSignIn ? (
+        <div className="flex flex-col items-start gap-3 py-6">
+          <p className="text-text-2">Sign in as the carer to see who came by today.</p>
+          <Button size="sm" onClick={onSignIn}>
+            Sign in
+          </Button>
+        </div>
+      ) : isLoading ? (
         <p role="status" className="py-8 text-text-2">
           Loading today…
         </p>
@@ -464,9 +483,14 @@ function SystemCard() {
 /** Home (#192): what needs the carer, then who came by today. Every number comes from the API. */
 export function HomePage() {
   const today = useMemo(() => startOfToday(), []);
+  // Names, faces and history are admin-only ([I6] #211): ask for them only when they
+  // will be returned, so a signed-out visitor sees a sign-in hint, not a passcode dialog.
+  const { status, requestSignIn, canSeeAdminData: canSee } = useAuth();
+  const signedOut = status !== undefined && !canSee;
   const people = useQuery({
     queryKey: peopleKeys.list(''),
     queryFn: ({ signal }) => peopleApi.list('', signal),
+    enabled: canSee,
   });
   const stats = useQuery({
     queryKey: activityKeys.stats,
@@ -475,10 +499,12 @@ export function HomePage() {
   const todayLogs = useQuery({
     queryKey: activityKeys.history({ start: today, limit: 500 }),
     queryFn: ({ signal }) => activityApi.history({ start: today, limit: 500 }, signal),
+    enabled: canSee,
   });
   const recent = useQuery({
     queryKey: activityKeys.history({ limit: 50 }),
     queryFn: ({ signal }) => activityApi.history({ limit: 50 }, signal),
+    enabled: canSee,
   });
 
   const byId = useMemo(
@@ -493,7 +519,7 @@ export function HomePage() {
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6">
       <div className="flex flex-col gap-5 lg:gap-6">
         <TodayBand
-          knownToday={visits.filter((v) => v.key !== 'someone-new').length}
+          knownToday={signedOut ? null : visits.filter((v) => v.key !== 'someone-new').length}
           newToday={visits.some((v) => v.key === 'someone-new')}
           sightings={stats.data?.stats.today_count ?? null}
           people={people.data?.persons ?? null}
@@ -503,6 +529,7 @@ export function HomePage() {
           isLoading={todayLogs.isPending}
           isError={todayLogs.isError}
           onRetry={() => void todayLogs.refetch()}
+          onSignIn={signedOut ? () => void requestSignIn() : undefined}
         />
       </div>
       <div className="flex flex-col gap-5 lg:gap-6">
@@ -510,6 +537,7 @@ export function HomePage() {
           log={lastLog}
           person={lastLog?.person_id ? (byId.get(lastLog.person_id) ?? null) : null}
           isLoading={recent.isPending}
+          signedOut={signedOut}
         />
         <NeedsYou />
         <SystemCard />

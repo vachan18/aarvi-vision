@@ -85,6 +85,23 @@ describe('Live Vision page', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('never asks a signed-out kiosk user for names or history, so no passcode dialog opens', async () => {
+    const { calls } = mockFetch({
+      ...PAGE_DATA,
+      'GET /api/auth/status': () => json({ status: 'ok', admin_protection_enabled: true, is_admin: false }),
+    });
+    renderLive();
+    expect(await screen.findByRole('heading', { level: 1, name: "Who's here" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === '/api/auth/status')).toBe(true);
+    });
+    // Admin-only reads ([I6] #211) are never sent for a kiosk user.
+    expect(calls.some((c) => c.path.startsWith('/api/persons'))).toBe(false);
+    expect(calls.some((c) => c.path.startsWith('/api/history'))).toBe(false);
+    await expect(screen.findByRole('dialog', {}, { timeout: 1000 })).rejects.toThrow();
+    expect(screen.getByRole('region', { name: 'Answer' })).toHaveTextContent('Ready');
+  });
+
   it('never requests admin-only visitor suggestions for a signed-out kiosk user', async () => {
     const { calls } = mockFetch({
       ...PAGE_DATA,

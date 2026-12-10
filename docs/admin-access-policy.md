@@ -16,7 +16,8 @@ Under `/api/*`:
 
 1. **Every route that changes state** requires an admin session. That means any route accepting a method other than `GET`, `HEAD` or `OPTIONS`.
 2. **Every bulk export** requires an admin session, even though it is a `GET`.
-3. The only exceptions are the endpoints that must work without a session:
+3. **Every read that returns names, face photos, consent records or recognition history** requires an admin session ([I6] #211). The API key alone opens the API (live recognition, aggregate counts, health), not biometric data. Reads that only return counts (`/api/history/stats`, `/api/analytics/metrics`) stay open to API-key holders.
+4. The only exceptions are the endpoints that must work without a session:
 
 | Endpoint | Why it is exempt |
 |---|---|
@@ -39,6 +40,7 @@ Without a session, a protected endpoint returns `403`:
 | People | `POST /api/persons`, `PUT/DELETE /api/persons/<id>`, `POST /api/persons/<id>/image(s)`, `DELETE /api/persons/<id>/images/<id>`, `POST /api/persons/batch` (also `/api/people/batch`) |
 | Backup | `GET /api/database/export`, `POST /api/database/import` |
 | History | `DELETE /api/history`, `DELETE /api/history/<id>`, `GET /api/history/export` |
+| Biometric reads ([I6] #211) | `GET /api/persons`, `GET /api/persons/<id>`, `GET /api/persons/<id>/image`, `GET /api/persons/<id>/images`, `GET /api/persons/<id>/images/<id>`, `GET /api/persons/<id>/consent`, `GET /api/history`, `GET /api/history/<id>`, `GET /api/history/<id>/thumbnail`, `GET /api/analytics/presence` |
 | Analytics | `GET /api/analytics/presence/export` |
 | Unknown faces | `GET /api/suggestions/unknown` (it returns face crops of people who have not consented, [N1] #116), `POST /api/suggestions/unknown/<id>/enroll` (also requires `consent: true`, [H12] #162), `.../dismiss`, `POST /api/suggestions/unknown/clear` |
 | Maintenance | `POST /api/diagnostics/recompute`, `/reindex-embeddings`, `/clear-cache`, `POST /api/retention/purge`, `GET/POST /api/benchmark` |

@@ -62,6 +62,16 @@ def find_production_problems(config: Mapping) -> List[str]:
         ),
     )
 
+    problems += _secret_problem(
+        "API_KEY",
+        config.get("API_KEY"),
+        _GEN_SECRET_KEY,
+        missing_note=(
+            " Without it every /api endpoint, including live recognition, is open to "
+            "anyone who can reach the server."
+        ),
+    )
+
     passcode = config.get("ADMIN_PASSCODE")
     if not passcode:
         problems.append(

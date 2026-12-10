@@ -385,9 +385,10 @@ def test_e5_protected_mode_rejects_unauthorized_destructive_actions(protected_cl
     resp_purge = protected_client.post("/api/retention/purge")
     assert resp_purge.status_code == 403
 
-    # 5. But view-only dashboard endpoints remain open!
-    resp_list = protected_client.get("/api/persons")
-    assert resp_list.status_code == 200
+    # 5. Reads that expose names or photos need admin too ([I6] #211);
+    #    aggregate counts stay open.
+    assert protected_client.get("/api/persons").status_code == 403
+    assert protected_client.get("/api/history/stats").status_code == 200
 
     resp_auth_status = protected_client.get("/api/auth/status")
     assert resp_auth_status.status_code == 200
