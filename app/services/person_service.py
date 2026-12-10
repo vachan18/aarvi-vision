@@ -17,6 +17,7 @@ from app.services.consent_service import ConsentService
 from app.services.embedding_crypto import open_embedding, seal_embedding
 from app.services.face_detector import ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import get_face_recognizer
+from app.services.identity_gallery import mean_centroid
 from app.services.image_encryption_service import ImageEncryptionService
 from app.services import retention_service
 from app.services.retention_service import RetentionService, to_storage_iso
@@ -725,11 +726,8 @@ class PersonService:
             if not embs:
                 continue
 
-            # Calculate L2-normalized mean centroid across all registered photos
-            stacked = np.vstack(embs)
-            mean_vec = np.mean(stacked, axis=0, keepdims=True)
-            norm = np.linalg.norm(mean_vec)
-            centroid = mean_vec / norm if norm > 1e-6 else mean_vec
+            # L2-normalised mean centroid across all registered photos
+            centroid = mean_centroid(embs)
 
             results.append(
                 {

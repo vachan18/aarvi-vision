@@ -1,6 +1,7 @@
 """JSON API endpoints for health check, person registration, and real-time face recognition."""
 import base64
 import io
+import re
 from datetime import datetime, timezone
 
 import cv2
@@ -55,6 +56,9 @@ from app.services.rate_limiter import (
 from app.services.retention_service import RetentionService
 
 api_bp = Blueprint("api", __name__)
+
+# A live camera session's id, chosen by the client (#92).
+_STREAM_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
 
 def _error_response(message: str, code: int = 400):
@@ -465,12 +469,19 @@ def delete_specific_person_image(person_id: int, image_id: int):
 @admin_exempt
 @rate_limit(window_seconds=1.0)
 def recognize():
-    """Detect faces and match against registered persons from an image or video frame."""
+    """Detect faces and match against registered persons from an image or video frame.
+
+    Live clients send the same ``stream_id`` (8-64 of ``A-Za-z0-9_-``) with every
+    frame of one camera session; names are then confirmed over several frames
+    (#92). Without it the image is judged on its own.
+    """
     raw_bytes = None
+    raw_stream_id = None
 
     if request.is_json:
         data = request.get_json(silent=True) or {}
         img_data = data.get("image")
+        raw_stream_id = data.get("stream_id")
         if not img_data:
             return _error_response("No image provided in JSON request.", 400)
         # Strip data URL prefix if present (e.g. data:image/jpeg;base64,...)
@@ -485,11 +496,19 @@ def recognize():
         raw_bytes = request.files["image"].read(max_img_bytes + 1024)
         if len(raw_bytes) > max_img_bytes:
             return _error_response("Image file exceeds maximum allowed size.", 413)
+        raw_stream_id = request.form.get("stream_id")
     else:
         return _error_response("Image file (multipart) or base64 image (JSON) is required.", 400)
 
     if not raw_bytes:
         return _error_response("Uploaded image payload is empty.", 400)
+
+    if raw_stream_id in (None, ""):
+        stream_id = None
+    elif isinstance(raw_stream_id, str) and _STREAM_ID_RE.fullmatch(raw_stream_id):
+        stream_id = raw_stream_id
+    else:
+        return _error_response("stream_id must be 8-64 letters, digits, '-' or '_'.", 400)
 
     nparr = np.frombuffer(raw_bytes, np.uint8)
     img_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
@@ -499,10 +518,13 @@ def recognize():
     try:
         client_id = get_client_identifier()
         app_obj = current_app._get_current_object()
+        # The client address is part of the key, so nobody can feed frames into
+        # another client's tracks by guessing its stream id.
+        stream_key = (client_id, stream_id) if stream_id else None
 
         def _do_recognition():
             with app_obj.app_context():
-                return RecognitionService.recognize_faces(img_bgr)
+                return RecognitionService.recognize_faces(img_bgr, stream_key=stream_key)
 
         result = get_frame_queue().submit_frame(client_id, _do_recognition)
         if result is None:
@@ -511,6 +533,9 @@ def recognize():
         # Automatic debounced activity logging ([C1] Issue #26)
         if current_app.config.get("RECOGNITION_LOG_ENABLED", True):
             for face in result.get("faces", []):
+                confirmation = face.get("confirmation") or {}
+                if face.get("status") == "recognized" and confirmation.get("state") != "confirmed":
+                    continue  # logged once the name is confirmed (#92)
                 try:
                     exp_obj = face.get("expression")
                     exp_label = (
@@ -519,7 +544,7 @@ def recognize():
                         else str(exp_obj or "unavailable")
                     )
                     RecognitionLogService.log_recognition(
-                        person_id=face.get("person_id"),
+                        person_id=confirmation.get("person_id"),
                         confidence=face.get("similarity") or face.get("detection_confidence"),
                         expression=exp_label,
                         image_bgr=img_bgr,

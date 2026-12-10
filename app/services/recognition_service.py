@@ -1,7 +1,7 @@
 """Recognition pipeline combining face detection, embedding extraction, and identity matching."""
 import logging
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Hashable, List, Optional, Tuple
 
 import numpy as np
 from flask import current_app
@@ -10,6 +10,8 @@ from app.services import identity_gallery
 from app.services.expressions import get_expression_classifier
 from app.services.face_detector import get_face_detector
 from app.services.face_recognizer import get_face_recognizer
+from app.services.face_track_service import CONFIRMED, NONE, TrackInput, get_face_tracker
+from app.services.match_policy import RECOGNIZED, UNCERTAIN, MatchPolicy, classify
 
 log = logging.getLogger(__name__)
 
@@ -23,19 +25,29 @@ class RecognitionService:
         image_bgr: np.ndarray,
         cosine_threshold: Optional[float] = None,
         uncertain_threshold: Optional[float] = None,
+        stream_key: Optional[Hashable] = None,
     ) -> Dict[str, Any]:
         """Detect all faces in image_bgr, match each against registered persons,
         and classify visible facial expressions.
+
+        Each face's ``status`` is this frame's decision (``match_policy``). Its
+        ``confirmation`` is the stable one: with a ``stream_key`` (a live stream),
+        a name is confirmed only after several agreeing frames (#92); a single
+        image is confirmed from its one frame. Callers that speak or log names
+        must use ``confirmation``.
 
         Returns a structured dictionary with detected faces, matching identities,
         expression categories, similarities, bounding boxes, and processing duration.
         """
         start_time = time.perf_counter()
 
-        if cosine_threshold is None:
-            cosine_threshold = current_app.config.get("RECOGNITION_COSINE_THRESHOLD", 0.363)
-        if uncertain_threshold is None:
-            uncertain_threshold = current_app.config.get("RECOGNITION_UNCERTAIN_LOWER", 0.30)
+        config_policy = MatchPolicy.from_config(current_app.config)
+        policy = MatchPolicy(
+            threshold=config_policy.threshold if cosine_threshold is None else cosine_threshold,
+            uncertain_lower=config_policy.uncertain_lower if uncertain_threshold is None else uncertain_threshold,
+            min_margin=config_policy.min_margin,
+            min_face_px=config_policy.min_face_px,
+        )
 
         detector = get_face_detector()
         recognizer = get_face_recognizer()
@@ -62,6 +74,7 @@ class RecognitionService:
                 "status": "ok",
                 "faces_count": 0,
                 "faces": [],
+                "match_threshold": policy.threshold,
                 "processing_time_ms": duration_ms,
                 "detection_time_ms": detection_ms,
                 "recognition_time_ms": 0.0,
@@ -103,6 +116,7 @@ class RecognitionService:
         matches = iter(gallery.match(np.vstack(probes)) if probes else [])
 
         results: List[Dict[str, Any]] = []
+        names_by_id = dict(zip(gallery.person_ids, gallery.names))
         for face_info, expression_info, probe_embedding in prepared:
             box = face_info["box"]
             detect_confidence = face_info["confidence"]
@@ -133,22 +147,23 @@ class RecognitionService:
                 best_person_name = gallery.names[match.index]
                 best_photos_count = gallery.photos_count[match.index]
 
-            # Classification based on validated threshold
-            # SFace cosine threshold: >= 0.363 -> recognized
-            # between 0.30 and 0.363 -> uncertain
-            # < 0.30 -> unknown
+            # The thresholds, the look-alike margin and the face-size gate live in
+            # match_policy, shared with the evaluation harness (docs §4).
             sim_rounded = round(max(0.0, highest_similarity), 4)
+            face_status = classify(
+                None if match is None else match.similarity,
+                None if match is None else match.runner_up_similarity,
+                min(box["width"], box["height"]),
+                policy,
+            )
 
-            if len(gallery) and highest_similarity >= cosine_threshold:
-                face_status = "recognized"
+            if face_status == RECOGNIZED:
                 matched_id = best_person_id
                 matched_name = best_person_name
-            elif len(gallery) and highest_similarity >= uncertain_threshold:
-                face_status = "uncertain"
+            elif face_status == UNCERTAIN:
                 matched_id = None
                 matched_name = "Uncertain"
             else:
-                face_status = "unknown"
                 matched_id = None
                 matched_name = "Unknown"
 
@@ -196,6 +211,8 @@ class RecognitionService:
                 }
             )
 
+        cls._confirm(results, [probe for _, _, probe in prepared], names_by_id, stream_key)
+
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
         recognition_ms = max(0.0, round(duration_ms - detection_ms, 2))
 
@@ -214,9 +231,62 @@ class RecognitionService:
             "status": "ok",
             "faces_count": len(results),
             "faces": results,
+            "match_threshold": policy.threshold,
             "processing_time_ms": duration_ms,
             "detection_time_ms": detection_ms,
             "recognition_time_ms": recognition_ms,
         }
+
+    @staticmethod
+    def _confirm(
+        results: List[Dict[str, Any]],
+        embeddings: List[Optional[np.ndarray]],
+        names_by_id: Dict[int, str],
+        stream_key: Optional[Hashable],
+    ) -> None:
+        """Add ``track_id``, ``confirmation`` and a stable expression to each face, in place."""
+        def stable_expression(face: Dict[str, Any]) -> Optional[str]:
+            exp = face.get("expression")
+            return exp.get("label") if isinstance(exp, dict) and exp.get("status") == "classified" else None
+
+        if stream_key is None:
+            for face in results:
+                recognized = face["status"] == RECOGNIZED
+                face["track_id"] = None
+                face["confirmation"] = {
+                    "state": CONFIRMED if recognized else NONE,
+                    "person_id": face["person_id"] if recognized else None,
+                    "name": face["name"] if recognized else None,
+                    "frames_agreeing": 1 if recognized else 0,
+                    "frames_required": 1,
+                }
+                if isinstance(face.get("expression"), dict):
+                    face["expression"]["stable_label"] = stable_expression(face)
+            return
+
+        tracker = get_face_tracker()
+        inputs = [
+            TrackInput(
+                box=face["box"],
+                embedding=embedding,
+                person_id=face["person_id"] if face["status"] == RECOGNIZED else None,
+                expression=stable_expression(face),
+            )
+            for face, embedding in zip(results, embeddings)
+        ]
+        for face, track in zip(results, tracker.update(stream_key, inputs)):
+            state, person_id = track.state, track.person_id
+            if state == CONFIRMED and person_id not in names_by_id:
+                state, person_id = NONE, None  # deleted or expired since the frames were voted
+            face["track_id"] = track.track_id
+            face["confirmation"] = {
+                "state": state,
+                "person_id": person_id,
+                "name": names_by_id.get(person_id) if person_id is not None else None,
+                "frames_agreeing": track.frames_agreeing,
+                "frames_required": track.frames_required,
+            }
+            if isinstance(face.get("expression"), dict):
+                face["expression"]["stable_label"] = track.expression
 
     recognize_frame = recognize_faces

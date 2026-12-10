@@ -19,7 +19,9 @@ reused until something that affects matching changes:
 
 Matching gives the same decisions as the old loop: per person, the best of the
 cosine similarity to the centroid and to the nearest exemplar, and the first
-person (lowest id) wins a tie.
+person (lowest id) wins a tie. Each match also carries the runner-up person's
+score, so ``match_policy`` can refuse to name a face that two people fit
+almost equally well (#95).
 """
 from __future__ import annotations
 
@@ -46,12 +48,25 @@ def _l2_normalise_rows(matrix: np.ndarray) -> np.ndarray:
     return np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0)
 
 
+def mean_centroid(embeddings: List[np.ndarray]) -> np.ndarray:
+    """L2-normalised mean of one person's embeddings, shape (1, 128).
+
+    Shared by the live gallery and the evaluation harness so both score a
+    person the same way.
+    """
+    mean_vec = np.mean(np.vstack(embeddings), axis=0, keepdims=True)
+    norm = np.linalg.norm(mean_vec)
+    return mean_vec / norm if norm > 1e-6 else mean_vec
+
+
 @dataclass(frozen=True)
 class GalleryMatch:
-    """Best gallery entry for one probe."""
+    """Best gallery entry for one probe, and the runner-up person's score."""
 
     index: int
     similarity: float
+    runner_up_index: Optional[int] = None  # None when only one person is enrolled
+    runner_up_similarity: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -123,7 +138,16 @@ class GallerySnapshot:
         exemplar_best = np.maximum.reduceat(unit_probes @ self.exemplars.T, self.offsets, axis=1)
         per_person = np.maximum(exemplar_best, unit_probes @ self.centroids.T)
         best = np.argmax(per_person, axis=1)  # first maximum, i.e. lowest person id, like the old loop
-        return [GalleryMatch(int(b), float(per_person[row, b])) for row, b in enumerate(best)]
+        rows = np.arange(per_person.shape[0])
+        if per_person.shape[1] < 2:
+            return [GalleryMatch(int(b), float(per_person[row, b])) for row, b in zip(rows, best)]
+        others = per_person.copy()
+        others[rows, best] = -np.inf
+        second = np.argmax(others, axis=1)
+        return [
+            GalleryMatch(int(b), float(per_person[row, b]), int(s), float(per_person[row, s]))
+            for row, b, s in zip(rows, best, second)
+        ]
 
 
 _snapshot: Optional[GallerySnapshot] = None

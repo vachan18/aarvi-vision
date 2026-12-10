@@ -103,7 +103,8 @@ class FaceRecognizer:
     def compute_similarity(self, feature1: np.ndarray, feature2: np.ndarray) -> float:
         """Compute cosine similarity score between two facial embeddings.
 
-        Higher score indicates higher similarity. SFace cosine threshold is ~0.363.
+        Higher score indicates higher similarity. The match threshold is
+        RECOGNITION_COSINE_THRESHOLD (see match_policy).
         """
         if self._recognizer is None:
             raise ModelNotLoadedError("FaceRecognizer is not initialized.")
