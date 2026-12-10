@@ -132,6 +132,40 @@ def enforce_startup_policy(app: Flask) -> None:
         config["SECRET_KEY"] = secrets.token_hex(32)
 
 
+def enforce_deployment_checks(app: Flask) -> None:
+    """Production checks that need files rather than settings ([I6] #211).
+
+    * A pinned model file that does not match its SHA-256 stops the app: a
+      swapped recognizer could silently match the wrong people. A missing one is
+      logged; the readiness probe then reports the app as not ready.
+    * ``PERSISTENT_STORAGE=false`` (a host whose disk is wiped on every deploy,
+      such as Render's free plan) logs a loud warning on every start.
+    """
+    from .model_integrity import check_configured_models
+
+    config = app.config
+    if str(config.get("APP_ENV") or "").strip().lower() != "production":
+        return
+    tampered, missing = check_configured_models(config)
+    if tampered:
+        message = (
+            "Refusing to start: model files do not match their pinned SHA-256:\n"
+            + "\n".join(f"  - {p}" for p in tampered)
+            + "\nRebuild the image or run `python scripts/download_models.py`."
+        )
+        app.logger.critical(message)
+        raise InsecureConfigError(message)
+    for problem in missing:
+        app.logger.error("Model unavailable: %s. Recognition will not work until it is restored.", problem)
+    if not config.get("PERSISTENT_STORAGE", True):
+        app.logger.warning(
+            "PERSISTENT_STORAGE is off: the database, encrypted face photos and the erasure "
+            "ledger are on storage that is wiped on every deploy or restart. Export a backup "
+            "and the erasure ledger before each deploy. This deployment is NOT production-ready "
+            "for biometric data (see docs/deployment.md)."
+        )
+
+
 def _warn_open_mode(app: Flask) -> None:
     config = app.config
     open_parts = []

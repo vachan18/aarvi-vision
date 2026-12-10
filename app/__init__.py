@@ -18,7 +18,7 @@ from .services.embedding_crypto import run_embedding_migration
 from .services.image_encryption_service import init_photo_encryption
 from .services.recognition_log_service import init_history_thumbnails
 from .services.scheduler_service import start_maintenance_scheduler
-from .startup_checks import enforce_startup_policy
+from .startup_checks import enforce_deployment_checks, enforce_startup_policy
 
 
 def create_app(config_object=Config) -> Flask:
@@ -31,6 +31,8 @@ def create_app(config_object=Config) -> Flask:
     # Secure-by-default: production refuses to start without its secrets, before
     # any data directory or database is touched ([H4] #78).
     enforce_startup_policy(app)
+    # Pinned model hashes and the ephemeral-storage warning ([I6] #211).
+    enforce_deployment_checks(app)
 
     # Client IP comes from X-Forwarded-For only for declared proxy hops ([H5] #79).
     configure_proxy(app)

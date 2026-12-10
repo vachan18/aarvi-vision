@@ -3,12 +3,17 @@
 Tracks applied migrations in a `schema_version` table and automatically applies
 pending schema upgrades on startup.
 """
+import glob
 import logging
+import os
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple
 
 logger = logging.getLogger(__name__)
+
+SNAPSHOT_PREFIX = "pre-migration-"
+SNAPSHOTS_KEPT = 2
 
 
 def _normalize_persons_expires_at(conn: sqlite3.Connection) -> None:
@@ -205,6 +210,10 @@ class MigrationService:
         cls.init_version_table(conn)
         applied = cls.get_applied_versions(conn)
         newly_applied: List[int] = []
+        pending = [version for version, _name, _action in MIGRATIONS if version not in applied]
+        if pending and applied:
+            # An existing database is about to change shape: keep a copy to roll back to.
+            cls.snapshot_before_migrating(conn, max(applied))
 
         for version, name, action in MIGRATIONS:
             if version in applied:
@@ -249,6 +258,40 @@ class MigrationService:
                     raise
 
         return newly_applied
+
+    @staticmethod
+    def snapshot_before_migrating(conn: sqlite3.Connection, current_version: int):
+        """Copy the database next to itself before pending migrations run ([I6] #211).
+
+        Returns the snapshot path, or None for an in-memory database or when the copy
+        fails (logged; migrating still goes ahead). Only the newest
+        ``SNAPSHOTS_KEPT`` snapshots are kept; older ones are overwritten and removed.
+        The copy holds the same data as the database, so it lives in the same
+        protected directory and is covered by the same backups and erasure rules.
+        """
+        row = conn.execute("PRAGMA database_list").fetchone()
+        db_path = row[2] if row else ""
+        if not db_path:
+            return None
+        directory = os.path.dirname(os.path.abspath(db_path))
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+        target = os.path.join(directory, f"{SNAPSHOT_PREFIX}v{current_version}-{stamp}.db")
+        try:
+            dest = sqlite3.connect(target)
+            try:
+                conn.backup(dest)
+            finally:
+                dest.close()
+        except sqlite3.Error as exc:
+            logger.warning("Could not snapshot the database before migrating: %s", exc)
+            return None
+        logger.info("Saved a pre-migration copy of the database (schema v%d) as %s", current_version, target)
+        from app.secure_files import secure_remove
+
+        snapshots = sorted(glob.glob(os.path.join(directory, f"{SNAPSHOT_PREFIX}v*.db")), key=os.path.getmtime)
+        for old in snapshots[:-SNAPSHOTS_KEPT]:
+            secure_remove(old)
+        return target
 
     @classmethod
     def get_migration_history(cls, conn: sqlite3.Connection) -> List[Dict[str, Any]]:

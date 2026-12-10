@@ -430,6 +430,7 @@ API_KEY_EXEMPT_PATHS = frozenset(
         "/api/auth/key",
         "/api/auth/key/logout",
         "/api/health",
+        "/api/health/ready",
     }
 )
 

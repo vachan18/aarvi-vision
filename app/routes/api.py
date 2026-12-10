@@ -1,6 +1,7 @@
 """JSON API endpoints for health check, person registration, and real-time face recognition."""
 import base64
 import io
+import os
 import re
 from datetime import datetime, timezone
 
@@ -102,6 +103,38 @@ def health():
             },
         }
     )
+
+
+@api_bp.get("/health/ready")
+def health_ready():
+    """Readiness probe for the container and Render ([I6] #211).
+
+    Ready means: the database answers, the data directory is writable and the
+    face models load. The body never says which check failed (the log does),
+    because the probe is reachable without the API key.
+    """
+    problems = []
+    try:
+        from app.db import get_db
+
+        get_db().execute("SELECT 1").fetchone()
+    except Exception:
+        problems.append("database")
+    data_dir = current_app.config.get("DATA_DIR") or os.path.dirname(current_app.config["DATABASE_PATH"])
+    if not (os.path.isdir(data_dir) and os.access(data_dir, os.W_OK)):
+        problems.append("data directory not writable")
+    try:
+        from app.services.face_detector import get_face_detector
+        from app.services.face_recognizer import get_face_recognizer
+
+        get_face_detector()
+        get_face_recognizer()
+    except Exception:
+        problems.append("face models")
+    if problems:
+        current_app.logger.error("Readiness check failed: %s", ", ".join(problems))
+        return jsonify({"status": "not_ready"}), 503
+    return jsonify({"status": "ready"}), 200
 
 
 @api_bp.get("/persons")

@@ -95,6 +95,10 @@ class Config:
     # Base data directory outside static/ for privacy
     _BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(_BASE_DIR, "data")
+    # Whether DATA_DIR survives deploys and restarts ([I6] #211). Set to false on a
+    # host with an ephemeral disk (Render's free plan): production then warns loudly
+    # on every start, because that storage must not be the only copy of biometric data.
+    PERSISTENT_STORAGE = _env_bool("PERSISTENT_STORAGE", True)
     DATABASE_PATH = os.environ.get("DATABASE_PATH") or os.path.join(DATA_DIR, "app.db")
     UPLOAD_DIR = os.environ.get("UPLOAD_DIR") or os.path.join(DATA_DIR, "faces")
 
@@ -177,7 +181,8 @@ class Config:
     RATELIMIT_PEOPLE_PER_MIN = _env_int("RATELIMIT_PEOPLE_PER_MIN", 30)
 
     # Trusted reverse proxies ([H5] Issue #79). Number of proxies in front of the
-    # app that append the caller's address to X-Forwarded-For (Render: 1). The
+    # app that append the caller's address to X-Forwarded-For (Render behind
+    # Cloudflare: 2, see render.yaml). The
     # default 0 ignores the header, so clients cannot choose their own rate-limit
     # bucket. Too high lets clients spoof their IP; too low makes every client
     # share the proxy's address. Allowed range 0-5; anything else (including a
