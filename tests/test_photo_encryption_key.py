@@ -218,7 +218,7 @@ def test_backup_restores_on_another_instance_with_same_key(tmp_path, face_jpeg):
     instance_b = make_app(tmp_path / "b", ENCRYPTION_KEY="shared-photo-key")
     with instance_b.app_context():
         result = BackupService.import_backup(archive.getvalue())
-    assert "warning" not in result
+    assert "different key" not in result.get("warning", "")
     assert instance_b.test_client().get(f"/api/persons/{pid}/image").data == face_jpeg
 
 

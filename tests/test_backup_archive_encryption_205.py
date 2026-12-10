@@ -64,7 +64,9 @@ def test_round_trip_to_another_instance_with_the_same_key(source, tmp_path):
     target = make_app(tmp_path / "b", ENCRYPTION_KEY="shared-key")
     with target.app_context():
         result = BackupService.import_backup(archive)
-        assert result["persons_restored"] == 1 and "warning" not in result
+        assert result["persons_restored"] == 1
+        # A fresh instance has no ledger of its own: only that note, no key problem ([I6] #211).
+        assert "different key" not in result.get("warning", "")
         blob = get_db().execute("SELECT embedding FROM face_embeddings").fetchone()[0]
         assert is_encrypted(blob)
         assert np.array_equal(open_embedding(blob, pid, image_id)[0], vec)

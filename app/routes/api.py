@@ -57,6 +57,9 @@ from app.services.retention_service import RetentionService
 
 api_bp = Blueprint("api", __name__)
 
+# Room for multipart boundaries and form fields around an uploaded archive.
+_MULTIPART_OVERHEAD = 1024 * 1024
+
 # A live camera session's id, chosen by the client (#92).
 _STREAM_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
@@ -734,14 +737,15 @@ def export_database():
 @rate_limit(limit=5, window_seconds=60.0)
 def import_database():
     """Safely restore or merge profiles from an uploaded backup ZIP archive."""
+    # Backups may be larger than the app-wide 10 MB request limit ([I6] #211).
+    max_backup_bytes = 50 * 1024 * 1024
+    if request.content_length and request.content_length > max_backup_bytes + _MULTIPART_OVERHEAD:
+        return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
+    request.max_content_length = max_backup_bytes + _MULTIPART_OVERHEAD
+
     file_storage = request.files.get("backup") or request.files.get("file")
     if not file_storage:
         return _error_response("A backup ZIP archive file is required.", 400)
-
-    # Validate upload size (max 50 MB)
-    max_backup_bytes = 50 * 1024 * 1024
-    if request.content_length and request.content_length > max_backup_bytes:
-        return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
 
     try:
         from app.services.backup_service import BackupService
@@ -750,7 +754,12 @@ def import_database():
             return _error_response("Backup archive exceeds maximum allowed size (50MB).", 413)
         mode = request.form.get("mode", "restore")
         allow_unsigned = request.form.get("allow_unsigned", "").strip().lower() in {"1", "true", "yes", "on"}
-        result = BackupService.import_backup(raw_bytes, mode=mode, allow_unsigned=allow_unsigned)
+        # Optional signed erasure-ledger export from the instance the backup came from.
+        ledger_storage = request.files.get("ledger")
+        ledger_bytes = ledger_storage.read(5 * 1024 * 1024) if ledger_storage else None
+        result = BackupService.import_backup(
+            raw_bytes, mode=mode, allow_unsigned=allow_unsigned, ledger_bytes=ledger_bytes
+        )
         _publish_database_updated("backup_restored", count=result.get("persons_restored", 0))
         return jsonify(result), 200
     except ValidationError as exc:
@@ -811,6 +820,12 @@ def clear_diagnostics_cache():
 @admin_required
 def batch_register_people():
     """Process a ZIP archive containing face images organized by person for batch enrollment."""
+    # Batch archives may be larger than the app-wide 10 MB request limit ([I6] #211).
+    max_zip_size = 50 * 1024 * 1024
+    if request.content_length and request.content_length > max_zip_size + _MULTIPART_OVERHEAD:
+        return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
+    request.max_content_length = max_zip_size + _MULTIPART_OVERHEAD
+
     file_storage = (
         request.files.get("batch")
         or request.files.get("file")
@@ -818,10 +833,6 @@ def batch_register_people():
     )
     if not file_storage:
         return _error_response("A ZIP archive file containing images is required.", 400)
-
-    max_zip_size = 50 * 1024 * 1024
-    if request.content_length and request.content_length > max_zip_size:
-        return _error_response("Batch ZIP archive exceeds maximum allowed size (50MB).", 413)
 
     # The operator confirms that every person in the archive consented ([N1] #116);
     # each new profile then gets the same consent record as POST /api/persons.

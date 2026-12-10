@@ -20,6 +20,46 @@ history_cli = AppGroup("history", help="Manage recognition history ([H7] Issue #
 embeddings_cli = AppGroup("embeddings", help="Manage encrypted face embeddings ([H9] Issue #145).")
 keys_cli = AppGroup("keys", help="Check the encryption key and every encrypted store ([H14] Issue #206).")
 persons_cli = AppGroup("persons", help="Erase enrolled people ([H15] Issue #207).")
+ledger_cli = AppGroup(
+    "ledger", help="Export or import the erasure ledger, so a restore cannot bring back erased people ([I6] #211)."
+)
+
+
+@ledger_cli.command("export")
+@click.argument("path", type=click.Path(dir_okay=False, writable=True))
+def ledger_export_command(path):
+    """Write the signed erasure ledger (fingerprints only, no names) to PATH.
+
+    Keep the newest copy with your off-site backups: if this server is lost, a
+    restore onto a new one needs it to keep erased people erased.
+    """
+    from app.services.backup_service import export_ledger
+
+    data = export_ledger()
+    with open(path, "wb") as f:
+        f.write(data)
+    audit_event("ledger_export", "success", source="cli")
+    click.echo(f"Wrote the erasure ledger to {path}.")
+
+
+@ledger_cli.command("import")
+@click.argument("path", type=click.Path(exists=True, dir_okay=False))
+def ledger_import_command(path):
+    """Merge a signed erasure ledger export and erase anyone it names."""
+    from app.services.backup_service import import_ledger
+    from app.validators import ValidationError
+
+    with open(path, "rb") as f:
+        raw = f.read(5 * 1024 * 1024)
+    try:
+        result = import_ledger(raw)
+    except ValidationError as exc:
+        audit_event("ledger_import", "failure", source="cli")
+        raise click.ClickException(str(exc))
+    audit_event("ledger_import", "success", source="cli", **result)
+    click.echo(
+        f"Added {result['entries_added']} erasure record(s); erased {result['re_erased']} person(s) again."
+    )
 
 
 def _report(result: dict) -> None:
@@ -198,5 +238,6 @@ def register_cli(app: Flask) -> None:
     app.cli.add_command(embeddings_cli)
     app.cli.add_command(keys_cli)
     app.cli.add_command(persons_cli)
+    app.cli.add_command(ledger_cli)
     # Top-level alias named in the issue.
     app.cli.add_command(rotate_key_command, name="rotate-encryption-key")
