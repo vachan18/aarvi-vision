@@ -13,7 +13,12 @@ The AES key and an 8-byte key id are derived from that secret with HKDF-SHA256.
 
 File formats:
 
-* v2 ``AERGCM2\\0`` | key id (8) | nonce (12) | ciphertext + tag. Written by this version.
+* v3 ``AERGCM3\\0`` | key id (8) | nonce (12) | ciphertext + tag. Written by this
+  version. The AAD is the header plus a context string (``file=<stored name>`` for
+  photos, ``log=<id>`` for history thumbnails), so a ciphertext copied onto another
+  file or row no longer decrypts ([I6] #211).
+* v2 ``AERGCM2\\0`` | key id (8) | nonce (12) | ciphertext + tag. AAD is the header
+  only. Still readable; ``flask --app run photos reencrypt`` upgrades it to v3.
 * v1 ``AERGCM1\\0`` | nonce (12) | ciphertext + tag. Legacy format whose key was
   ``SHA-256(prefix + ENCRYPTION_KEY or SECRET_KEY)``. Still readable when the old
   secret is available; ``flask --app run photos reencrypt`` upgrades it to v2.
@@ -33,14 +38,16 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from flask import Flask, current_app
+from flask import Flask, current_app, has_app_context
 
 logger = logging.getLogger(__name__)
 
 MAGIC_HEADER_V1 = b"AERGCM1\0"
 MAGIC_HEADER_V2 = b"AERGCM2\0"
+MAGIC_HEADER_V3 = b"AERGCM3\0"
 # Header written by the current format.
-MAGIC_HEADER = MAGIC_HEADER_V2
+MAGIC_HEADER = MAGIC_HEADER_V3
+_KEYED_FORMATS = {"v2": MAGIC_HEADER_V2, "v3": MAGIC_HEADER_V3}
 KEY_ID_LENGTH = 8
 NONCE_LENGTH = 12
 TAG_LENGTH = 16
@@ -152,6 +159,11 @@ class PhotoKeyring:
 # backup manifest). Lookup by key id uses the whole keyring, so data written
 # under a previous key stays readable during a rotation.
 SEAL_HEADER_LENGTH = 8 + KEY_ID_LENGTH + NONCE_LENGTH
+
+
+def thumbnail_context(log_id: int) -> str:
+    """AAD context of a history thumbnail: the recognition-log row it belongs to."""
+    return f"log={int(log_id)}"
 
 
 def _live_keyring(keyring: Optional[PhotoKeyring]) -> PhotoKeyring:
@@ -289,8 +301,49 @@ def _write_key_file_atomic(path: str, raw: bytes, exclusive: bool) -> bool:
                 pass
 
 
-def _load_or_create_key_file(path: str) -> bytes:
+def _encrypted_data_exists(config: Mapping[str, Any]) -> bool:
+    """True when photos, embeddings or thumbnails already exist that some key must open."""
+    upload_dir = config.get("UPLOAD_DIR")
+    if upload_dir and ImageEncryptionService._stored_files(upload_dir):
+        return True
+    db_path = config.get("DATABASE_PATH")
+    if not db_path or not os.path.exists(db_path):
+        return False
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return False
+    try:
+        for sql in (
+            "SELECT 1 FROM face_embeddings LIMIT 1",
+            "SELECT 1 FROM recognition_logs WHERE thumbnail_enc IS NOT NULL LIMIT 1",
+        ):
+            try:
+                if conn.execute(sql).fetchone():
+                    return True
+            except sqlite3.Error:  # Table or column not created yet.
+                continue
+        return False
+    finally:
+        conn.close()
+
+
+def _load_or_create_key_file(path: str, config: Optional[Mapping[str, Any]] = None) -> bytes:
     if not os.path.exists(path):
+        # A missing key file next to existing encrypted data, with no previous key to
+        # read it, means the key was lost or moved. Quietly making a new one would leave
+        # everything unreadable ([I6] #211). With a previous key (an interrupted
+        # rotation), a new primary is fine: `photos reencrypt` finishes the move.
+        previous_configured = os.path.exists(
+            os.path.join(os.path.dirname(path), PREVIOUS_KEY_FILE_NAME)
+        ) or bool((config or {}).get("ENCRYPTION_KEY_PREVIOUS"))
+        if config is not None and not previous_configured and _encrypted_data_exists(config):
+            raise EncryptionKeyError(
+                f"The photo encryption key file {path} is missing, but encrypted photos or face data "
+                "already exist. Restore the key file from your backup (or set ENCRYPTION_KEY / "
+                "ENCRYPTION_KEY_PREVIOUS to it). To start over with no data, delete the data "
+                "directory first."
+            )
         if _write_key_file_atomic(path, secrets.token_bytes(KEY_LENGTH), exclusive=True):
             logger.warning(
                 "Generated a new photo encryption key at %s. Back this file up: without it "
@@ -331,6 +384,21 @@ def keys_from_secret_text(text: str) -> List[PhotoKey]:
     return keys
 
 
+def previous_keys_from_env(text: str) -> List[PhotoKey]:
+    """Keys named by ``ENCRYPTION_KEY_PREVIOUS``: one value, or several separated by commas.
+
+    The whole value is also tried as one key, so an old secret that happens to
+    contain a comma keeps working ([I6] #211).
+    """
+    text = (text or "").strip()
+    candidates = [text] + [part.strip() for part in text.split(",")] if "," in text else [text]
+    keys: Dict[bytes, PhotoKey] = {}
+    for candidate in candidates:
+        for key in keys_from_secret_text(candidate):
+            keys.setdefault(key.key_id, key)
+    return list(keys.values())
+
+
 def build_keyring(config: Mapping[str, Any], static_folder: Optional[str] = None) -> PhotoKeyring:
     """Resolve the photo keyring from configuration (see module docstring for order)."""
     data_dir = config.get("DATA_DIR") or os.path.dirname(config["UPLOAD_DIR"])
@@ -360,7 +428,7 @@ def build_keyring(config: Mapping[str, Any], static_folder: Optional[str] = None
                 "python -c \"import secrets; print(secrets.token_urlsafe(32))\", store it in "
                 "your secret manager, and keep a backup: losing it makes stored face photos unreadable."
             )
-        primary = PhotoKey.from_secret(_load_or_create_key_file(key_file))
+        primary = PhotoKey.from_secret(_load_or_create_key_file(key_file, config))
         source = "file"
         active_key_file = key_file
 
@@ -368,7 +436,7 @@ def build_keyring(config: Mapping[str, Any], static_folder: Optional[str] = None
         old = PhotoKey.from_secret(_read_key_file(previous_file))
         previous[old.key_id] = old
     prev_env = (config.get("ENCRYPTION_KEY_PREVIOUS") or "").strip()
-    for old in keys_from_secret_text(prev_env):
+    for old in previous_keys_from_env(prev_env):
         previous[old.key_id] = old
     previous.pop(primary.key_id, None)
 
@@ -419,38 +487,64 @@ class ImageEncryptionService:
 
     @staticmethod
     def format_of(data: bytes) -> str:
-        """Return ``"v2"``, ``"v1"`` or ``"plaintext"`` for stored bytes."""
-        if (
-            data.startswith(MAGIC_HEADER_V2)
-            and len(data) >= len(MAGIC_HEADER_V2) + KEY_ID_LENGTH + NONCE_LENGTH + TAG_LENGTH
-        ):
-            return "v2"
+        """Return ``"v3"``, ``"v2"``, ``"v1"`` or ``"plaintext"`` for stored bytes."""
+        for fmt, magic in _KEYED_FORMATS.items():
+            if data.startswith(magic) and len(data) >= len(magic) + KEY_ID_LENGTH + NONCE_LENGTH + TAG_LENGTH:
+                return fmt
         if data.startswith(MAGIC_HEADER_V1) and len(data) >= len(MAGIC_HEADER_V1) + NONCE_LENGTH + TAG_LENGTH:
             return "v1"
         return "plaintext"
 
     @classmethod
     def is_encrypted(cls, data: bytes) -> bool:
-        """Check if binary data carries a (v1 or v2) encryption header."""
+        """Check if binary data carries a (v1, v2 or v3) encryption header."""
         return cls.format_of(data) != "plaintext"
 
     @staticmethod
     def key_id_of(data: bytes) -> Optional[bytes]:
-        """Key id of a v2 blob, else None."""
-        if ImageEncryptionService.format_of(data) != "v2":
+        """Key id of a v2 or v3 blob, else None."""
+        fmt = ImageEncryptionService.format_of(data)
+        if fmt not in _KEYED_FORMATS:
             return None
-        start = len(MAGIC_HEADER_V2)
+        start = len(_KEYED_FORMATS[fmt])
         return data[start : start + KEY_ID_LENGTH]
 
     @classmethod
-    def encrypt_bytes(cls, plaintext: bytes, key: Optional[PhotoKey] = None) -> bytes:
-        """Encrypt raw image bytes as v2 under ``key`` (default: the primary key)."""
+    def is_current(cls, data: bytes, keyring: PhotoKeyring) -> bool:
+        """True when ``data`` is v3 under the primary key: nothing left to upgrade."""
+        return cls.format_of(data) == "v3" and cls.key_id_of(data) == keyring.primary.key_id
+
+    @staticmethod
+    def _context_aad(context: Optional[str]) -> bytes:
+        if not context:
+            raise ValueError("Encrypted data in the v3 format needs its context (file name or log id).")
+        return b"ctx=" + context.encode("utf-8")
+
+    @classmethod
+    def encrypt_bytes(
+        cls, plaintext: bytes, key: Optional[PhotoKey] = None, context: Optional[str] = None
+    ) -> bytes:
+        """Encrypt raw image bytes under ``key`` (default: the primary key).
+
+        With ``context`` (``file=<name>`` or ``log=<id>``) the result is v3 and only
+        decrypts with the same context. Without it, v2 (kept for callers that have
+        no context, such as tests of the legacy format).
+        """
         if not plaintext or cls.is_encrypted(plaintext):
             return plaintext
         photo_key = key or cls.get_keyring().primary
-        aad = MAGIC_HEADER_V2 + photo_key.key_id
+        magic = MAGIC_HEADER_V3 if context else MAGIC_HEADER_V2
+        header = magic + photo_key.key_id
+        aad = header + (cls._context_aad(context) if context else b"")
         nonce = os.urandom(NONCE_LENGTH)
-        return aad + nonce + AESGCM(photo_key.key).encrypt(nonce, plaintext, aad)
+        return header + nonce + AESGCM(photo_key.key).encrypt(nonce, plaintext, aad)
+
+    @staticmethod
+    def _plaintext_allowed() -> bool:
+        """Unencrypted stored data is refused in production unless a caller migrates it."""
+        if not has_app_context():
+            return True
+        return str(current_app.config.get("APP_ENV", "development")).strip().lower() != "production"
 
     @classmethod
     def decrypt_bytes(
@@ -458,13 +552,26 @@ class ImageEncryptionService:
         data: bytes,
         key: Optional[PhotoKey] = None,
         keyring: Optional[PhotoKeyring] = None,
+        context: Optional[str] = None,
+        allow_plaintext: Optional[bool] = None,
     ) -> bytes:
-        """Decrypt v1/v2 data, or return unencrypted bytes unchanged (backward-compatible)."""
+        """Decrypt v1/v2/v3 data.
+
+        v3 needs the ``context`` it was written with. Unencrypted bytes are returned
+        unchanged only outside production, or when ``allow_plaintext`` is True (the
+        migration paths that encrypt them next).
+        """
         fmt = cls.format_of(data) if data else "plaintext"
         if fmt == "plaintext":
+            allowed = cls._plaintext_allowed() if allow_plaintext is None else allow_plaintext
+            if data and not allowed:
+                raise ValueError(
+                    "Refusing unencrypted stored image data in production. "
+                    "Run `flask --app run photos reencrypt` to encrypt it."
+                )
             return data
 
-        if fmt == "v2":
+        if fmt in _KEYED_FORMATS:
             key_id = cls.key_id_of(data)
             if key is not None:
                 photo_key = key if key.key_id == key_id else None
@@ -475,10 +582,11 @@ class ImageEncryptionService:
                 raise ValueError(
                     f"Failed to decrypt image: it was encrypted with an unknown key (id {key_id.hex()})."
                 )
-            aad = data[: len(MAGIC_HEADER_V2) + KEY_ID_LENGTH]
-            nonce = data[len(aad) : len(aad) + NONCE_LENGTH]
+            header = data[: len(_KEYED_FORMATS[fmt]) + KEY_ID_LENGTH]
+            aad = header + (cls._context_aad(context) if fmt == "v3" else b"")
+            nonce = data[len(header) : len(header) + NONCE_LENGTH]
             try:
-                return AESGCM(photo_key.key).decrypt(nonce, data[len(aad) + NONCE_LENGTH :], aad)
+                return AESGCM(photo_key.key).decrypt(nonce, data[len(header) + NONCE_LENGTH :], aad)
             except Exception as exc:
                 logger.error("Failed to decrypt facial image: %s", type(exc).__name__)
                 raise ValueError("Failed to decrypt image: authentication tag mismatch or invalid key.") from exc
@@ -499,12 +607,21 @@ class ImageEncryptionService:
         )
         raise ValueError("Failed to decrypt image: authentication tag mismatch or invalid key.")
 
+    @staticmethod
+    def file_context(file_path: str) -> str:
+        """AAD context of a stored photo: its file name, which the database row records."""
+        return "file=" + os.path.basename(file_path)
+
     @classmethod
-    def read_image_file(cls, file_path: str) -> bytes:
-        """Read an image file from disk and transparently decrypt it if encrypted."""
+    def read_image_file(
+        cls, file_path: str, keyring: Optional[PhotoKeyring] = None, allow_plaintext: Optional[bool] = None
+    ) -> bytes:
+        """Read an image file from disk and decrypt it, bound to its file name."""
         with open(file_path, "rb") as f:
             raw = f.read()
-        return cls.decrypt_bytes(raw)
+        return cls.decrypt_bytes(
+            raw, keyring=keyring, context=cls.file_context(file_path), allow_plaintext=allow_plaintext
+        )
 
     @staticmethod
     def _atomic_write(file_path: str, data: bytes) -> None:
@@ -522,8 +639,8 @@ class ImageEncryptionService:
 
     @classmethod
     def write_encrypted_image(cls, file_path: str, plaintext: bytes) -> None:
-        """Encrypt plaintext image bytes and write safely to file path."""
-        cls._atomic_write(file_path, cls.encrypt_bytes(plaintext))
+        """Encrypt plaintext image bytes (v3, bound to the file name) and write them atomically."""
+        cls._atomic_write(file_path, cls.encrypt_bytes(plaintext, context=cls.file_context(file_path)))
 
     @staticmethod
     def _stored_files(upload_dir: str) -> List[str]:
@@ -543,16 +660,18 @@ class ImageEncryptionService:
         keyring = keyring or cls.get_keyring()
         upload_dir = upload_dir or current_app.config["UPLOAD_DIR"]
         stats: Dict[str, Any] = {
-            "current": [], "previous": [], "unknown_key": [], "v1": [], "plaintext": [],
+            "current": [], "previous": [], "unbound": [], "unknown_key": [], "v1": [], "plaintext": [],
         }
-        header_len = len(MAGIC_HEADER_V2) + KEY_ID_LENGTH + NONCE_LENGTH + TAG_LENGTH
+        header_len = len(MAGIC_HEADER_V3) + KEY_ID_LENGTH + NONCE_LENGTH + TAG_LENGTH
         for path in cls._stored_files(upload_dir):
             with open(path, "rb") as f:
                 head = f.read(header_len)
             fmt = cls.format_of(head)
-            if fmt == "v2":
+            if fmt in _KEYED_FORMATS:
                 kid = cls.key_id_of(head)
-                if kid == keyring.primary.key_id:
+                if keyring.find(kid) is not None and fmt == "v2":
+                    stats["unbound"].append(path)
+                elif kid == keyring.primary.key_id:
                     stats["current"].append(path)
                 elif kid in keyring.previous:
                     stats["previous"].append(path)
@@ -596,12 +715,16 @@ class ImageEncryptionService:
                 _FIX_HINT,
             )
         # Plaintext embeddings are not counted: the startup migration encrypts them next.
-        outdated = len(stats["v1"]) + len(stats["previous"]) + len(stats["plaintext"]) + len(embeddings["previous"])
+        outdated = (
+            len(stats["v1"]) + len(stats["previous"]) + len(stats["unbound"]) + len(stats["plaintext"])
+            + len(embeddings["previous"])
+        )
         if outdated:
             logger.warning(
-                "%d stored photo(s) are not encrypted with the current key (v1: %d, previous key: %d, "
-                "unencrypted: %d). Run `flask --app run photos reencrypt` to upgrade them.",
-                outdated, len(stats["v1"]), len(stats["previous"]), len(stats["plaintext"]),
+                "%d stored photo(s) are not in the current format and key (v1: %d, previous key: %d, "
+                "not bound to their file (v2): %d, unencrypted: %d). "
+                "Run `flask --app run photos reencrypt` to upgrade them.",
+                outdated, len(stats["v1"]), len(stats["previous"]), len(stats["unbound"]), len(stats["plaintext"]),
             )
         return {
             "ok": not unreadable and not bad_embeddings,
@@ -618,7 +741,7 @@ class ImageEncryptionService:
         keyring: Optional[PhotoKeyring] = None,
         legacy_seeds: Iterable[str] = (),
     ) -> Dict[str, Any]:
-        """Re-encrypt every stored photo that is not v2 under the primary key."""
+        """Re-encrypt every stored photo that is not v3 under the primary key."""
         keyring = (keyring or cls.get_keyring()).with_legacy_seeds(legacy_seeds)
         upload_dir = current_app.config["UPLOAD_DIR"]
         reencrypted = 0
@@ -632,11 +755,12 @@ class ImageEncryptionService:
                     content = f.read()
                 if not content:
                     continue
-                if cls.key_id_of(content) == keyring.primary.key_id:
+                if cls.is_current(content, keyring):
                     already_current += 1
                     continue
-                plaintext = cls.decrypt_bytes(content, keyring=keyring)
-                cls._atomic_write(path, cls.encrypt_bytes(plaintext, key=keyring.primary))
+                context = cls.file_context(path)
+                plaintext = cls.decrypt_bytes(content, keyring=keyring, context=context, allow_plaintext=True)
+                cls._atomic_write(path, cls.encrypt_bytes(plaintext, key=keyring.primary, context=context))
                 reencrypted += 1
             except (OSError, ValueError) as exc:
                 logger.warning("Could not re-encrypt %s: %s", name, exc)
@@ -655,7 +779,9 @@ class ImageEncryptionService:
         if not failed and keyring.source == "file" and keyring.key_file:
             previous_file = os.path.join(os.path.dirname(keyring.key_file), PREVIOUS_KEY_FILE_NAME)
             if os.path.exists(previous_file):
-                os.remove(previous_file)
+                from app.secure_files import secure_remove
+
+                secure_remove(previous_file)
                 live = current_app.extensions.get(KEYRING_EXTENSION)
                 if live is not None:
                     live.previous.clear()
@@ -683,7 +809,8 @@ class ImageEncryptionService:
         from app.db import get_db
 
         stats: Dict[str, List[int]] = {
-            "current": [], "previous": [], "unknown_key": [], "v1": [], "plaintext": [], "unreadable": [],
+            "current": [], "previous": [], "unbound": [], "unknown_key": [], "v1": [], "plaintext": [],
+            "unreadable": [],
         }
         rows = get_db().execute(
             "SELECT id, thumbnail_enc FROM recognition_logs WHERE thumbnail_enc IS NOT NULL ORDER BY id"
@@ -694,16 +821,18 @@ class ImageEncryptionService:
             if fmt == "plaintext":
                 stats["plaintext"].append(log_id)
                 continue
-            if fmt == "v2" and keyring.find(cls.key_id_of(blob)) is None:
+            if fmt in _KEYED_FORMATS and keyring.find(cls.key_id_of(blob)) is None:
                 stats["unknown_key"].append(log_id)
                 continue
             try:
-                cls.decrypt_bytes(blob, keyring=keyring)
+                cls.decrypt_bytes(blob, keyring=keyring, context=thumbnail_context(log_id))
             except ValueError:
                 stats["unreadable"].append(log_id)
                 continue
             if fmt == "v1":
                 stats["v1"].append(log_id)
+            elif fmt == "v2":
+                stats["unbound"].append(log_id)
             else:
                 stats["current" if cls.key_id_of(blob) == keyring.primary.key_id else "previous"].append(log_id)
         return stats
@@ -718,7 +847,7 @@ class ImageEncryptionService:
         keyring = keyring or cls.get_keyring()
         photo_stats = cls.scan(keyring)
         photo_unreadable: List[str] = []
-        for bucket in ("current", "previous", "v1"):
+        for bucket in ("current", "previous", "unbound", "v1"):
             for path in list(photo_stats[bucket]):
                 try:
                     cls.read_image_file(path)
@@ -732,7 +861,10 @@ class ImageEncryptionService:
             "embeddings": {k: len(v) for k, v in cls._scan_embeddings(keyring).items()},
         }
         unreadable = sum(s.get("unknown_key", 0) + s.get("unreadable", 0) for s in stores.values())
-        outdated = sum(s.get("previous", 0) + s.get("v1", 0) + s.get("plaintext", 0) for s in stores.values())
+        outdated = sum(
+            s.get("previous", 0) + s.get("unbound", 0) + s.get("v1", 0) + s.get("plaintext", 0)
+            for s in stores.values()
+        )
         return {
             "key_id": keyring.primary.key_id_hex,
             "source": keyring.source,
@@ -765,17 +897,18 @@ class ImageEncryptionService:
             for log_id, blob in rows:
                 last_id = log_id
                 blob = bytes(blob)
-                if cls.key_id_of(blob) == keyring.primary.key_id:
+                if cls.is_current(blob, keyring):
                     continue
+                context = thumbnail_context(log_id)
                 try:
-                    plaintext = cls.decrypt_bytes(blob, keyring=keyring)
+                    plaintext = cls.decrypt_bytes(blob, keyring=keyring, context=context, allow_plaintext=True)
                 except ValueError as exc:
                     logger.warning("Could not re-encrypt history thumbnail %s: %s", log_id, exc)
                     failed.append(f"history thumbnail {log_id}")
                     continue
                 db.execute(
                     "UPDATE recognition_logs SET thumbnail_enc = ? WHERE id = ?",
-                    (cls.encrypt_bytes(plaintext, key=keyring.primary), log_id),
+                    (cls.encrypt_bytes(plaintext, key=keyring.primary, context=context), log_id),
                 )
                 reencrypted += 1
             db.commit()

@@ -13,6 +13,7 @@ import numpy as np
 from flask import current_app
 
 from app.db import get_db
+from app.secure_files import secure_remove
 from app.services.consent_service import ConsentService
 from app.services.embedding_crypto import open_embedding, seal_embedding
 from app.services.face_detector import ModelNotLoadedError, get_face_detector
@@ -54,15 +55,11 @@ def _get_upload_dir() -> str:
 
 
 def _safe_remove_file(file_path: str) -> None:
-    """Safely delete a file from disk, logging warnings if missing or error occurs."""
-    if not file_path:
+    """Overwrite then delete a stored photo ([I6] #211); a missing file is not an error."""
+    if not file_path or not os.path.isfile(file_path):
         return
-    try:
-        if os.path.isfile(file_path):
-            os.remove(file_path)
-            log.info("Safely removed file: %s", os.path.basename(file_path))
-    except OSError as exc:
-        log.warning("Could not delete file %s: %s", file_path, exc)
+    if secure_remove(file_path):
+        log.info("Safely removed file: %s", os.path.basename(file_path))
 
 
 def _resolve_safe_file_path(filename: str) -> Optional[str]:

@@ -6,6 +6,7 @@ from app.db import get_db
 from app.services.backup_service import BackupService
 from app.services.embedding_crypto import seal_embedding
 from app.services.image_encryption_service import (
+    EncryptionKeyError,
     KEY_FILE_NAME,
     PREVIOUS_KEY_FILE_NAME,
     ImageEncryptionService,
@@ -166,14 +167,31 @@ def test_backup_from_before_a_rotation_restores_with_the_old_key_file_contents(t
     assert _status(make_app(data_dir))["outdated"] == 0
 
 
-def test_lost_key_is_reported_not_crashed(tmp_path, caplog):
+def test_lost_key_file_refuses_to_start_instead_of_making_a_new_key(tmp_path):
+    """A new key would leave every photo, thumbnail and embedding unreadable ([I6] #211)."""
     data_dir = tmp_path / "data"
     app = make_app(data_dir)
+    _populate(app)
+    key = (data_dir / KEY_FILE_NAME).read_bytes()
+    (data_dir / KEY_FILE_NAME).unlink()
+
+    with pytest.raises(EncryptionKeyError, match="is missing, but encrypted photos or face data"):
+        make_app(data_dir)
+    assert not (data_dir / KEY_FILE_NAME).exists()
+
+    # Restoring the key file brings everything back.
+    (data_dir / KEY_FILE_NAME).write_bytes(key)
+    assert _status(make_app(data_dir))["unreadable"] == 0
+
+
+def test_lost_key_is_reported_not_crashed(tmp_path, caplog):
+    """A key that exists but does not match the data (a wrong ENCRYPTION_KEY) is reported."""
+    data_dir = tmp_path / "data"
+    app = make_app(data_dir, ENCRYPTION_KEY="the-original-key-" + "x" * 32)
     pid, _, _ = _populate(app)
-    (data_dir / KEY_FILE_NAME).unlink()  # The key is lost; a new one is generated on start.
 
     with caplog.at_level("ERROR"):
-        lost = make_app(data_dir)
+        lost = make_app(data_dir, ENCRYPTION_KEY="a-different-key-" + "y" * 32)
     assert "cannot be decrypted" in caplog.text
     status = _status(lost)
     assert status["unreadable"] == 3  # Photo, thumbnail and embedding.

@@ -18,7 +18,7 @@ from app.services.backup_service import BackupService
 from app.services.image_encryption_service import (
     KEY_FILE_NAME,
     MAGIC_HEADER_V1,
-    MAGIC_HEADER_V2,
+    MAGIC_HEADER_V3,
     PREVIOUS_KEY_FILE_NAME,
     EncryptionKeyError,
     ImageEncryptionService,
@@ -71,7 +71,7 @@ def test_photos_survive_restart_with_no_env_vars(tmp_path, face_jpeg):
     first = make_app(data_dir)
     pid, path = enroll(first, face_jpeg)
     with open(path, "rb") as f:
-        assert f.read().startswith(MAGIC_HEADER_V2)
+        assert f.read().startswith(MAGIC_HEADER_V3)
 
     restarted = make_app(data_dir)  # new random SECRET_KEY, same DATA_DIR
     resp = restarted.test_client().get(f"/api/persons/{pid}/image")
@@ -174,7 +174,7 @@ def test_v1_files_readable_then_migrated_to_v2(tmp_path, face_jpeg):
     assert result.exit_code == 0, result.output
     assert "Re-encrypted 1 photo" in result.output
     with open(path, "rb") as f:
-        assert f.read().startswith(MAGIC_HEADER_V2)
+        assert f.read().startswith(MAGIC_HEADER_V3)
 
     # Once migrated, the old session secret is no longer needed.
     later = make_app(data_dir, SECRET_KEY="something-else")

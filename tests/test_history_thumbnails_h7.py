@@ -20,7 +20,7 @@ from app.config import TestingConfig
 from app.db import SCHEMA_SQL, get_db
 from app.services.image_encryption_service import (
     EncryptionKeyError,
-    MAGIC_HEADER_V2,
+    MAGIC_HEADER_V3,
     PREVIOUS_KEY_FILE_NAME,
     ImageEncryptionService,
     PhotoKey,
@@ -134,7 +134,7 @@ def test_new_thumbnail_is_stored_encrypted_never_plaintext(app):
         rows = get_db().execute("SELECT id, thumbnail_enc FROM recognition_logs").fetchall()
         assert len(rows) == 2
         for row in rows:
-            assert bytes(row["thumbnail_enc"]).startswith(MAGIC_HEADER_V2)
+            assert bytes(row["thumbnail_enc"]).startswith(MAGIC_HEADER_V3)
         assert RecognitionLogService.get_thumbnail(entry2["id"]) == jpeg
         assert RecognitionLogService.get_thumbnail(entry["id"]).startswith(b"\xff\xd8\xff")
         assert "thumbnail" not in _columns(get_db())
@@ -251,7 +251,7 @@ def test_startup_migration_encrypts_known_drops_unknown_and_scrubs_file(tmp_path
     finally:
         conn.close()
     assert len(rows) == 4  # every log row survives
-    assert rows[0][2].startswith(MAGIC_HEADER_V2)
+    assert rows[0][2].startswith(MAGIC_HEADER_V3)
     assert [r[2] for r in rows[1:]] == [None, None, None]
 
     raw_after = open(db_path, "rb").read()
@@ -269,7 +269,7 @@ def test_migration_with_policy_all_keeps_unknown_faces_encrypted(tmp_path):
     conn = sqlite3.connect(db_path)
     blob = conn.execute("SELECT thumbnail_enc FROM recognition_logs").fetchone()[0]
     conn.close()
-    assert blob.startswith(MAGIC_HEADER_V2)
+    assert blob.startswith(MAGIC_HEADER_V3)
 
 
 def test_migration_is_idempotent(tmp_path):
@@ -309,7 +309,7 @@ def test_migration_resumes_a_partial_run(tmp_path):
     conn.close()
     assert result["encrypted"] == 1 and result["column_dropped"] is True
     assert rows[0][0] == done
-    assert rows[1][0].startswith(MAGIC_HEADER_V2)
+    assert rows[1][0].startswith(MAGIC_HEADER_V3)
     assert "thumbnail" not in cols
 
 
@@ -342,7 +342,7 @@ def test_backup_export_contains_only_encrypted_thumbnails(app, client):
         blob = conn.execute("SELECT thumbnail_enc FROM recognition_logs").fetchone()[0]
     finally:
         conn.close()
-    assert blob.startswith(MAGIC_HEADER_V2)
+    assert blob.startswith(MAGIC_HEADER_V3)
 
 
 def test_restoring_a_pre_h7_backup_encrypts_its_thumbnails(app, tmp_path):
@@ -362,7 +362,7 @@ def test_restoring_a_pre_h7_backup_encrypts_its_thumbnails(app, tmp_path):
         BackupService.import_backup(buf.getvalue(), allow_unsigned=True)
         rows = get_db().execute("SELECT id, thumbnail_enc FROM recognition_logs ORDER BY id").fetchall()
         assert "thumbnail" not in _columns(get_db())
-        assert bytes(rows[0]["thumbnail_enc"]).startswith(MAGIC_HEADER_V2)
+        assert bytes(rows[0]["thumbnail_enc"]).startswith(MAGIC_HEADER_V3)
         assert rows[1]["thumbnail_enc"] is None
         assert RecognitionLogService.get_thumbnail(rows[0]["id"]) == known_jpeg
     assert b"data:image" not in open(app.config["DATABASE_PATH"], "rb").read()

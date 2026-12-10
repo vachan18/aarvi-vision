@@ -61,17 +61,26 @@ CREATE INDEX IF NOT EXISTS idx_recognition_logs_person_id ON recognition_logs (p
 """
 
 
+def connect(db_path: str, **kwargs) -> sqlite3.Connection:
+    """Open the database with the pragmas every connection needs.
+
+    ``secure_delete`` overwrites deleted rows with zeros, so an erased person's
+    name, consent record or embedding does not linger in free pages ([H15] #207).
+    Every connection sets it, including migrations and restores ([I6] #211).
+    """
+    conn = sqlite3.connect(db_path, **kwargs)
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA secure_delete = ON;")
+    return conn
+
+
 def get_db() -> sqlite3.Connection:
     """Return a database connection for the current request context."""
     if "db" not in g:
         db_path = current_app.config["DATABASE_PATH"]
         os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
-        conn = sqlite3.connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES)
+        conn = connect(db_path, detect_types=sqlite3.PARSE_DECLTYPES)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON;")
-        # Deleted rows are overwritten with zeros, so an erased person's name and
-        # consent record do not linger in free pages ([H15] #207).
-        conn.execute("PRAGMA secure_delete = ON;")
         g.db = conn
     return g.db
 
@@ -96,12 +105,14 @@ def init_db(app: Flask) -> None:
     db_path = app.config["DATABASE_PATH"]
     os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
 
-    with sqlite3.connect(db_path) as conn:
-        conn.execute("PRAGMA foreign_keys = ON;")
+    conn = connect(db_path)
+    try:
         conn.executescript(SCHEMA_SQL)
         conn.commit()
         # Run automated database migrations ([D5] Issue #46)
         MigrationService.run_migrations(conn)
+    finally:
+        conn.close()
 
 
 def init_app(app: Flask) -> None:
