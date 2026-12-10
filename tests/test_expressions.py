@@ -8,6 +8,7 @@ from app.services.expressions import (
     EXPRESSION_LABELS,
     ExpressionClassifier,
     ModelNotLoadedError,
+    REPORTED_EXPRESSION_LABELS,
     get_expression_classifier,
 )
 from app.services.face_detector import get_face_detector
@@ -49,15 +50,14 @@ def test_classify_face_on_valid_image(app, sample_face_bytes):
         )
 
         assert res["status"] in {"classified", "uncertain"}
-        assert res["label"] in EXPRESSION_LABELS or res["label"] == "uncertain"
+        assert res["label"] in REPORTED_EXPRESSION_LABELS or res["label"] == "uncertain"
         assert isinstance(res["confidence"], float)
         assert 0.0 <= res["confidence"] <= 1.0
 
-        # Check probability distribution across all 7 classes
+        # Probabilities for every reported class; "disgust" is never reported (#70)
         assert "scores" in res
-        assert len(res["scores"]) == 7
-        for label in EXPRESSION_LABELS:
-            assert label in res["scores"]
+        assert list(res["scores"]) == REPORTED_EXPRESSION_LABELS
+        for label in REPORTED_EXPRESSION_LABELS:
             assert 0.0 <= res["scores"][label] <= 1.0
 
         scores_sum = sum(res["scores"].values())
@@ -185,5 +185,30 @@ def test_api_recognize_returns_structured_expression_results(client, sample_face
     face = data["faces"][0]
     assert "expression" in face
     assert face["expression"]["status"] == "classified"
-    assert face["expression"]["label"] in EXPRESSION_LABELS
-    assert len(face["expression"]["scores"]) == 7
+    assert face["expression"]["label"] in REPORTED_EXPRESSION_LABELS
+    assert list(face["expression"]["scores"]) == REPORTED_EXPRESSION_LABELS
+    # A single image has no stream: its stable expression is this frame's label.
+    assert face["expression"]["stable_label"] == face["expression"]["label"]
+
+
+def test_disgust_is_never_reported(app, monkeypatch):
+    """A face the model scores mostly as disgust comes back uncertain, never as disgust (#70)."""
+    with app.app_context():
+        classifier = get_expression_classifier()
+        logits = np.log(np.array([0.05, 0.80, 0.02, 0.03, 0.06, 0.02, 0.02], dtype=np.float32))
+        assert EXPRESSION_LABELS[int(np.argmax(logits))] == "disgust"
+
+        class FakeNet:
+            def setInput(self, *_args, **_kwargs):
+                pass
+
+            def forward(self, *_args, **_kwargs):
+                return logits.reshape(1, -1)
+
+        monkeypatch.setattr(classifier, "_net", FakeNet())
+        res = classifier.classify_crop(np.full((112, 112, 3), 128, dtype=np.uint8))
+        assert "disgust" not in res["scores"]
+        assert res["status"] == "uncertain"
+        assert res["candidate"] == "neutral"
+        # The remaining probability is not renormalised, so confidence stays honest.
+        assert res["confidence"] == pytest.approx(0.06, abs=1e-3)

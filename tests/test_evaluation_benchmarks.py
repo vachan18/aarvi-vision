@@ -5,7 +5,7 @@ import numpy as np
 
 from app.services.face_detector import get_face_detector
 from app.services.face_recognizer import get_face_recognizer
-from app.services.expressions import get_expression_classifier, EXPRESSION_LABELS
+from app.services.expressions import get_expression_classifier, REPORTED_EXPRESSION_LABELS
 from app.services.recognition_service import RecognitionService
 
 
@@ -64,7 +64,7 @@ def test_face_detection_and_embedding_extraction_latency(app, sample_face_bytes)
 
 
 def test_cosine_threshold_discrimination(app, sample_face_bytes):
-    """Verify that the 0.363 cosine matching threshold reliably discriminates identities."""
+    """Sanity checks of the cosine metric (calibrated thresholds: docs/testing-and-evaluation.md §4)."""
     with app.app_context():
         nparr = np.frombuffer(sample_face_bytes, np.uint8)
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
@@ -106,13 +106,13 @@ def test_facial_expression_classification_correctness(app, sample_face_bytes):
 
         result = classifier.classify_face(img, landmarks=landmarks, box=box)
         assert result["status"] in ("classified", "uncertain")
-        assert result["label"] in EXPRESSION_LABELS or result["label"] == "uncertain"
+        assert result["label"] in REPORTED_EXPRESSION_LABELS or result["label"] == "uncertain"
         assert "scores" in result
-        assert len(result["scores"]) == 7
-
-        # Probabilities must sum approximately to 1.0 (Softmax calibration)
+        # "disgust" is never reported (#70); the other six keep their 7-class softmax
+        # probabilities, not renormalised, so they sum to at most 1.
+        assert list(result["scores"]) == REPORTED_EXPRESSION_LABELS
         prob_sum = sum(result["scores"].values())
-        assert abs(prob_sum - 1.0) < 0.02
+        assert 0.0 < prob_sum <= 1.0 + 1e-3
 
 
 def test_end_to_end_recognition_service_latency(app, sample_face_bytes):

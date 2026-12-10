@@ -23,7 +23,7 @@ class ExpressionAnalysisError(RuntimeError):
     """Raised when facial expression classification fails unexpectedly."""
 
 
-# Canonical 7 basic facial emotion classes supported by MobileFaceNet / Progressive Teacher
+# The model's 7 output classes, in its output order (MobileFaceNet / Progressive Teacher).
 EXPRESSION_LABELS: List[str] = [
     "angry",
     "disgust",
@@ -32,6 +32,16 @@ EXPRESSION_LABELS: List[str] = [
     "neutral",
     "sad",
     "surprised",
+]
+
+# Classes the model outputs but AARVI never reports (#70). "Disgust" is rare in
+# everyday scenes, easily confused with anger in poor light, and an unkind thing
+# to announce about someone by mistake. A face whose top class is a suppressed one
+# gets the best remaining class with its own (unboosted) probability, so it usually
+# falls below the confidence threshold and is reported as uncertain.
+SUPPRESSED_EXPRESSION_LABELS = frozenset({"disgust"})
+REPORTED_EXPRESSION_LABELS: List[str] = [
+    label for label in EXPRESSION_LABELS if label not in SUPPRESSED_EXPRESSION_LABELS
 ]
 
 # Standard 5 facial landmark anchor points for 112x112 aligned face crop
@@ -200,14 +210,16 @@ class ExpressionClassifier:
             exp_logits = np.exp(logits - np.max(logits))
             probs = exp_logits / np.sum(exp_logits)
 
-            # 6. Build structured score distribution
+            # 6. Build structured score distribution over the reported classes. The
+            # probabilities stay those of all 7 classes (not renormalised), so dropping a
+            # suppressed class never inflates the confidence of another (#70).
             scores: Dict[str, float] = {}
             for idx, label in enumerate(EXPRESSION_LABELS):
-                scores[label] = round(float(probs[idx]), 4)
+                if label not in SUPPRESSED_EXPRESSION_LABELS:
+                    scores[label] = round(float(probs[idx]), 4)
 
-            top_idx = int(np.argmax(probs))
-            top_label = EXPRESSION_LABELS[top_idx]
-            top_conf = round(float(probs[top_idx]), 4)
+            top_label = max(scores, key=scores.get)
+            top_conf = scores[top_label]
 
             # 7. Check confidence threshold for uncertain classification
             if top_conf < self.confidence_threshold:
