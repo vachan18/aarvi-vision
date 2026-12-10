@@ -2,10 +2,23 @@ import { z } from 'zod';
 
 import { apiRequest } from './client';
 
-/** One detected face from POST /api/recognize (app/services/recognition_service.py). */
-export const faceSchema = z.object({
+/**
+ * The stable identity of a face (#92). On a live stream a name is confirmed only after several
+ * agreeing frames; a single image is confirmed from its one frame.
+ */
+const confirmationSchema = z.object({
+  state: z.enum(['confirmed', 'pending', 'none']),
+  person_id: z.number().int().nullable(),
+  name: z.string().nullable(),
+  frames_agreeing: z.number().int(),
+  frames_required: z.number().int(),
+});
+
+/** One detected face as POST /api/recognize sends it (app/services/recognition_service.py). */
+const rawFaceSchema = z.object({
   box: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }),
   detection_confidence: z.number().optional(),
+  /** This frame's decision only. The UI uses the confirmed one: see faceSchema. */
   status: z.enum(['recognized', 'uncertain', 'unknown']),
   person_id: z.number().int().nullable(),
   name: z.string().nullable(),
@@ -18,17 +31,46 @@ export const faceSchema = z.object({
       candidate: z.string().nullish(),
       confidence: z.number().nullish(),
       scores: z.record(z.string(), z.number()).nullish(),
+      /** The expression stable over recent frames, or null. Absent from older servers. */
+      stable_label: z.string().nullish(),
     })
     .nullish(),
   multi_photo: z.boolean().optional(),
   photos_count: z.number().optional(),
+  track_id: z.string().nullish(),
+  confirmation: confirmationSchema.nullish(),
 });
-export type Face = z.infer<typeof faceSchema>;
+
+/**
+ * A face as the UI shows it. "recognized" means the name is confirmed and safe to show and speak;
+ * "confirming" means this frame matched someone but the name is not confirmed yet, so it is never
+ * shown or spoken. A response without confirmation (older server) keeps its per-frame status.
+ */
+export const faceSchema = rawFaceSchema.transform((face) => {
+  const confirmation = face.confirmation;
+  if (!confirmation) return { ...face, status: face.status as FaceStatus };
+  if (confirmation.state === 'confirmed') {
+    return {
+      ...face,
+      status: 'recognized' as FaceStatus,
+      person_id: confirmation.person_id,
+      name: confirmation.name,
+    };
+  }
+  if (face.status === 'recognized' || confirmation.state === 'pending') {
+    return { ...face, status: 'confirming' as FaceStatus, person_id: null, name: null };
+  }
+  return { ...face, status: face.status as FaceStatus };
+});
+export type FaceStatus = 'recognized' | 'confirming' | 'uncertain' | 'unknown';
+export type Face = z.output<typeof faceSchema>;
 
 const recognitionOkSchema = z.object({
   status: z.literal('ok'),
   faces_count: z.number().int(),
   faces: z.array(faceSchema),
+  /** The server's similarity cutoff for a match (RECOGNITION_COSINE_THRESHOLD). */
+  match_threshold: z.number().optional(),
   processing_time_ms: z.number(),
   detection_time_ms: z.number().optional(),
   recognition_time_ms: z.number().optional(),
@@ -68,11 +110,14 @@ const enrollResponseSchema = z.object({
 const okSchema = z.object({ status: z.literal('ok') });
 
 export const recognitionApi = {
-  /** Send one frame (JPEG data URL). Never more than one in flight: see useRecognitionLoop. */
-  recognize: (image: string, signal?: AbortSignal) =>
+  /**
+   * Send one frame (JPEG data URL). Never more than one in flight: see useRecognitionLoop.
+   * Frames of one live session share a `streamId`, so the server confirms names over frames (#92).
+   */
+  recognize: (image: string, signal?: AbortSignal, streamId?: string) =>
     apiRequest('/api/recognize', {
       method: 'POST',
-      body: { image },
+      body: streamId ? { image, stream_id: streamId } : { image },
       schema: recognitionResponseSchema,
       ...(signal && { signal }),
     }),

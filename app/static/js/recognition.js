@@ -68,6 +68,28 @@
   // State variables
   let isProcessing = false;
   let activeRequestId = 0;
+  // One random id per continuous-recognition session: the server confirms a name only
+  // after several agreeing frames of the same stream (#92). Single scans go without one.
+  let liveStreamId = null;
+
+  function newStreamId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Use the confirmed identity, never a single frame's guess (#92). A frame that matched
+  // someone whose name is not confirmed yet is shown as "Checking…" and never spoken.
+  function applyConfirmation(face) {
+    const c = face.confirmation;
+    if (!c) return face;
+    if (c.state === 'confirmed') {
+      return Object.assign({}, face, { status: 'recognized', person_id: c.person_id, name: c.name });
+    }
+    if (face.status === 'recognized' || c.state === 'pending') {
+      return Object.assign({}, face, { status: 'uncertain', confirming: true, person_id: null, name: 'Checking…' });
+    }
+    return face;
+  }
   let activeAbortController = null;
   let liveInterval = null;
   let isSpeechMuted = false;
@@ -148,13 +170,17 @@
     if (repeatBtn) repeatBtn.disabled = true;
   }
 
-  // SFace Certainty Tiers normalization helper (0.363 cutoff: High-Certainty Match, Confident Match, Borderline / Low Light, Unrecognized Visitor)
-  function normalizeCertainty(sim) {
+  // SFace Certainty Tiers, relative to the server's thresholds (match_threshold in each answer,
+  // docs/testing-and-evaluation.md §4): Unrecognized Visitor below the uncertain band,
+  // Borderline / Low Light inside it, Confident Match from the cutoff, High-Certainty Match
+  // 0.15 above it.
+  function normalizeCertainty(sim, cutoff = 0.51, lower = 0.40) {
     if (sim === null || sim === undefined || isNaN(sim) || sim <= 0) return 0;
-    if (sim < 0.300) return Math.max(0, (sim / 0.300) * 0.49);
-    if (sim < 0.363) return 0.50 + ((sim - 0.300) / (0.363 - 0.300)) * 0.19;
-    if (sim <= 0.500) return 0.70 + ((sim - 0.363) / (0.500 - 0.363)) * 0.19;
-    return Math.min(1.0, 0.90 + ((sim - 0.500) / 0.500) * 0.10);
+    const high = Math.min(cutoff + 0.15, 0.99);
+    if (sim < lower) return Math.max(0, (sim / lower) * 0.49);
+    if (sim < cutoff) return 0.50 + ((sim - lower) / (cutoff - lower)) * 0.19;
+    if (sim <= high) return 0.70 + ((sim - cutoff) / (high - cutoff)) * 0.19;
+    return Math.min(1.0, 0.90 + ((sim - high) / (1 - high)) * 0.10);
   }
 
   // The gauge displays the raw SFace similarity, rather than a transformed probability.
@@ -322,7 +348,13 @@
 
   // Natural language mapping for visible facial expressions
   function formatExpressionText(exprObj) {
-    if (!exprObj || exprObj.status !== 'classified' || !exprObj.label) {
+    if (!exprObj) return null;
+    // Live streams send stable_label: the expression held over recent frames, or null while
+    // it flickers. Single images and older servers fall back to this frame's label.
+    const label = exprObj.stable_label !== undefined
+      ? exprObj.stable_label
+      : (exprObj.status === 'classified' ? exprObj.label : null);
+    if (!label) {
       return null;
     }
     const map = {
@@ -331,10 +363,9 @@
       sad: 'sad',
       surprised: 'surprised',
       angry: 'frowning or angry',
-      disgust: 'disgusted',
       fearful: 'fearful',
     };
-    return map[exprObj.label.toLowerCase()] || exprObj.label;
+    return map[label.toLowerCase()] || label;
   }
 
   // Generate accessible, honest announcement message
@@ -348,7 +379,8 @@
 
     const faces = data.faces || [];
     const recognized = faces.filter(f => f.status === 'recognized');
-    const uncertain = faces.filter(f => f.status === 'uncertain');
+    const uncertain = faces.filter(f => f.status === 'uncertain' && !f.confirming);
+    const confirming = faces.filter(f => f.confirming);
     const unknown = faces.filter(f => f.status === 'unknown');
 
     // 1. Single face scene
@@ -363,6 +395,9 @@
         return `Recognized ${f.name}.`;
       }
 
+      if (f.confirming) {
+        return null; // quiet until the name is confirmed or ruled out
+      }
       if (f.status === 'uncertain') {
         return 'I couldn’t confirm who this is. Try again with a clearer view.';
       }
@@ -385,6 +420,9 @@
     }
     if (uncertain.length > 0) {
       parts.push(`${uncertain.length} person with uncertain identity`);
+    }
+    if (confirming.length > 0) {
+      parts.push(`${confirming.length} ${confirming.length > 1 ? 'people' : 'person'} still being identified`);
     }
 
     return `Detected ${faces.length} people: ${parts.join(', ')}.`;
@@ -613,7 +651,7 @@
         label = `${name} (${sim})${exprSnippet}`;
       } else if (status === 'uncertain') {
         color = '#f59e0b'; // neon amber for uncertain
-        label = `Uncertain (${sim})${exprSnippet}`;
+        label = face.confirming ? `Checking…${exprSnippet}` : `Uncertain (${sim})${exprSnippet}`;
       }
 
       // 1. Draw Subtle Translucent Box
@@ -979,7 +1017,9 @@
       const resp = await fetch('/api/recognize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: imageDataUrl }),
+        body: JSON.stringify(
+          liveToggle.checked && liveStreamId ? { image: imageDataUrl, stream_id: liveStreamId } : { image: imageDataUrl }
+        ),
         signal: abortController.signal,
       });
 
@@ -1001,6 +1041,7 @@
       }
 
       if (resp.status === 200 && data.status === 'ok') {
+        data.faces = (data.faces || []).map(applyConfirmation);
         updateResultsUI(data);
         drawDetections(data.faces, originalWidth, originalHeight);
       } else {
@@ -1045,6 +1086,7 @@
 
   function startLiveRecognition() {
     if (liveInterval) clearInterval(liveInterval);
+    liveStreamId = newStreamId();
     initWebSocketStreaming();
     if (recognitionModeBadge) {
       recognitionModeBadge.className = 'badge badge--success';

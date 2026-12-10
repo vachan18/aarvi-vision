@@ -41,7 +41,7 @@
         <span class="model-item__icon">{{ icon('user-check') }}</span>
         <div class="model-item__text">
           <p class="model-item__name">SFace recogniser</p>
-          <p class="muted text-sm">128-dimensional face features, compared by cosine similarity (match at ≥ 0.363).</p>
+          <p class="muted text-sm">128-dimensional face features, compared by cosine similarity (match at ≥ {{ config.RECOGNITION_COSINE_THRESHOLD }}).</p>
         </div>
         <span class="badge badge--neutral" id="model-status-face_recognizer">Checking…</span>
       </li>

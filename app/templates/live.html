@@ -179,7 +179,7 @@
             <div><dt>Match score</dt><dd id="result-similarity" class="mono">—</dd></div>
             <div><dt>Inference latency</dt><dd id="result-latency" class="mono">—</dd></div>
           </dl>
-          <p class="muted text-sm">SFace cosine threshold ≥ 0.363 for an identity match. Expressions are probabilistic visual cues, not proof of how someone feels.</p>
+          <p class="muted text-sm">SFace cosine threshold ≥ {{ config.RECOGNITION_COSINE_THRESHOLD }} for an identity match. In continuous mode a name is shown only after several frames agree. Expressions are probabilistic visual cues, not proof of how someone feels.</p>
         </details>
 
         <details class="disclosure">

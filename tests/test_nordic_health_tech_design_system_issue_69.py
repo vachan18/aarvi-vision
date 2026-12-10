@@ -212,12 +212,12 @@ def test_phase3_audio_arbitration_in_recognition_js():
 
 
 def test_phase3_sface_certainty_tiers_normalization():
-    """Verify recognition.js implements the 4 Certainty Tiers (<0.300, 0.300-0.362, 0.363-0.500, >0.500)."""
+    """Verify recognition.js implements the 4 Certainty Tiers, relative to the server's thresholds (#91)."""
     js_file = STATIC_DIR / "js" / "recognition.js"
     code = js_file.read_text(encoding="utf-8")
 
     assert "normalizeCertainty" in code
-    assert "0.363" in code
+    assert "function normalizeCertainty(sim, cutoff" in code
     assert "High-Certainty Match" in code
     assert "Confident Match" in code
     assert "Borderline / Low Light" in code

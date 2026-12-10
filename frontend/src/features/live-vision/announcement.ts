@@ -11,17 +11,32 @@ const EXPRESSION_WORDS: Record<string, string> = {
   sad: 'sad',
   surprised: 'surprised',
   angry: 'frowning or angry',
-  disgust: 'disgusted',
   fearful: 'fearful',
 };
 
+/**
+ * The expression to speak. On a live stream the server sends `stable_label`, the expression held
+ * over recent frames, or null while it flickers; older servers and single images fall back to
+ * this frame's classified label.
+ */
 export function describeExpression(face: Pick<Face, 'expression'>): string | null {
   const expression = face.expression;
-  if (expression?.status !== 'classified' || !expression.label) return null;
-  return EXPRESSION_WORDS[expression.label.toLowerCase()] ?? expression.label;
+  if (!expression) return null;
+  const label =
+    expression.stable_label !== undefined
+      ? expression.stable_label
+      : expression.status === 'classified'
+        ? expression.label
+        : null;
+  if (!label) return null;
+  return EXPRESSION_WORDS[label.toLowerCase()] ?? label;
 }
 
-/** Honest wording: a match is "recognized", an expression is only an estimate. */
+/**
+ * Honest wording: a match is "recognized", an expression is only an estimate. A face whose name
+ * is still being confirmed is never named: alone, it keeps AARVI quiet until the name is
+ * confirmed or ruled out.
+ */
 export function generateAnnouncement(result: RecognitionResult, hadPeopleBefore: boolean): string | null {
   const faces = result.faces;
   if (result.faces_count === 0 || faces.length === 0) {
@@ -37,6 +52,7 @@ export function generateAnnouncement(result: RecognitionResult, hadPeopleBefore:
         ? `Recognized ${name}. Estimated visible expression: ${expression}.`
         : `Recognized ${name}.`;
     }
+    if (face.status === 'confirming') return null;
     if (face.status === 'uncertain') return 'I couldn’t confirm who this is. Try again with a clearer view.';
     return expression
       ? `Person not recognized. Estimated visible expression: ${expression}.`
@@ -46,6 +62,7 @@ export function generateAnnouncement(result: RecognitionResult, hadPeopleBefore:
   const recognized = faces.filter((f) => f.status === 'recognized');
   const unknown = faces.filter((f) => f.status === 'unknown');
   const uncertain = faces.filter((f) => f.status === 'uncertain');
+  const confirming = faces.filter((f) => f.status === 'confirming');
   const parts: string[] = [];
   if (recognized.length > 0)
     parts.push(`Recognized ${recognized.map((f) => f.name ?? 'a registered person').join(' and ')}`);
@@ -53,6 +70,9 @@ export function generateAnnouncement(result: RecognitionResult, hadPeopleBefore:
     parts.push(`${unknown.length} ${unknown.length > 1 ? 'people' : 'person'} not recognized`);
   if (uncertain.length > 0) {
     parts.push(`${uncertain.length} ${uncertain.length > 1 ? 'people' : 'person'} with uncertain identity`);
+  }
+  if (confirming.length > 0) {
+    parts.push(`${confirming.length} ${confirming.length > 1 ? 'people' : 'person'} still being identified`);
   }
   return `Detected ${faces.length} people: ${parts.join(', ')}.`;
 }

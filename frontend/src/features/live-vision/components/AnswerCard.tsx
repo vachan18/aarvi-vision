@@ -6,8 +6,9 @@ import { cn } from '@/lib/cn';
 import { signatureColor, useSignature } from '@/lib/signatures';
 import type { Face, RecognitionResult } from '@/services/api/recognition';
 
-/** At or above this similarity the badge says "strong match"; below it, "likely". */
-const STRONG_MATCH = 0.6;
+/** This far above the server's match threshold the badge says "strong match"; below it, "likely". */
+const STRONG_MATCH_ABOVE_CUTOFF = 0.2;
+const DEFAULT_MATCH_CUTOFF = 0.4;
 
 interface AnswerCardProps {
   result: RecognitionResult | null;
@@ -18,11 +19,21 @@ interface AnswerCardProps {
   onRepeat: () => void;
 }
 
-function Known({ face, image, onRepeat }: { face: Face; image: string | null; onRepeat: () => void }) {
+function Known({
+  face,
+  image,
+  cutoff,
+  onRepeat,
+}: {
+  face: Face;
+  image: string | null;
+  cutoff: number;
+  onRepeat: () => void;
+}) {
   const personId = face.person_id ?? 0;
   const signature = useSignature(personId);
   const colour = signatureColor(signature);
-  const strong = face.similarity >= STRONG_MATCH;
+  const strong = face.similarity >= cutoff + STRONG_MATCH_ABOVE_CUTOFF;
   return (
     <div
       className="rounded-xl p-5 md:p-6"
@@ -74,6 +85,7 @@ export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: A
   const known = faces.filter((f) => f.status === 'recognized' && f.person_id !== null);
   const unknown = faces.filter((f) => f.status === 'unknown').length;
   const unsure = faces.filter((f) => f.status === 'uncertain').length;
+  const confirming = faces.filter((f) => f.status === 'confirming').length;
   const first = known[0];
 
   let body: React.ReactNode;
@@ -93,7 +105,22 @@ export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: A
       />
     );
   } else if (first) {
-    body = <Known face={first} image={imageFor(first.person_id ?? 0)} onRepeat={onRepeat} />;
+    body = (
+      <Known
+        face={first}
+        image={imageFor(first.person_id ?? 0)}
+        cutoff={result.match_threshold ?? DEFAULT_MATCH_CUTOFF}
+        onRepeat={onRepeat}
+      />
+    );
+  } else if (confirming > 0) {
+    body = (
+      <Plain
+        face={<UnsureFace className="size-20" />}
+        title="Checking who this is…"
+        detail="Hold the view for a moment. AARVI names someone only when it is sure."
+      />
+    );
   } else if (unsure > 0) {
     body = (
       <Plain
@@ -120,7 +147,7 @@ export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: A
     );
   }
 
-  const others = known.length - 1 + unknown + unsure;
+  const others = known.length - 1 + unknown + unsure + confirming;
   return (
     <section aria-label="Answer" className={cn('flex flex-col gap-2', scanning && 'opacity-90')}>
       {body}
@@ -131,6 +158,7 @@ export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: A
             ...known.slice(1).map((f) => f.name ?? 'someone you know'),
             ...(unknown ? [`${String(unknown)} new`] : []),
             ...(unsure ? [`${String(unsure)} not sure`] : []),
+            ...(confirming ? [`${String(confirming)} being checked`] : []),
           ].join(', ')}
         </p>
       )}
