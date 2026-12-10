@@ -242,24 +242,28 @@ def test_export_contains_only_stored_photos(tmp_path):
     assert all(".tmp" not in name and "DS_Store" not in name for name in manifest["files"])
 
 
+def _multipart_backup(size):
+    """A multipart body held in memory: the test client spools a large `data=`
+    dict to a temporary file that it never closes."""
+    boundary = "aarvi-test-boundary"
+    head = (
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"backup\"; filename=\"backup.zip\"\r\n"
+        "Content-Type: application/zip\r\n\r\n"
+    ).encode()
+    body = head + b"\0" * size + f"\r\n--{boundary}--\r\n".encode()
+    return body, f"multipart/form-data; boundary={boundary}"
+
+
 def test_backup_upload_above_the_global_10mb_limit_reaches_the_restore(tmp_path):
     app = make_app(tmp_path / "data", ADMIN_PASSCODE=ADMIN_TEST_PASSCODE)
     client = app.test_client()
     assert client.post("/api/auth/login", json={"passcode": ADMIN_TEST_PASSCODE}).status_code == 200
-    big = b"\0" * (20 * 1024 * 1024)
-    resp = client.post(
-        "/api/database/import",
-        data={"backup": (io.BytesIO(big), "backup.zip")},
-        content_type="multipart/form-data",
-    )
+    body, content_type = _multipart_backup(20 * 1024 * 1024)
+    resp = client.post("/api/database/import", data=body, content_type=content_type)
     # Parsed and rejected as "not a ZIP" by the service, not cut off with 413 by the 10 MB limit.
     assert resp.status_code == 400, resp.get_json()
     assert "Invalid ZIP archive" in resp.get_json()["error"]["message"]
 
-    too_big = b"\0" * (52 * 1024 * 1024)
-    resp = client.post(
-        "/api/database/import",
-        data={"backup": (io.BytesIO(too_big), "backup.zip")},
-        content_type="multipart/form-data",
-    )
+    body, content_type = _multipart_backup(52 * 1024 * 1024)
+    resp = client.post("/api/database/import", data=body, content_type=content_type)
     assert resp.status_code == 413

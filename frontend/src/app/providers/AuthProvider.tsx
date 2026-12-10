@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
 import {
   createContext,
   lazy,
@@ -12,11 +12,29 @@ import {
   type ReactNode,
 } from 'react';
 
+import { activityKeys } from '@/services/api/activity';
 import { ApiError, setAdminPrompt, type SignInKind } from '@/services/api/client';
 import { api, queryKeys } from '@/services/api/endpoints';
+import { peopleKeys } from '@/services/api/people';
 import type { AuthStatus } from '@/services/api/schemas';
 
 import { useToast } from './ToastProvider';
+
+/** Cached data only an admin may read: names, photos, history, presence, suggestions ([I6] #211). */
+const ADMIN_DATA_KEYS: readonly (readonly unknown[])[] = [
+  peopleKeys.all,
+  ['activity', 'history'],
+  activityKeys.presence,
+  ['suggestions'],
+];
+
+function isAdminData(query: Query): boolean {
+  return ADMIN_DATA_KEYS.some((prefix) => prefix.every((part, i) => query.queryKey[i] === part));
+}
+
+function isAuthStatus(query: Query): boolean {
+  return queryKeys.authStatus.every((part, i) => query.queryKey[i] === part);
+}
 
 interface AuthContextValue {
   status: AuthStatus | undefined;
@@ -111,7 +129,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useMutation({
     mutationFn: () => api.logout(),
     onSuccess: async () => {
-      await queryClient.invalidateQueries();
+      // Learn the new status before anything refetches: admin-only queries are then
+      // disabled instead of answering 403 with a passcode prompt. Their cached data
+      // is dropped, so names and faces do not linger after sign-out ([I6] #211).
+      await queryClient.refetchQueries({ queryKey: queryKeys.authStatus });
+      queryClient.removeQueries({ predicate: isAdminData });
+      await queryClient.invalidateQueries({
+        predicate: (query) => !isAdminData(query) && !isAuthStatus(query),
+      });
       notify('Signed out. Admin actions will ask for the passcode again.', 'success');
     },
     onError: (error) => {

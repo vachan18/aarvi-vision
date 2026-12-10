@@ -19,7 +19,7 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const uniqueName = (prefix: string) => `${prefix} ${Date.now().toString(36)}`;
 
 // Record CSP violations: photo previews must display under img-src 'self' data:.
-test.beforeEach(async ({ context }) => {
+async function recordCsp(context: BrowserContext) {
   await context.addInitScript(() => {
     const seen: string[] = [];
     (window as unknown as { __csp: string[] }).__csp = seen;
@@ -27,6 +27,10 @@ test.beforeEach(async ({ context }) => {
       seen.push(`${e.violatedDirective} ${e.blockedURI}`);
     });
   });
+}
+
+test.beforeEach(async ({ context }) => {
+  await recordCsp(context);
 });
 
 async function cspViolations(page: Page): Promise<string[]> {
@@ -95,45 +99,57 @@ async function tabTo(page: Page, selector: string, max = 60) {
   throw new Error(`Tab never reached ${selector}`);
 }
 
-test('registering in one tab updates the directory in another tab without a reload', async ({ context }) => {
-  const name = uniqueName('Live Refresh');
-  const directory = await context.newPage();
-  // Wait until the directory's live stream is open, so the registration event cannot be missed.
-  const streamOpen = directory.waitForResponse(
-    (response) => response.url().endsWith('/api/events') && response.status() === 200,
-    { timeout: 20_000 },
-  );
-  await directory.goto('/app/manage');
-  await expect(directory.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
-  await streamOpen;
-  await directory.evaluate(() => {
-    (window as unknown as { __noReload: boolean }).__noReload = true;
-  });
+adminTest(
+  'registering in one tab updates the directory in another tab without a reload',
+  async ({ context, browser }, testInfo) => {
+    const name = uniqueName('Live Refresh');
+    // The directory lists names, so it is a signed-in carer's ([I6] #211).
+    const directory = await context.newPage();
+    // Wait until the directory's live stream is open, so the registration event cannot be missed.
+    const streamOpen = directory.waitForResponse(
+      (response) => response.url().endsWith('/api/events') && response.status() === 200,
+      { timeout: 20_000 },
+    );
+    await directory.goto('/app/manage');
+    await expect(directory.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+    await streamOpen;
+    await directory.evaluate(() => {
+      (window as unknown as { __noReload: boolean }).__noReload = true;
+    });
 
-  const register = await context.newPage();
-  await register.goto('/app/register');
-  await register.getByLabel(/Full name/).fill(name);
-  await register.getByLabel(/I have this person’s consent/).check();
-  await register.getByRole('button', { name: 'Continue' }).click();
-  await register.locator('#photo-slot-0').setInputFiles(FACE_PATH);
-  await expect(register.getByRole('img', { name: /Frontal pose/ })).toBeVisible();
-  await register.getByRole('button', { name: 'Continue' }).click();
-  await register.getByRole('button', { name: 'Register 1 photo' }).click();
+    // Register from a second, signed-out browser: the passcode prompt is part of the flow.
+    // An empty storage state: inside a test, newContext would otherwise inherit the admin session.
+    const other = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      storageState: { cookies: [], origins: [] },
+    });
+    await recordCsp(other);
+    const register = await other.newPage();
+    await register.goto('/app/register');
+    await register.getByLabel(/Full name/).fill(name);
+    await register.getByLabel(/I have this person’s consent/).check();
+    await register.getByRole('button', { name: 'Continue' }).click();
+    await register.locator('#photo-slot-0').setInputFiles(FACE_PATH);
+    await expect(register.getByRole('img', { name: /Frontal pose/ })).toBeVisible();
+    await register.getByRole('button', { name: 'Continue' }).click();
+    await register.getByRole('button', { name: 'Register 1 photo' }).click();
 
-  // Registering is an admin action: the passcode dialog appears and the request is retried.
-  await register.getByLabel('Admin passcode').fill(E2E_PASSCODE);
-  await register.getByRole('button', { name: 'Sign in' }).click();
-  await expect(register.getByRole('heading', { name: `${name} is registered` })).toBeVisible({
-    timeout: 20_000,
-  });
+    // Registering is an admin action: the passcode dialog appears and the request is retried.
+    await register.getByLabel('Admin passcode').fill(E2E_PASSCODE);
+    await register.getByRole('button', { name: 'Sign in' }).click();
+    await expect(register.getByRole('heading', { name: `${name} is registered` })).toBeVisible({
+      timeout: 20_000,
+    });
 
-  await expect(directory.getByRole('link', { name })).toBeVisible({ timeout: 15_000 });
-  expect(await directory.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(
-    true,
-  );
-  expect(await cspViolations(register)).toEqual([]);
-  expect(await cspViolations(directory)).toEqual([]);
-});
+    await expect(directory.getByRole('link', { name })).toBeVisible({ timeout: 15_000 });
+    expect(await directory.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(
+      true,
+    );
+    expect(await cspViolations(register)).toEqual([]);
+    expect(await cspViolations(directory)).toEqual([]);
+    await other.close();
+  },
+);
 
 test('form errors are announced, summarised and linked to their fields', async ({ page }) => {
   await page.goto('/app/register');
