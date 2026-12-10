@@ -41,9 +41,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if not archive.exists():
         print(f"Downloading LFW (~180 MB) to {archive} ...")
+        # The URL is the hardcoded https:// constant above, so no file:// or custom scheme
+        # can reach urlopen (bandit B310); the checksum below verifies the bytes.
+        if not LFW_URL.startswith("https://"):
+            raise ValueError(f"Refusing a non-https download URL: {LFW_URL}")
         request = urllib.request.Request(LFW_URL, headers={"User-Agent": "aarvi-eval"})
         partial = archive.with_suffix(".part")
-        with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as out:
+        with urllib.request.urlopen(request, timeout=60) as response, partial.open("wb") as out:  # nosec B310
             while chunk := response.read(1 << 20):
                 out.write(chunk)
         partial.replace(archive)
