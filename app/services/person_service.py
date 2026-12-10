@@ -17,6 +17,7 @@ from app.services.consent_service import ConsentService
 from app.services.embedding_crypto import open_embedding, seal_embedding
 from app.services.face_detector import ModelNotLoadedError, get_face_detector
 from app.services.face_recognizer import get_face_recognizer
+from app.services.identity_gallery import mean_centroid
 from app.services.image_encryption_service import ImageEncryptionService
 from app.services import retention_service
 from app.services.retention_service import RetentionService, to_storage_iso
@@ -433,17 +434,32 @@ class PersonService:
         extension: str,
         metadata: Dict[str, Any],
         require_face: bool = True,
+        image_id: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Replace an existing person's facial image and embedding transactionally."""
+        """Replace one of a person's facial images and its embedding transactionally.
+
+        ``image_id`` picks the photo to replace; without it the person's first
+        photo is replaced. Only that photo's embedding is replaced: the person's
+        other photos stay matchable (#209). Returns None when the person, or the
+        given ``image_id`` for this person, does not exist.
+        """
         db = get_db()
         person_row = db.execute("SELECT id FROM persons WHERE id = ?", (person_id,)).fetchone()
         if not person_row:
             return None
 
-        existing_img_row = db.execute(
-            "SELECT id, file_path FROM facial_images WHERE person_id = ?",
-            (person_id,),
-        ).fetchone()
+        if image_id is not None:
+            existing_img_row = db.execute(
+                "SELECT id, file_path FROM facial_images WHERE person_id = ? AND id = ?",
+                (person_id, image_id),
+            ).fetchone()
+            if not existing_img_row:
+                return None
+        else:
+            existing_img_row = db.execute(
+                "SELECT id, file_path FROM facial_images WHERE person_id = ? ORDER BY id LIMIT 1",
+                (person_id,),
+            ).fetchone()
 
         old_file_path = None
         if existing_img_row and existing_img_row["file_path"]:
@@ -524,8 +540,14 @@ class PersonService:
                 )
                 img_id = cursor_img.lastrowid
 
-            # Replace embedding
-            db.execute("DELETE FROM face_embeddings WHERE person_id = ?", (person_id,))
+            # Replace only this photo's embedding; the other photos keep theirs (#209).
+            # Legacy rows without a photo id cannot be attributed, so they go too,
+            # as they did before.
+            db.execute(
+                "DELETE FROM face_embeddings WHERE person_id = ? "
+                "AND (facial_image_id = ? OR facial_image_id IS NULL)",
+                (person_id, img_id),
+            )
             if embedding_blob is not None:
                 model_sig = ""
                 try:
@@ -704,11 +726,8 @@ class PersonService:
             if not embs:
                 continue
 
-            # Calculate L2-normalized mean centroid across all registered photos
-            stacked = np.vstack(embs)
-            mean_vec = np.mean(stacked, axis=0, keepdims=True)
-            norm = np.linalg.norm(mean_vec)
-            centroid = mean_vec / norm if norm > 1e-6 else mean_vec
+            # L2-normalised mean centroid across all registered photos
+            centroid = mean_centroid(embs)
 
             results.append(
                 {

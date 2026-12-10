@@ -12,41 +12,44 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/cn';
 import type { Face, RecognitionResult } from '@/services/api/recognition';
 
-/** SFace cosine similarity cutoff for an identity match (app config). */
-export const MATCH_CUTOFF = 0.363;
+/** Shown only until the first answer arrives: the server sends its own cutoff (match_threshold). */
+export const DEFAULT_MATCH_CUTOFF = 0.4;
 
 const pct = (value: number, digits = 0) => `${(value * 100).toFixed(digits)}%`;
 
 function primaryFace(result: RecognitionResult): Face | undefined {
   return (
     result.faces.find((f) => f.status === 'recognized') ??
+    result.faces.find((f) => f.status === 'confirming') ??
     result.faces.find((f) => f.status === 'uncertain') ??
     result.faces[0]
   );
 }
 
-function ConfidenceDial({ face }: { face: Face | undefined }) {
+function ConfidenceDial({ face, cutoff }: { face: Face | undefined; cutoff: number }) {
   const value = face ? Math.max(0, Math.min(1, face.similarity)) : null;
   const circumference = 2 * Math.PI * 48;
   const tone = !face
     ? 'neutral'
     : face.status === 'recognized'
       ? 'success'
-      : face.status === 'uncertain'
+      : face.status === 'uncertain' || face.status === 'confirming'
         ? 'warning'
         : 'danger';
   const zone = !face
     ? 'Waiting for a scan'
     : face.status === 'recognized'
       ? 'Person matched'
-      : face.status === 'uncertain'
-        ? 'Could not confirm'
-        : 'No registered match';
+      : face.status === 'confirming'
+        ? 'Confirming'
+        : face.status === 'uncertain'
+          ? 'Could not confirm'
+          : 'No registered match';
   return (
     <div className="flex items-center gap-4 rounded-lg border border-border bg-raised p-4">
       <svg viewBox="0 0 120 120" className="size-24 shrink-0" aria-hidden="true" focusable="false">
         <circle cx="60" cy="60" r="48" fill="none" strokeWidth="9" className="stroke-border-2" />
-        {/* The cutoff mark at 36.3 %. */}
+        {/* The cutoff mark at the server's match threshold. */}
         <circle
           cx="60"
           cy="60"
@@ -55,7 +58,7 @@ function ConfidenceDial({ face }: { face: Face | undefined }) {
           strokeWidth="9"
           className="stroke-text-3"
           strokeDasharray={`3 ${circumference - 3}`}
-          strokeDashoffset={-circumference * MATCH_CUTOFF + 1.5}
+          strokeDashoffset={-circumference * cutoff + 1.5}
           transform="rotate(-90 60 60)"
         />
         <circle
@@ -90,7 +93,7 @@ function ConfidenceDial({ face }: { face: Face | undefined }) {
         </p>
         <p className="mt-2 text-sm text-text-2">
           Similarity compares this face with registered people. It isn’t a probability. Cutoff{' '}
-          {pct(MATCH_CUTOFF, 1)}.
+          {pct(cutoff, 1)}.
         </p>
       </div>
     </div>
@@ -157,6 +160,8 @@ function FaceCards({ faces }: { faces: Face[] }) {
                   <Badge tone="success">
                     {face.name ?? 'Registered person'} ({pct(face.similarity, 1)})
                   </Badge>
+                ) : face.status === 'confirming' ? (
+                  <Badge tone="warning">Confirming who this is…</Badge>
                 ) : face.status === 'uncertain' ? (
                   <Badge tone="warning">Uncertain match ({pct(face.similarity, 1)})</Badge>
                 ) : (
@@ -184,6 +189,7 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
   const known = faces.filter((f) => f.status === 'recognized');
   const notKnown = faces.length - known.length;
   const face = result ? primaryFace(result) : undefined;
+  const cutoff = result?.match_threshold ?? DEFAULT_MATCH_CUTOFF;
 
   let hero: React.ReactNode;
   if (!result) {
@@ -204,6 +210,8 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
         ))}
       </span>
     );
+  } else if (faces.some((f) => f.status === 'confirming')) {
+    hero = <Badge tone="warning">Confirming who this is… Hold the view for a moment.</Badge>;
   } else if (faces.some((f) => f.status === 'uncertain')) {
     hero = <Badge tone="warning">We couldn’t confirm this person. Try a clearer view.</Badge>;
   } else {
@@ -256,7 +264,7 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
           </p>
         </div>
 
-        <ConfidenceDial face={face} />
+        <ConfidenceDial face={face} cutoff={cutoff} />
 
         <div>
           <p className="mb-2 text-sm font-semibold text-text-3">Visible expression estimate</p>
@@ -284,8 +292,9 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
             </dd>
           </dl>
           <p className="px-3 pb-3 text-sm text-text-2">
-            SFace cosine threshold ≥ {MATCH_CUTOFF} for an identity match. Expressions are probabilistic
-            visual cues, not proof of how someone feels.
+            SFace cosine threshold ≥ {cutoff} for an identity match. On continuous recognition a name is shown
+            only after several frames agree. Expressions are probabilistic visual cues, not proof of how
+            someone feels.
           </p>
         </details>
 

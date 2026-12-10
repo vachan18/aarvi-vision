@@ -274,16 +274,16 @@ Instead of sterile data rows, registered identities are displayed as dignified b
 - **Quick Action Bar:** Direct access to profile details, photo re-taking, and pronunciation check.
 
 ### 4.4 Calibrated Confidence Meter
-Raw cosine similarity ranges from $0.00$ to $1.00$, with the recognition threshold set at $\ge 0.363$. Showing "0.42" or "42%" causes confusion because users associate 42% with failure.
+Raw cosine similarity ranges from $0.00$ to $1.00$, with the recognition threshold set at $\ge 0.51$ (`RECOGNITION_COSINE_THRESHOLD`, calibrated in [testing-and-evaluation.md](testing-and-evaluation.md) §4). Showing "0.42" or "42%" causes confusion because users associate 42% with failure.
 
-The Nordic Clean standard normalizes raw cosine similarity into human-calibrated **Certainty Tiers**:
+The Nordic Clean standard normalizes raw cosine similarity into human-calibrated **Certainty Tiers**, relative to the configured thresholds (defaults shown; `normalizeCertainty` in `recognition.js`):
 
 | Raw SFace Cosine Score | Normalized Display % | Certainty Tier | Visual Badge |
 | :--- | :--- | :--- | :--- |
-| $< 0.300$ | $0\%\dots49\%$ | Unrecognized Visitor | Neutral Grey / Warning Amber |
-| $0.300 \dots 0.362$ | $50\%\dots69\%$ | Borderline / Low Light | Warning Amber |
-| $0.363 \dots 0.500$ | $70\%\dots89\%$ | Confident Match | Success Emerald |
-| $> 0.500$ | $90\%\dots100\%$ | High-Certainty Match | Deep Teal |
+| $< 0.40$ (uncertain lower bound) | $0\%\dots49\%$ | Unrecognized Visitor | Neutral Grey / Warning Amber |
+| $0.40 \dots 0.51$ | $50\%\dots69\%$ | Borderline / Low Light | Warning Amber |
+| $0.51 \dots 0.66$ (threshold + 0.15) | $70\%\dots89\%$ | Confident Match | Success Emerald |
+| $> 0.66$ | $90\%\dots100\%$ | High-Certainty Match | Deep Teal |
 
 ---
 

@@ -116,8 +116,19 @@ class Config:
     # Detection, Recognition, and Expression Thresholds
     YUNET_SCORE_THRESHOLD = _env_float("YUNET_SCORE_THRESHOLD", 0.6)
     YUNET_NMS_THRESHOLD = _env_float("YUNET_NMS_THRESHOLD", 0.3)
-    RECOGNITION_COSINE_THRESHOLD = _env_float("RECOGNITION_COSINE_THRESHOLD", 0.363)
-    RECOGNITION_UNCERTAIN_LOWER = _env_float("RECOGNITION_UNCERTAIN_LOWER", 0.30)
+    # Recognition decision policy (app/services/match_policy.py). Calibrated with the
+    # whole-gallery evaluation harness (scripts/eval/); results and the selection rule are
+    # in docs/testing-and-evaluation.md §4. Keep match_policy's DEFAULT_* in step.
+    RECOGNITION_COSINE_THRESHOLD = _env_float("RECOGNITION_COSINE_THRESHOLD", 0.51)
+    RECOGNITION_UNCERTAIN_LOWER = _env_float("RECOGNITION_UNCERTAIN_LOWER", 0.40)
+    RECOGNITION_MIN_MARGIN = _env_float("RECOGNITION_MIN_MARGIN", 0.05)
+    RECOGNITION_MIN_FACE_PX = _env_int("RECOGNITION_MIN_FACE_PX", 0)
+    # Multi-frame confirmation on live streams ([J1] #92): a name is confirmed when it fills
+    # RECOGNITION_CONFIRM_FRAMES of the last RECOGNITION_CONFIRM_WINDOW frames of one face.
+    RECOGNITION_CONFIRM_FRAMES = _env_int("RECOGNITION_CONFIRM_FRAMES", 2)
+    RECOGNITION_CONFIRM_WINDOW = _env_int("RECOGNITION_CONFIRM_WINDOW", 3)
+    RECOGNITION_TRACK_TTL_SECONDS = _env_float("RECOGNITION_TRACK_TTL_SECONDS", 5.0)
+    RECOGNITION_TRACK_COSINE = _env_float("RECOGNITION_TRACK_COSINE", 0.35)
     FER_CONFIDENCE_THRESHOLD = _env_float("FER_CONFIDENCE_THRESHOLD", 0.45)
     FER_MIN_FACE_SIZE = _env_int("FER_MIN_FACE_SIZE", 24)
 

@@ -14,6 +14,10 @@ import type { Frame } from './frames';
  *   this delay but never used it);
  * - "dropped" answers (the server shed a frame) are ignored;
  * - stopping aborts the request and ignores any late answer.
+ *
+ * Continuous mode tags its frames with one random stream id per session, so the server confirms a
+ * name only after several agreeing frames (#92). Single scans and uploads go without one and are
+ * answered from their one frame.
  */
 
 export const LIVE_INTERVAL_MS = 1200;
@@ -48,6 +52,7 @@ export class RecognitionLoop {
   private backoffUntil = 0;
   private timer: number | undefined;
   private attached = false;
+  private streamId: string | null = null;
 
   constructor(
     private handlers: LoopHandlers,
@@ -99,6 +104,7 @@ export class RecognitionLoop {
       this.stop();
       return;
     }
+    this.streamId ??= newStreamId();
     this.set({ live: true });
     void this.tick();
   };
@@ -109,6 +115,7 @@ export class RecognitionLoop {
     this.abort?.abort();
     this.abort = null;
     this.inFlight = false;
+    this.streamId = null;
     this.set({ live: false, scanState: 'idle' });
   };
 
@@ -116,7 +123,7 @@ export class RecognitionLoop {
     return this.snapshot.live && this.attached;
   }
 
-  private async send(frame: Frame): Promise<void> {
+  private async send(frame: Frame, streamId?: string): Promise<void> {
     if (this.inFlight || this.now() < this.backoffUntil) return; // single flight, respect back-off
     this.inFlight = true;
     const seq = ++this.seq;
@@ -124,7 +131,7 @@ export class RecognitionLoop {
     this.abort = controller;
     this.set({ scanState: 'scanning' });
     try {
-      const response = await recognitionApi.recognize(frame.dataUrl, controller.signal);
+      const response = await recognitionApi.recognize(frame.dataUrl, controller.signal, streamId);
       if (seq !== this.seq) return; // stopped or superseded while waiting
       if (response.status === 'ok') this.handlers.onResult({ result: response, frame });
       this.set({ scanState: 'idle' });
@@ -153,7 +160,7 @@ export class RecognitionLoop {
     if (!this.isLive() || document.hidden) return; // hidden: visibilitychange resumes it
     const startedAt = this.now();
     const frame = this.handlers.captureFrame();
-    if (frame) await this.send(frame);
+    if (frame) await this.send(frame, this.streamId ?? undefined);
     this.clearTimer();
     if (!this.isLive()) return;
     // The next frame goes only after this answer, at most every LIVE_INTERVAL_MS, never during back-off.
@@ -183,6 +190,12 @@ export class RecognitionLoop {
     this.snapshot = next;
     for (const listener of this.listeners) listener();
   }
+}
+
+/** 32 hex characters, within the server's 8-64 `[A-Za-z0-9_-]` rule. */
+function newStreamId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** React binding: one loop per mounted page; unmounting stops it and aborts the request. */

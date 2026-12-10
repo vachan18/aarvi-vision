@@ -20,6 +20,7 @@ export function overlayPalette() {
   return {
     recognized: token('--c-success', '#45D6BC'),
     uncertain: token('--c-warning', '#F5B94A'),
+    confirming: token('--c-warning', '#F5B94A'),
     unknown: token('--c-danger', '#FF7A7A'),
     labelText: token('--c-text-inverse', '#04121B'),
   };
@@ -29,6 +30,7 @@ export function faceLabel(face: Face): string {
   const pct = face.similarity > 0 ? ` ${Math.round(face.similarity * 100)}%` : '';
   if (face.status === 'recognized') return `${face.name ?? 'Recognized'}${pct}`;
   if (face.status === 'uncertain') return `Not sure${pct}`;
+  if (face.status === 'confirming') return 'Checking…';
   return 'Not recognized';
 }
 
@@ -51,7 +53,11 @@ export function drawDetections(
   const seen = new Set<string>();
 
   faces.forEach((face, index) => {
-    const key = face.person_id !== null ? `person_${face.person_id}` : `face_${index}`;
+    const key = face.track_id
+      ? `track_${face.track_id}`
+      : face.person_id !== null
+        ? `person_${face.person_id}`
+        : `face_${index}`;
     seen.add(key);
     const previous = memory.get(key);
     const box =

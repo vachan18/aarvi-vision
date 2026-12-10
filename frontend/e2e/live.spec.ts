@@ -105,6 +105,34 @@ test('continuous mode never has more than one recognition request in flight', as
   expect(maxInFlight).toBe(1);
 });
 
+test('continuous mode confirms a name over frames before showing it (#92)', async ({ page }) => {
+  await ensureEnrolled(page);
+  await startCamera(page);
+
+  const streamIds = new Set<string>();
+  const states: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().endsWith('/api/recognize')) return;
+    const body = r.postDataJSON() as { stream_id?: string };
+    if (body.stream_id) streamIds.add(body.stream_id);
+  });
+  page.on('response', async (r) => {
+    if (!r.url().endsWith('/api/recognize') || r.status() !== 200) return;
+    const data = (await r.json()) as { faces?: { confirmation?: { state: string } }[] };
+    const state = data.faces?.[0]?.confirmation?.state;
+    if (state) states.push(state);
+  });
+
+  await page.getByRole('switch', { name: /Keep watching/ }).check();
+  await expect(page.getByRole('region', { name: 'Answer' })).toContainText(PERSON, { timeout: 15_000 });
+  await page.getByRole('switch', { name: /Keep watching/ }).uncheck();
+
+  // One stream id for the session; the first frame is pending, a later one confirms.
+  expect(streamIds.size).toBe(1);
+  expect(states[0]).toBe('pending');
+  expect(states).toContain('confirmed');
+});
+
 test('stopping the camera releases it and clears the results', async ({ page }) => {
   await startCamera(page);
   await page.getByRole('button', { name: 'Stop camera' }).click();

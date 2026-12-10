@@ -9,9 +9,9 @@ import cv2
 from flask import current_app
 
 from app.db import get_db
-from app.services.face_detector import get_face_detector
+from app.services.face_detector import get_face_detector, largest_face
 from app.services.face_recognizer import get_face_recognizer
-from app.services.expressions import get_expression_classifier
+from app.services.expressions import REPORTED_EXPRESSION_LABELS, get_expression_classifier
 
 
 class DiagnosticsService:
@@ -109,26 +109,19 @@ class DiagnosticsService:
                     "loaded": getattr(recognizer, "_recognizer", None) is not None
                     if recognizer
                     else False,
-                    "metric": "Cosine Similarity (Cutoff >= 0.363)",
+                    "metric": "Cosine Similarity (Cutoff >= "
+                    f"{current_app.config.get('RECOGNITION_COSINE_THRESHOLD')})",
                     "model_signature": active_sig,
                     "legacy_embeddings_count": legacy_count,
                     "needs_reindexing": legacy_count > 0,
                 },
                 "expression_classifier": {
                     "name": "MobileFaceNet",
-                    "type": "ONNX 7-Class Emotion Softmax",
+                    "type": "ONNX 7-Class Emotion Softmax (disgust not reported, #70)",
                     "loaded": getattr(classifier, "_net", None) is not None
                     if classifier
                     else False,
-                    "classes": [
-                        "neutral",
-                        "happy",
-                        "surprise",
-                        "sad",
-                        "angry",
-                        "disgust",
-                        "fearful",
-                    ],
+                    "classes": list(REPORTED_EXPRESSION_LABELS),
                 },
             },
             "database": {
@@ -229,7 +222,7 @@ class DiagnosticsService:
                 skipped += 1
                 continue
 
-            raw_face = faces[0]["raw_face"]
+            raw_face = largest_face(faces)["raw_face"]
             embedding = recognizer.extract_feature(img, raw_face)
             from app.services.embedding_crypto import seal_embedding
 

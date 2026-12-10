@@ -108,3 +108,45 @@ describe('decideAnnouncement (repeat policy)', () => {
     expect(d.message).toBe('Recognized Alice. Estimated visible expression: smiling.');
   });
 });
+
+describe('multi-frame confirmation (#92)', () => {
+  const confirming = face({ status: 'confirming', person_id: null, name: null, similarity: 0.6 });
+
+  it('stays quiet while the only face is still being confirmed', () => {
+    expect(generateAnnouncement(result([confirming]), false)).toBeNull();
+    const d = decideAnnouncement(INITIAL_ANNOUNCEMENT_STATE, result([confirming]), 1000, 6000);
+    expect(d.speak).toBeNull();
+  });
+
+  it('speaks the name once it is confirmed', () => {
+    const quiet = decideAnnouncement(INITIAL_ANNOUNCEMENT_STATE, result([confirming]), 1000, 6000);
+    expect(decideAnnouncement(quiet.next, result([alice]), 2200, 6000).speak).toBe(
+      'Recognized Alice. Estimated visible expression: smiling.',
+    );
+  });
+
+  it('never names a face that is still being confirmed among others', () => {
+    expect(generateAnnouncement(result([alice, confirming]), false)).toBe(
+      'Detected 2 people: Recognized Alice, 1 person still being identified.',
+    );
+  });
+
+  it('speaks the stable expression and nothing while it flickers', () => {
+    const steady = face({
+      status: 'recognized',
+      person_id: 1,
+      name: 'Alice',
+      expression: { status: 'classified', label: 'sad', stable_label: 'happy' },
+    });
+    const flickering = face({
+      status: 'recognized',
+      person_id: 1,
+      name: 'Alice',
+      expression: { status: 'classified', label: 'sad', stable_label: null },
+    });
+    expect(generateAnnouncement(result([steady]), false)).toBe(
+      'Recognized Alice. Estimated visible expression: smiling.',
+    );
+    expect(generateAnnouncement(result([flickering]), false)).toBe('Recognized Alice.');
+  });
+});

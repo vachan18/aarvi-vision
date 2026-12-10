@@ -87,7 +87,7 @@ This document provides the structured academic report outline for college evalua
 - **5.3 Identity Recognition Pipeline (SFace):**
   - Landmark-based affine alignment (`alignCrop`).
   - 128-dimensional embedding generation.
-  - Cosine distance matching with configured threshold ($\ge 0.363$ recognized, $0.300 \dots 0.363$ uncertain, $< 0.300$ unknown).
+  - Cosine distance matching with configured threshold ($\ge 0.51$ and ahead of the runner-up by $0.05$ recognized, $0.40 \dots 0.51$ uncertain, $< 0.40$ unknown), calibrated on LFW with whole-gallery matching (testing-and-evaluation.md §4).
 - **5.4 Facial Expression Classification (MobileFaceNet):**
   - Preprocessing to standard $112 \times 112$ RGB tensor.
   - Logit inference and Softmax probability calibration.
@@ -114,7 +114,7 @@ This document provides the structured academic report outline for college evalua
   - System footprint: 159.48 MB memory RSS, ~16.6% CPU usage.
 - **6.3 Face Recognition Threshold Evaluation:**
   - Empirical cosine scores: Self-match 1.0000, random orthogonal vectors 0.0412, opposing vectors -1.0000.
-  - Validated false-acceptance prevention via the 0.363 threshold.
+  - Measured false acceptance and rejection on LFW: 0.07% FAR and 1.85% FRR with 50 people enrolled with 4 photos each (the old 0.363 threshold: 13.4% FAR).
 - **6.4 Expression Classification Analysis:**
   - Probability distribution across 7 emotions, uncertainty handling, crop rejection.
 - **6.5 Accessibility & Manual Verification:**
