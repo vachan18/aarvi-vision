@@ -83,11 +83,14 @@ def sign_manifest(manifest: Dict[str, Any], photo_key: PhotoKey) -> Dict[str, An
     return {**manifest, "mac": {"alg": MAC_ALGORITHM, "key_id": photo_key.key_id_hex, "value": value}}
 
 
-def verify_manifest(manifest: Dict[str, Any]) -> None:
-    """Raise ValidationError unless the manifest MAC verifies with a configured key."""
+def verify_manifest(manifest: Dict[str, Any], what: str = "backup") -> None:
+    """Raise ValidationError unless the manifest MAC verifies with a configured key.
+
+    ``what`` names the signed file in the error ("backup" or "erasure ledger").
+    """
     mac = manifest.get("mac")
     if not isinstance(mac, dict) or mac.get("alg") != MAC_ALGORITHM:
-        raise ValidationError("Backup signature is missing or uses an unknown algorithm.")
+        raise ValidationError(f"{what.capitalize()} signature is missing or uses an unknown algorithm.")
     try:
         key_id = bytes.fromhex(str(mac.get("key_id", "")))
     except ValueError:
@@ -95,12 +98,12 @@ def verify_manifest(manifest: Dict[str, Any]) -> None:
     photo_key = ImageEncryptionService.get_keyring().find(key_id)
     if photo_key is None:
         raise ValidationError(
-            f"This backup was signed with a different encryption key (id {mac.get('key_id') or 'unknown'}). "
+            f"This {what} was signed with a different encryption key (id {mac.get('key_id') or 'unknown'}). "
             "Set ENCRYPTION_KEY_PREVIOUS to that instance's key, restart, and import again."
         )
     expected = hmac.new(_mac_key(photo_key), _canonical_manifest(manifest), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, str(mac.get("value", ""))):
-        raise ValidationError("Backup signature is invalid. The file may be corrupt or tampered with.")
+        raise ValidationError(f"{what.capitalize()} signature is invalid. The file may be corrupt or tampered with.")
 
 
 def _decrypt_payload(ciphertext: bytes, manifest: Dict[str, Any]) -> bytes:
@@ -299,7 +302,7 @@ def parse_ledger(raw: bytes) -> List[LedgerEntry]:
         raise ValidationError("The erasure ledger file is not valid JSON.")
     if not isinstance(document, dict) or document.get("kind") != LEDGER_KIND:
         raise ValidationError("This file is not an AARVI erasure ledger export.")
-    verify_manifest(document)
+    verify_manifest(document, what="erasure ledger")
     entries = document.get("entries")
     if not isinstance(entries, list):
         raise ValidationError("The erasure ledger has no entries list.")

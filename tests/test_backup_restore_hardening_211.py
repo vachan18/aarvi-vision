@@ -188,7 +188,7 @@ def test_a_tampered_or_foreign_ledger_is_refused(tmp_path):
         PersonService.erase_person(bob)
         ledger = json.loads(export_ledger())
         ledger["entries"].append(["0" * 64, "2026-01-01T00:00:00+00:00", "deleted"])
-        with pytest.raises(ValidationError, match="signature is invalid"):
+        with pytest.raises(ValidationError, match="Erasure ledger signature is invalid"):
             parse_ledger(json.dumps(ledger).encode())
         with pytest.raises(ValidationError, match="not an AARVI erasure ledger"):
             parse_ledger(json.dumps({"kind": "something-else"}).encode())
