@@ -94,6 +94,8 @@ graph TD
   - Each open stream holds one Gunicorn worker thread. Streams are capped (`SSE_MAX_SUBSCRIBERS`, default 2; extra connections get `503` + `Retry-After`) and end after `SSE_STREAM_MAX_SECONDS` (default 300) so threads are recycled. A closed tab is released at the next heartbeat (`SSE_HEARTBEAT_SECONDS`). See [ADR 0001](adr/0001-sse-concurrency-model.md).
 
 ### 2.3 Computer Vision & ML Subsystems (`app/services/`)
+Stage-by-stage flow, measured costs and ranked bottlenecks: [recognition-pipeline.md](recognition-pipeline.md).
+
 - **Face Detector (`app/services/face_detector.py`):**
   - Implements OpenCV Zoo YuNet (`cv2.FaceDetectorYN`) in ONNX format (`face_detection_yunet_2023mar.onnx`).
   - Detects single and multiple faces, returning bounding box `[x, y, w, h]`, confidence score, and 5 facial landmarks (right eye, left eye, nose tip, right mouth corner, left mouth corner).
