@@ -84,35 +84,22 @@ The critical code is currently covered less than the rest of `app/`, so its floo
 
 ## 3. Empirical Performance Measurements
 
-Measurements were collected using high-resolution timers (`time.perf_counter()`) over multiple iterations on local CPU:
+The per-stage costs, throughput, memory and ranked bottlenecks of the recognition pipeline are in [recognition-pipeline.md](recognition-pipeline.md) §2–§4 ([#221](https://github.com/vachan18/aarvi-vision/issues/221)). Reproduce them with `python scripts/eval/benchmark_pipeline.py`.
 
-### 3.1 Model Initialization Time
-| Model Subsystem | ONNX Weight File | File Size | Initialization Latency |
-| :--- | :--- | :--- | :--- |
-| **YuNet Face Detector** | `face_detection_yunet_2023mar.onnx` | 338 KB | **4.94 ms** |
-| **SFace Recognizer** | `face_recognition_sface_2021dec.onnx` | 37.0 MB | **66.08 ms** |
-| **MobileFaceNet FER** | `facial_expression_recognition_mobilefacenet_2022july.onnx` | 4.79 MB | **10.15 ms** |
-| **Total Cold Startup** | All 3 Models | 42.1 MB | **81.17 ms** |
+The numbers below come from that document. They were measured on 2026-12-11 with OpenCV 5.1.0 and Python 3.13.12, not the older versions listed in §1. Times are p50 over two runs, for a 1280×720 frame with one face:
 
-### 3.2 Single-Component Inference Latencies (Sample Face Frame)
-| Processing Stage | Iterations | Mean Latency | Min Latency | Max Latency | Std Dev |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **YuNet Face Detection** | 30 runs | **13.95 ms** | 12.92 ms | 16.16 ms | 0.76 ms |
-| **SFace Alignment & Extraction** | 30 runs | **9.00 ms** | 8.44 ms | 10.31 ms | 0.47 ms |
-| **Cosine Similarity Match** | 200 runs | **0.028 ms** | 0.021 ms | 0.054 ms | 0.008 ms |
-| **MobileFaceNet FER Inference** | 30 runs | **3.71 ms** | 3.26 ms | 4.57 ms | 0.33 ms |
-| **Total Pipeline Sum** | Combined | **26.68 ms** | — | — | — |
+| Stage | p50 latency |
+|---|---|
+| YuNet detection at full resolution | 32–56 ms; 10–19 ms with the input capped at 640 px |
+| SFace align + embed | 12–28 ms |
+| Expression net | 7–13 ms |
+| Base64 + JPEG decode | 5–7 ms |
+| Gallery match | < 1 ms, even at 10 000 exemplars |
+| Full `recognize_faces` call | 45–79 ms |
 
-*Key finding:* A single-face inference pipeline executes in approximately **26.7 ms** on CPU, equivalent to a theoretical maximum throughput of **~37.5 frames per second (FPS)**. This comfortably operates within the live application's 1200 ms polling cadence with zero CPU saturation.
+Throughput is about 15–20 frames/s per process, and more threads do not raise it. Resident memory is 113 MiB after the models load.
 
-### 3.3 End-to-End API Response Time
-- **`/api/recognize` POST (base64 image decode + detection + recognition + FER + JSON serialization):** **31.26 ms** average per frame.
-
-### 3.4 Resource Consumption (Representative 50-Frame Session)
-| Metric | Baseline (Pre-Inference) | Post-Inference (50 frames) | Delta |
-| :--- | :--- | :--- | :--- |
-| **Process Memory (RSS)** | 54.93 MB | 159.48 MB | +104.55 MB |
-| **CPU Utilization** | Idle | ~16.6% | Moderate, efficient load |
+These replace the single-sample figures that were here before, which were measured with OpenCV 4.13 (about 27 ms per face). No script recorded how they were produced, and the YuNet file size listed with them was wrong: it was given as 338 KB, but the file is 227 KiB.
 
 ---
 
