@@ -5,6 +5,6 @@ Pillow>=13.0.0
 opencv-python-headless>=5.1.0.95
 numpy>=2.5.5
 gunicorn>=27.0.1
-cryptography>=50.0.2
+cryptography>=51.0.1
 flask-cors>=6.0.5
 websockets>=17.4
