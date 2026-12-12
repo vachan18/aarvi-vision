@@ -58,6 +58,7 @@ Act as a senior software engineer. Understand the existing architecture before c
 
 ## 7. Never-Violate Rules
 
+- **Never create tickets on your own.** Do not open GitHub issues, epics, sub-issues or follow-up tickets before, during or after a task. A human creates tickets manually, or explicitly asks an AI model to create one when needed. Report out-of-scope findings and follow-ups in your reply instead of filing them.
 - Never begin a ticket without understanding it, and never leave an active ticket in Backlog.
 - Assign every ticket worked on and every PR to the developer (`vachan18` / `@me`).
 - Never implement without inspecting existing code; never ignore relevant available skills.
