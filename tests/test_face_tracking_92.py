@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from app.db import get_db
+from app.services.match_policy import threshold_for_gallery
 from app.services.recognition_log_service import RecognitionLogService
 from app.services.face_track_service import (
     CONFIRMED,
@@ -238,7 +239,7 @@ def test_single_image_is_confirmed_from_its_one_frame(client, sample_face_bytes)
     assert face["track_id"] is None
     assert face["confirmation"]["state"] == "confirmed"
     assert face["confirmation"]["person_id"] == person_id
-    assert data["match_threshold"] == pytest.approx(0.51)
+    assert data["match_threshold"] == pytest.approx(threshold_for_gallery(1))
 
 
 def test_multipart_upload_accepts_a_stream_id(client, sample_face_bytes):
