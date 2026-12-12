@@ -84,35 +84,22 @@ The critical code is currently covered less than the rest of `app/`, so its floo
 
 ## 3. Empirical Performance Measurements
 
-Measurements were collected using high-resolution timers (`time.perf_counter()`) over multiple iterations on local CPU:
+The per-stage costs, throughput, memory and ranked bottlenecks of the recognition pipeline are in [recognition-pipeline.md](recognition-pipeline.md) §2–§4 ([#221](https://github.com/vachan18/aarvi-vision/issues/221)). Reproduce them with `python scripts/eval/benchmark_pipeline.py`.
 
-### 3.1 Model Initialization Time
-| Model Subsystem | ONNX Weight File | File Size | Initialization Latency |
-| :--- | :--- | :--- | :--- |
-| **YuNet Face Detector** | `face_detection_yunet_2023mar.onnx` | 338 KB | **4.94 ms** |
-| **SFace Recognizer** | `face_recognition_sface_2021dec.onnx` | 37.0 MB | **66.08 ms** |
-| **MobileFaceNet FER** | `facial_expression_recognition_mobilefacenet_2022july.onnx` | 4.79 MB | **10.15 ms** |
-| **Total Cold Startup** | All 3 Models | 42.1 MB | **81.17 ms** |
+The numbers below come from that document. They were measured on 2026-12-11 with OpenCV 5.1.0 and Python 3.13.12, not the older versions listed in §1. Times are p50 over two runs, for a 1280×720 frame with one face:
 
-### 3.2 Single-Component Inference Latencies (Sample Face Frame)
-| Processing Stage | Iterations | Mean Latency | Min Latency | Max Latency | Std Dev |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **YuNet Face Detection** | 30 runs | **13.95 ms** | 12.92 ms | 16.16 ms | 0.76 ms |
-| **SFace Alignment & Extraction** | 30 runs | **9.00 ms** | 8.44 ms | 10.31 ms | 0.47 ms |
-| **Cosine Similarity Match** | 200 runs | **0.028 ms** | 0.021 ms | 0.054 ms | 0.008 ms |
-| **MobileFaceNet FER Inference** | 30 runs | **3.71 ms** | 3.26 ms | 4.57 ms | 0.33 ms |
-| **Total Pipeline Sum** | Combined | **26.68 ms** | — | — | — |
+| Stage | p50 latency |
+|---|---|
+| YuNet detection at full resolution | 32–56 ms; 10–19 ms with the input capped at 640 px |
+| SFace align + embed | 12–28 ms |
+| Expression net | 7–13 ms |
+| Base64 + JPEG decode | 5–7 ms |
+| Gallery match | < 1 ms, even at 10 000 exemplars |
+| Full `recognize_faces` call | 45–79 ms |
 
-*Key finding:* A single-face inference pipeline executes in approximately **26.7 ms** on CPU, equivalent to a theoretical maximum throughput of **~37.5 frames per second (FPS)**. This comfortably operates within the live application's 1200 ms polling cadence with zero CPU saturation.
+Throughput is about 15–20 frames/s per process, and more threads do not raise it. Resident memory is 113 MiB after the models load.
 
-### 3.3 End-to-End API Response Time
-- **`/api/recognize` POST (base64 image decode + detection + recognition + FER + JSON serialization):** **31.26 ms** average per frame.
-
-### 3.4 Resource Consumption (Representative 50-Frame Session)
-| Metric | Baseline (Pre-Inference) | Post-Inference (50 frames) | Delta |
-| :--- | :--- | :--- | :--- |
-| **Process Memory (RSS)** | 54.93 MB | 159.48 MB | +104.55 MB |
-| **CPU Utilization** | Idle | ~16.6% | Moderate, efficient load |
+These replace the single-sample figures that were here before, which were measured with OpenCV 4.13 (about 27 ms per face). No script recorded how they were produced, and the YuNet file size listed with them was wrong: it was given as 338 KB, but the file is 227 KiB.
 
 ---
 
@@ -144,7 +131,23 @@ The previous defaults (0.363 and 0.30) were OpenCV Zoo's SFace threshold, tuned 
 - **Rates.** Only `recognized` counts as naming someone.
   - **FAR**: impostor probes named as anyone.
   - **Misidentification**: genuine probes named as the wrong enrolled person.
-  - **FRR**: genuine probes not named as themselves (includes misidentification, uncertain and unknown).
+  - **FRR**: genuine probes not named as themselves (includes misidentification, uncertain, unknown and failures to acquire).
+  - **FTA** (Failure-to-Acquire, [#222](https://github.com/vachan18/aarvi-vision/issues/222)): probes where YuNet found no face or SFace gave no embedding. They are reported separately for genuine and impostor probes. A genuine one is also a false rejection; an impostor one is never a false acceptance. Photos with no face are never enrolled.
+- **Confidence intervals.** Every FAR, misidentification, FRR and FTA in the #222 report carries a 95% percentile interval from a seeded bootstrap (1,000 replicates). The bootstrap resamples **identities**, not photos, because one person's photos are not independent. When no error was seen the interval is [0, 0], and the report also gives the rule-of-three bound (3/n), the approximate 95% upper limit for an event never observed.
+- **Gallery scaling.** Galleries of 10, 50, 200 and 400 people (LFW has 423 people with at least 5 photos, enough for k = 4 at 400), reported as FAR and FRR against gallery size.
+- **Look-alikes.** LFW has no twins, so the proxy is the people in the closest 2% of enrolled centroid pairs. Their genuine probes are scored against the full gallery, and `min_margin` is swept over 0, 0.02, 0.03, 0.05, 0.08 and 0.10 with everything else held.
+- **Yaw bins.** Real LFW probes are grouped by head yaw *estimated* from the 5 YuNet landmarks: the nose tip's offset from the eye midpoint along the eye line, as a fraction of half the eye distance, taken as sin(yaw). It is an estimate, not ground truth.
+- **SYNTHETIC condition slices.** One enrolment (k = 4, 50 people, seed 0) is kept clean, and its probes are perturbed one condition at a time, then detected and embedded again (`app/services/eval_conditions.py`). Each perturbation is deterministic for a given seed, condition and image. Results are labelled SYNTHETIC and reported apart from real data: they model webcam conditions, they do not measure them.
+
+  | Family | Conditions |
+  |---|---|
+  | Lighting | gamma 0.5 and 2.0; contrast scaled to 40% |
+  | Blur | Gaussian, sigma 2 px; motion, 9 px in a random direction |
+  | Distance / low resolution | face downscaled to 96, 48 and 24 px, then back up |
+  | Rotation | in-plane 15° and 30°, random direction |
+  | Occlusion | dark band across the eyes (glasses); box below the nose (mask, hand) |
+  | Noise | JPEG quality 30 |
+- **No demographic results.** LFW has no demographic labels, so no result is reported by age, sex or skin tone. The local set records an age band only, self-reported (§7.1).
 - **Selection rule.** The lowest threshold whose FAR and misidentification are both ≤ 0.1% with k = 4 and a 50-person gallery (a household and its regular visitors, with room to spare). FRR is the price, checked for the other gallery sizes. A lower uncertain bound is chosen so that few strangers are reported as "uncertain". The margin and face-size gates are adopted only if they do not cost FRR or if the harness shows a benefit.
 
 ### 4.3 Results (2026-12-09, model `sface-2021dec-0ba9fbfa01b5270c`)
@@ -164,10 +167,10 @@ What this means:
 
 - With the old threshold, **13% of strangers were named as someone** in a 50-person gallery, and 43% in a 200-person one. The new threshold brings this to 0.07% and 0.23%.
 - **Enrol 4 photos.** With a single photo, about 1 in 8 genuine sightings is not named. The register flow's four poses keep that under 2%.
-- **Large galleries need a higher threshold.** Above about 100 people, set `RECOGNITION_COSINE_THRESHOLD` to 0.57.
+- **Large galleries use an adaptive threshold.** With `RECOGNITION_ADAPTIVE_THRESHOLD=true` (the default, [#223](https://github.com/vachan18/aarvi-vision/issues/223)), `match_policy.threshold_for_gallery` interpolates in `log10(gallery_size)` across the measured anchors (**0.44** at 10, **0.51** at 50, **0.57** at 200) whenever `RECOGNITION_COSINE_THRESHOLD` is left at its `0.51` default. Setting `RECOGNITION_COSINE_THRESHOLD` to another value or `RECOGNITION_ADAPTIVE_THRESHOLD=false` pins a fixed threshold.
 - **Uncertain band.** With 50 people (k = 4), a lower bound of 0.30 reported 66% of strangers as "uncertain"; 0.40 reports 3.8%, while 0.7% of genuine probes fall in the band.
 - **Margin.** LFW contains no look-alikes, so the 0.05 margin made no measurable difference to FAR or FRR here. It is kept, at no measured cost, for twins and siblings, which a family gallery is likely to contain.
-- **Face-size gate.** LFW faces are all large (about 100 px), so the gate could not be evaluated and stays off.
+- **Face-quality gate.** `RECOGNITION_MIN_FACE_PX` defaults to **48** px (shorter side of the face box) and `RECOGNITION_MIN_SHARPNESS` (Laplacian variance of the face crop, default `0.0` / off unless configured) allows rejecting blurry frames as `uncertain` ([#223](https://github.com/vachan18/aarvi-vision/issues/223)).
 
 Pair statistics: same-person cosine median 0.668 (1st percentile 0.143), different-people median 0.085 (99.9th percentile 0.357). The tracker joins two frames' faces only above 0.35 (`RECOGNITION_TRACK_COSINE`), about the 99.9th percentile for different people.
 
@@ -191,6 +194,8 @@ python scripts/eval/evaluate_recognition.py --lfw data/eval/lfw [--local data/ev
 ```
 
 The report (`report.md`, `report.json`) is written to `data/eval/reports/<UTC time>/`. Never commit anything under `data/`.
+
+The first run after #222 extracts LFW once more, now storing the face box and landmarks, which takes about 15 minutes on a laptop CPU. The SYNTHETIC slices re-detect about 3,700 probes per condition, and each condition is cached under `data/eval/cache/slices/`, so later runs take minutes. `--no-slices` skips them, `--conditions jpeg_q30,rot_15` picks some, and `--slice-gallery` / `--slice-k` / `--slice-seed` choose the enrolment they perturb.
 
 ---
 
@@ -231,5 +236,49 @@ There is no labelled, consented set of webcam faces yet, so the RAF-DB figure ab
 
 1. **Benchmark data is not webcam data.** Recognition was calibrated on LFW (§4): press photos of public figures, mostly frontal, well lit and large. Webcam frames are smaller, blurrier and at harder angles, so real FRR will be higher than measured. Collect a local consented set (`data/eval/local/`) and re-run the harness before trusting the numbers for a deployment. LFW is a research dataset (Huang et al., *Labeled Faces in the Wild*, UMass Amherst, 2007); it is downloaded for local evaluation only and never redistributed.
 2. **Dynamic Lighting & Extreme Angles:** Faces turned beyond 45 degrees or in extreme low light (< 20 lux) may drop detection confidence below the YuNet threshold (0.6), which is reported honestly as "No faces detected" rather than misclassifying.
-3. **Look-alikes and small faces untested.** LFW has neither twins nor small faces, so the look-alike margin and the face-size gate (§4.1) could not be measured.
+3. **Look-alikes and small faces only approximated.** LFW has neither twins nor small faces. The #222 report approximates them with the closest-centroid-pair slice and the SYNTHETIC distance slices (§4.6); real twins and real distant faces still need the local set.
 4. **Expression accuracy unmeasured** on webcam faces (§5.3).
+
+### 7.1 Local consented set: capture and consent protocol
+
+LFW cannot answer how AARVI does with *its* users, cameras and rooms. A small local set can, but it holds biometric data of real people, so it is collected only like this:
+
+1. **Consent first, in writing.** Each person (or a parent or guardian for a minor) signs a consent note before any photo is taken. It says what is captured (face photos), why (to measure recognition errors on this machine), where it stays (this computer only), for how long, and how to withdraw. Each note gets a reference such as `C-001`; the manifest's `consent_ref` column must name it, and the loader rejects any photo without one. Keep the signed notes outside the repository.
+2. **Withdrawal.** When someone withdraws, delete their photos and their manifest rows, then delete `data/eval/cache/local-*`, which holds their embeddings. Reports from before the withdrawal contain only aggregate rates.
+3. **Storage.** Photos live under `data/eval/local/` only. `data/` is git-ignored: never commit, upload, share or attach these photos, their embeddings or the manifest, and never copy them into issues or pull requests.
+4. **What to capture.** Per person: 4 enrolment photos like the register flow takes (frontal, good light), then probe photos from the webcam AARVI actually uses, covering, where the person agrees:
+
+   | Column | Suggested values |
+   |---|---|
+   | `lighting` | bright, normal, dim, backlit |
+   | `angle` | frontal, turned 15–30°, turned 30–45°, looking down |
+   | `distance` | 0.5 m, 1 m, 2 m, 3 m |
+   | `glasses` | none, clear, sunglasses |
+   | `occlusion` | none, mask, hand, hat |
+   | `age_group` | a self-reported band, for example 18–29, 30–44, 45–64, 65+ |
+
+   Add people who are never enrolled (role `impostor`): they measure false acceptance. Relatives who look alike are the most useful impostors and genuine probes the set can have, because LFW has none.
+5. **Demographics are not inferred.** Only the self-reported age band is recorded, and only if the person agrees. Nothing is estimated from the photo. With a handful of people, per-group rates are anecdotes, not measurements: report them with their intervals and their counts.
+6. **Manifest.** `data/eval/local/manifest.csv`, UTF-8:
+
+   ```csv
+   path,person,role,lighting,angle,distance,glasses,occlusion,age_group,consent_ref
+   ann/enroll_1.jpg,ann,enroll,normal,frontal,1 m,none,none,30-44,C-001
+   ann/cam_dim_2m.jpg,ann,probe,dim,frontal,2 m,none,none,30-44,C-001
+   ben/cam_1.jpg,ben,impostor,normal,turned 15-30,1 m,clear,none,45-64,C-002
+   ```
+
+   Paths are relative to `data/eval/local/` and must stay inside it. `role` is `enroll`, `probe` or `impostor`. Empty condition values become `unspecified`. A manifest with any bad row is rejected as a whole, with every problem listed by line, so results never come from a silently partial set.
+7. **Run.** `python scripts/eval/evaluate_recognition.py --lfw data/eval/lfw --local data/eval/local`. The report gives overall rates with intervals, then each manifest column's values as slices. Without a manifest the report says the local set was **not measured**.
+
+---
+
+## 8. Model Comparison (Benchmark Only, #225)
+
+`scripts/eval/benchmark_models.py` compares SFace `fp32` vs `int8` and OpenCV DNN vs ONNX Runtime on identical `112×112` aligned crops, measuring latency (`mean`, `p50`, `p95`, `cpu_ms_per_call`), traced peak memory, and cosine similarity against OpenCV DNN `fp32`.
+
+```sh
+python scripts/eval/benchmark_models.py --runs 50 [--sface-int8 data/eval/models/sface_int8.onnx]
+```
+
+`onnxruntime` and `int8` weights are optional benchmark-only inputs (never added to `requirements.txt` or `models/`). Any arm whose runtime or model file is missing is reported honestly as `not available` in `report.json` and `report.md`.
