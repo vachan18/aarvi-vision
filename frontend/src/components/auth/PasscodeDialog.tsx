@@ -8,20 +8,34 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import type { SignInKind } from '@/services/api/client';
 
-const COPY: Record<SignInKind, { title: string; description: string; label: string; empty: string }> = {
-  admin: {
-    title: 'Admin sign-in',
-    description: 'This action changes or exports private data. Enter the admin passcode to continue.',
-    label: 'Admin passcode',
-    empty: 'Enter the admin passcode.',
-  },
-  key: {
-    title: 'API key required',
-    description: 'This AARVI server is protected by an API key. Enter it once to use this browser.',
-    label: 'API key',
-    empty: 'Enter the API key.',
-  },
-};
+/**
+ * Which form to show. "entry" is the first sign-in on a server that has a carer
+ * passcode: the passcode stands in for the API key (#236).
+ */
+export type PasscodeDialogKind = SignInKind | 'entry';
+
+const COPY: Record<PasscodeDialogKind, { title: string; description: string; label: string; empty: string }> =
+  {
+    admin: {
+      title: 'Admin sign-in',
+      description: 'This action changes or exports private data. Enter the admin passcode to continue.',
+      label: 'Admin passcode',
+      empty: 'Enter the admin passcode.',
+    },
+    entry: {
+      title: 'Sign in',
+      description:
+        'Enter the carer passcode to use AARVI. This browser stays signed in, so you will not be asked every visit.',
+      label: 'Carer passcode',
+      empty: 'Enter the carer passcode.',
+    },
+    key: {
+      title: 'API key required',
+      description: 'This AARVI server is protected by an API key. Enter it once to use this browser.',
+      label: 'API key',
+      empty: 'Enter the API key.',
+    },
+  };
 
 interface PasscodeForm {
   passcode: string;
@@ -30,7 +44,7 @@ interface PasscodeForm {
 interface PasscodeDialogProps {
   open: boolean;
   /** Which secret to ask for (default: the admin passcode). */
-  kind?: SignInKind;
+  kind?: PasscodeDialogKind;
   onOpenChange: (open: boolean) => void;
   /** Resolves on success; rejects with an Error whose message is shown to the user. */
   onSubmit: (passcode: string) => Promise<void>;

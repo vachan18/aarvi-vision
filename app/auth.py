@@ -3,8 +3,10 @@
 Two credentials, both optional (open mode when unset):
 
 * ``API_KEY`` guards every ``/api`` route. Scripts send it as ``X-API-Key`` or
-  ``Authorization: Bearer``. Browsers sign in once with ``POST /api/auth/key``
-  and then rely on the session cookie (``EventSource`` sends it too). It is
+  ``Authorization: Bearer``. Browsers sign in once, with the admin passcode
+  (``POST /api/auth/login`` grants API access too, #236) or with
+  ``POST /api/auth/key``, and then rely on the session cookie (``EventSource``
+  sends it too). It is
   never read from a query string or a script-readable cookie.
 * ``ADMIN_PASSCODE`` (a Werkzeug hash) guards writes and bulk exports. Browsers
   sign in with ``POST /api/auth/login``. Scripts can use the cookie jar, or an
@@ -68,9 +70,12 @@ def configure_auth(app: Flask) -> None:
     rejects a plaintext passcode in production).
     """
     config = app.config
-    ttl = max(MIN_SESSION_TTL_SECONDS, int(config.get("ADMIN_SESSION_TTL_SECONDS") or 86400))
-    config["ADMIN_SESSION_TTL_SECONDS"] = ttl
-    config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=ttl)
+    admin_ttl = max(MIN_SESSION_TTL_SECONDS, int(config.get("ADMIN_SESSION_TTL_SECONDS") or 86400))
+    api_ttl = max(MIN_SESSION_TTL_SECONDS, int(config.get("API_SESSION_TTL_SECONDS") or 30 * 86400))
+    config["ADMIN_SESSION_TTL_SECONDS"] = admin_ttl
+    config["API_SESSION_TTL_SECONDS"] = api_ttl
+    # The cookie must outlive the longest grant; each grant carries its own expiry.
+    config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=max(admin_ttl, api_ttl))
     config["SESSION_COOKIE_NAME"] = SESSION_COOKIE_NAME
     config["SESSION_COOKIE_HTTPONLY"] = True
     config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -146,6 +151,11 @@ def has_session(scope: str) -> bool:
     return isinstance(grants, dict) and _grant_is_valid(scope, grants.get(scope))
 
 
+def _session_ttl(scope: str) -> int:
+    key = "ADMIN_SESSION_TTL_SECONDS" if scope == ADMIN_SCOPE else "API_SESSION_TTL_SECONDS"
+    return int(current_app.config[key])
+
+
 def start_session(scope: str) -> None:
     """Grant ``scope`` in the session cookie. Call only after verifying the secret."""
     grants = session.get(_SESSION_KEY)
@@ -155,7 +165,7 @@ def start_session(scope: str) -> None:
     now = int(_now())
     grants[scope] = {
         "iat": now,
-        "exp": now + int(current_app.config["ADMIN_SESSION_TTL_SECONDS"]),
+        "exp": now + _session_ttl(scope),
         "epoch": _current_epoch(scope),
         "fp": _scope_fingerprint(scope),
     }

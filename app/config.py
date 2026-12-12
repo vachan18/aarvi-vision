@@ -241,10 +241,12 @@ class Config:
     # Session-Based Access Control & Admin Passcode ([E5] Issue #57)
     ADMIN_PASSCODE = os.environ.get("ADMIN_PASSCODE", "").strip() or None
 
-    # Signed sessions ([H6] Issue #80). Admin and API-key sign-ins last this long
-    # (minimum 60 s). The cookie is HttpOnly and SameSite=Lax; it is Secure in
-    # production unless SESSION_COOKIE_SECURE=0 (only for plain-HTTP setups).
+    # Signed sessions ([H6] Issue #80). Admin rights last ADMIN_SESSION_TTL_SECONDS;
+    # app access (API-key or passcode sign-in, #236) lasts API_SESSION_TTL_SECONDS.
+    # Both have a 60 s minimum. The cookie is HttpOnly and SameSite=Lax; it is Secure
+    # in production unless SESSION_COOKIE_SECURE=0 (only for plain-HTTP setups).
     ADMIN_SESSION_TTL_SECONDS = _env_int("ADMIN_SESSION_TTL_SECONDS", 86400)
+    API_SESSION_TTL_SECONDS = _env_int("API_SESSION_TTL_SECONDS", 30 * 86400)
     SESSION_COOKIE_SECURE = _env_optional_bool("SESSION_COOKIE_SECURE")
     # Scripts may request a signed X-Admin-Token at login. Off: cookie jar only.
     ADMIN_TOKEN_HEADER_ENABLED = _env_bool("ADMIN_TOKEN_HEADER_ENABLED", False)
@@ -263,6 +265,7 @@ class TestingConfig(Config):
     ENCRYPTION_KEY = None
     ENCRYPTION_KEY_PREVIOUS = None
     ADMIN_SESSION_TTL_SECONDS = 86400
+    API_SESSION_TTL_SECONDS = 30 * 86400
     SESSION_COOKIE_SECURE = None
     ADMIN_TOKEN_HEADER_ENABLED = False
 

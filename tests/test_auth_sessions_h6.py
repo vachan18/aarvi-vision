@@ -422,3 +422,54 @@ def test_no_secret_reaches_structured_logs(tmp_path, caplog, capsys):
         assert secret not in caplog.text
         assert secret not in stdout
     assert "[REDACTED]" in caplog.text
+
+
+# ---- Passcode sign-in keeps app access for 30 days (#236) --------------------
+
+def test_passcode_sign_in_outlasts_admin_rights(tmp_path, monkeypatch):
+    app = api_app(tmp_path, ADMIN_SESSION_TTL_SECONDS=3600, API_SESSION_TTL_SECONDS=7200)
+    client = app.test_client()
+    now = 1_900_000_000.0
+    monkeypatch.setattr(auth, "_now", lambda: now)
+    assert login(client).status_code == 200
+
+    monkeypatch.setattr(auth, "_now", lambda: now + 3601)  # admin grant expired
+    status = client.get("/api/auth/status").get_json()
+    assert status["is_admin"] is False
+    assert status["api_authenticated"] is True
+    assert client.get("/api/health/ready").status_code == 200
+
+    monkeypatch.setattr(auth, "_now", lambda: now + 7201)  # app access expired too
+    assert client.get("/api/auth/status").get_json()["api_authenticated"] is False
+    assert client.get("/api/persons").status_code == 401
+
+
+def test_api_session_default_is_thirty_days_and_cookie_outlives_it(tmp_path):
+    app = api_app(tmp_path)
+    assert app.config["API_SESSION_TTL_SECONDS"] == 30 * 86400
+    assert app.config["ADMIN_SESSION_TTL_SECONDS"] == 86400
+    assert app.config["PERMANENT_SESSION_LIFETIME"].total_seconds() == 30 * 86400
+
+
+def test_api_key_sign_in_uses_the_api_session_lifetime(tmp_path, monkeypatch):
+    client = api_app(tmp_path, API_SESSION_TTL_SECONDS=7200).test_client()
+    now = 1_900_000_000.0
+    monkeypatch.setattr(auth, "_now", lambda: now)
+    assert client.post("/api/auth/key", json={"api_key": API_KEY}).status_code == 200
+    monkeypatch.setattr(auth, "_now", lambda: now + 7199)
+    assert client.get("/api/auth/status").get_json()["api_authenticated"] is True
+    monkeypatch.setattr(auth, "_now", lambda: now + 7201)
+    assert client.get("/api/auth/status").get_json()["api_authenticated"] is False
+
+
+def test_wrong_passcode_grants_no_api_access(tmp_path):
+    client = api_app(tmp_path).test_client()
+    assert login(client, passcode="wrong").status_code == 401
+    assert client.get("/api/persons").status_code == 401
+
+
+def test_passcode_sign_in_without_api_key_adds_no_api_grant(tmp_path):
+    client = make_app(tmp_path).test_client()
+    assert login(client).status_code == 200
+    with client.session_transaction() as sess:
+        assert set(sess["auth"]) == {"admin"}

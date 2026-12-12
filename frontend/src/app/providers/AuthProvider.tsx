@@ -17,6 +17,7 @@ import { ApiError, setAdminPrompt, type SignInKind } from '@/services/api/client
 import { api, queryKeys } from '@/services/api/endpoints';
 import { peopleKeys } from '@/services/api/people';
 import type { AuthStatus } from '@/services/api/schemas';
+import type { PasscodeDialogKind } from '@/components/auth/PasscodeDialog';
 
 import { useToast } from './ToastProvider';
 
@@ -49,6 +50,12 @@ interface AuthContextValue {
   requestSignIn: (kind?: SignInKind) => Promise<boolean>;
   signOut: () => Promise<void>;
 }
+
+const SIGNED_IN: Record<PasscodeDialogKind, string> = {
+  admin: 'Signed in as admin.',
+  entry: 'Signed in.',
+  key: 'Signed in with the API key.',
+};
 
 // The sign-in form (react-hook-form) loads the first time it is needed.
 const PasscodeDialog = lazy(async () => ({
@@ -117,12 +124,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void requestSignIn('key');
   }, [needsKey, requestSignIn]);
 
+  // With a carer passcode set, the passcode is the browser's way in: it also grants
+  // API access for longer than the admin rights (#236). The key stays for scripts.
+  const dialogVariant: PasscodeDialogKind =
+    dialogKind === 'key' && statusQuery.data?.admin_protection_enabled === true ? 'entry' : dialogKind;
+
   const login = useMutation({
-    mutationFn: ({ kind, secret }: { kind: SignInKind; secret: string }) =>
-      kind === 'key' ? api.apiKeyLogin(secret) : api.login(secret),
-    onSuccess: async (_data, { kind }) => {
-      // A key sign-in unlocks every query that failed with 401; refetch them all.
-      await queryClient.invalidateQueries(kind === 'key' ? {} : { queryKey: queryKeys.authStatus });
+    mutationFn: ({ variant, secret }: { variant: PasscodeDialogKind; secret: string }) =>
+      variant === 'key' ? api.apiKeyLogin(secret) : api.login(secret),
+    onSuccess: async (_data, { variant }) => {
+      // A key or entry sign-in unlocks every query that failed with 401; refetch them all.
+      await queryClient.invalidateQueries(variant === 'admin' ? { queryKey: queryKeys.authStatus } : {});
     },
   });
 
@@ -147,11 +159,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const submitPasscode = useCallback(
     async (secret: string) => {
       const kind = dialogKind;
+      const variant = dialogVariant;
       try {
-        await login.mutateAsync({ kind, secret });
+        await login.mutateAsync({ variant, secret });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401)
-          throw new Error(kind === 'key' ? 'That API key is not correct.' : 'That passcode is not correct.');
+          throw new Error(
+            variant === 'key' ? 'That API key is not correct.' : 'That passcode is not correct.',
+          );
         if (error instanceof ApiError && error.isRateLimited) {
           throw new Error('Too many attempts. Wait a minute, then try again.');
         }
@@ -159,10 +174,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (kind === 'key') keyDismissed.current = false;
       setDialogOpen(false);
-      notify(kind === 'key' ? 'Signed in with the API key.' : 'Signed in as admin.', 'success');
+      notify(SIGNED_IN[variant], 'success');
       settle(true);
     },
-    [dialogKind, login, notify, settle],
+    [dialogKind, dialogVariant, login, notify, settle],
   );
 
   const onOpenChange = useCallback(
@@ -201,7 +216,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <PasscodeDialog
             open={dialogOpen}
-            kind={dialogKind}
+            kind={dialogVariant}
             onOpenChange={onOpenChange}
             onSubmit={submitPasscode}
           />
