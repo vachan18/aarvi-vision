@@ -67,6 +67,14 @@ def _iou(a: Dict[str, float], b: Dict[str, float]) -> float:
     return inter / union if union > 0 else 0.0
 
 
+def _centre_distance_ratio(a: Dict[str, float], b: Dict[str, float]) -> float:
+    """Euclidean distance between box centres divided by average max side."""
+    acx, acy = a["x"] + a["width"] / 2.0, a["y"] + a["height"] / 2.0
+    bcx, bcy = b["x"] + b["width"] / 2.0, b["y"] + b["height"] / 2.0
+    scale = max((max(a["width"], a["height"]) + max(b["width"], b["height"])) / 2.0, 1.0)
+    return float(((acx - bcx) ** 2 + (acy - bcy) ** 2) ** 0.5 / scale)
+
+
 def _unit(vector: Optional[np.ndarray]) -> Optional[np.ndarray]:
     if vector is None:
         return None
@@ -95,6 +103,7 @@ class TrackResult:
     frames_agreeing: int
     frames_required: int
     expression: Optional[str]  # majority over the window, or None
+    should_record_unknown: bool = True
 
 
 @dataclass
@@ -105,6 +114,9 @@ class _Track:
     decisions: Deque[Optional[int]]
     expressions: Deque[Optional[str]]
     last_seen: float
+    confirmed_person_id: Optional[int] = None
+    hold_remaining: int = 0
+    last_unknown_recorded: Optional[float] = None
 
 
 @dataclass
@@ -124,6 +136,10 @@ class FaceTracker:
         ttl_seconds: float = 5.0,
         assoc_iou: float = 0.3,
         assoc_cosine: float = 0.35,
+        assoc_alpha: float = 0.25,
+        assoc_max_distance_ratio: float = 1.5,
+        confirm_hold_frames: int = 1,
+        unknown_throttle_seconds: float = 10.0,
         max_tracks_per_stream: int = 16,
         max_streams: int = 256,
         clock: Callable[[], float] = time.monotonic,
@@ -135,6 +151,10 @@ class FaceTracker:
         self.ttl_seconds = ttl_seconds
         self.assoc_iou = assoc_iou
         self.assoc_cosine = assoc_cosine
+        self.assoc_alpha = assoc_alpha
+        self.assoc_max_distance_ratio = assoc_max_distance_ratio
+        self.confirm_hold_frames = confirm_hold_frames
+        self.unknown_throttle_seconds = unknown_throttle_seconds
         self.max_tracks_per_stream = max_tracks_per_stream
         self.max_streams = max_streams
         self._clock = clock
@@ -155,7 +175,7 @@ class FaceTracker:
                     track = self._new_track(stream, face, now)
                 else:
                     self._extend(track, face, now)
-                results.append(self._result(track))
+                results.append(self._result(track, face, now))
             if len(stream.tracks) > self.max_tracks_per_stream:
                 stream.tracks.sort(key=lambda t: t.last_seen, reverse=True)
                 del stream.tracks[self.max_tracks_per_stream:]
@@ -180,22 +200,32 @@ class FaceTracker:
         return stream
 
     def _associate(self, tracks: List[_Track], faces: Sequence[TrackInput]) -> Dict[int, _Track]:
-        """Greedy one-to-one matching, best IoU first, among pairs that pass both gates."""
+        """Greedy one-to-one matching: best IoU first, then motion-tolerant centre distance."""
         candidates = []
+        fallback_candidates = []
         for f_index, face in enumerate(faces):
             emb = _unit(face.embedding)
             for track in tracks:
-                overlap = _iou(face.box, track.box)
-                if overlap < self.assoc_iou:
-                    continue
                 if emb is not None and track.embedding is not None:
                     if float(emb @ track.embedding) < self.assoc_cosine:
                         continue
-                candidates.append((overlap, f_index, track))
+                overlap = _iou(face.box, track.box)
+                if overlap >= self.assoc_iou:
+                    candidates.append((overlap, f_index, track))
+                elif emb is not None and track.embedding is not None:
+                    dist_ratio = _centre_distance_ratio(face.box, track.box)
+                    if dist_ratio <= self.assoc_max_distance_ratio:
+                        fallback_candidates.append((dist_ratio, f_index, track))
         candidates.sort(key=lambda c: c[0], reverse=True)
         assigned: Dict[int, _Track] = {}
         used = set()
         for _, f_index, track in candidates:
+            if f_index in assigned or id(track) in used:
+                continue
+            assigned[f_index] = track
+            used.add(id(track))
+        fallback_candidates.sort(key=lambda c: c[0])
+        for _, f_index, track in fallback_candidates:
             if f_index in assigned or id(track) in used:
                 continue
             assigned[f_index] = track
@@ -219,21 +249,46 @@ class FaceTracker:
         track.box = dict(face.box)
         emb = _unit(face.embedding)
         if emb is not None:
-            # Running mean, renormalised: follows slow pose changes, resists one bad frame.
-            track.embedding = emb if track.embedding is None else _unit(track.embedding + emb)
+            # Damped EMA, renormalised: follows slow pose changes without letting one noisy frame dominate.
+            if track.embedding is None:
+                track.embedding = emb
+            else:
+                alpha = self.assoc_alpha
+                track.embedding = _unit((1.0 - alpha) * track.embedding + alpha * emb)
         track.decisions.append(face.person_id)
         track.expressions.append(face.expression)
         track.last_seen = now
 
-    def _result(self, track: _Track) -> TrackResult:
+    def _result(self, track: _Track, face: TrackInput, now: float) -> TrackResult:
         confirmed = vote(track.decisions, self.frames_required)
         named = [d for d in track.decisions if d is not None]
         if confirmed is not None:
+            track.confirmed_person_id = confirmed
+            track.hold_remaining = self.confirm_hold_frames
             state, agreeing = CONFIRMED, len(named)
-        elif named:
-            state, agreeing = PENDING, Counter(named).most_common(1)[0][1]
+        elif track.confirmed_person_id is not None and not any(
+            d is not None and d != track.confirmed_person_id for d in track.decisions
+        ) and track.hold_remaining > 0:
+            track.hold_remaining -= 1
+            confirmed = track.confirmed_person_id
+            state, agreeing = CONFIRMED, len(named)
         else:
-            state, agreeing = NONE, 0
+            track.confirmed_person_id = None
+            track.hold_remaining = 0
+            if named:
+                state, agreeing = PENDING, Counter(named).most_common(1)[0][1]
+            else:
+                state, agreeing = NONE, 0
+
+        should_record_unknown = False
+        if face.person_id is None and state != CONFIRMED:
+            if (
+                track.last_unknown_recorded is None
+                or now - track.last_unknown_recorded >= self.unknown_throttle_seconds
+            ):
+                track.last_unknown_recorded = now
+                should_record_unknown = True
+
         return TrackResult(
             track_id=track.track_id,
             state=state,
@@ -241,6 +296,7 @@ class FaceTracker:
             frames_agreeing=agreeing,
             frames_required=self.frames_required,
             expression=majority_label(track.expressions, self.frames_required),
+            should_record_unknown=should_record_unknown,
         )
 
 
