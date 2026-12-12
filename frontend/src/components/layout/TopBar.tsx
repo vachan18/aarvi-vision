@@ -196,7 +196,9 @@ export function CarerMenu() {
   const signedIn = Boolean(status?.is_admin);
   const needsKey = Boolean(status?.api_key_required && !status.api_authenticated);
   const state = needsKey
-    ? 'Needs the API key'
+    ? protectedMode
+      ? 'Not signed in'
+      : 'Needs the API key'
     : !protectedMode
       ? 'No passcode set'
       : signedIn
@@ -234,7 +236,7 @@ export function CarerMenu() {
               ? 'The carer passcode protects people, history and settings.'
               : 'No carer passcode is set on this server.'}
           </p>
-          {needsKey && (
+          {needsKey && !protectedMode && (
             <button
               type="button"
               className={row}
@@ -247,7 +249,21 @@ export function CarerMenu() {
               Enter API key
             </button>
           )}
+          {protectedMode && needsKey && (
+            <button
+              type="button"
+              className={row}
+              onClick={() => {
+                close();
+                void requestSignIn('key');
+              }}
+            >
+              <SignInIcon />
+              Sign in
+            </button>
+          )}
           {protectedMode &&
+            !needsKey &&
             (signedIn ? (
               <button
                 type="button"

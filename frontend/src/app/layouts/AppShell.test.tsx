@@ -300,6 +300,81 @@ describe('admin session', () => {
   });
 });
 
+describe('Passcode sign-in instead of the API key (#236)', () => {
+  it('asks for the carer passcode on load, never the key, and signs this browser in', async () => {
+    let signedIn = false;
+    const { calls } = mockFetch({
+      'GET /api/auth/status': () =>
+        json({
+          status: 'ok',
+          admin_protection_enabled: true,
+          is_admin: signedIn,
+          api_key_required: true,
+          api_authenticated: signedIn,
+        }),
+      ...HOME_ROUTES,
+      'POST /api/auth/login': (init) => {
+        const { passcode } = JSON.parse(init?.body as string) as { passcode: string };
+        if (passcode !== '2468') return apiError(401, 'Invalid admin passcode.');
+        signedIn = true;
+        return json({ status: 'ok', message: 'Admin authenticated successfully.' });
+      },
+    });
+    const { user, container } = renderApp('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in' });
+    const input = within(dialog).getByLabelText('Carer passcode');
+    expect(input).toHaveFocus();
+    expect(within(dialog).queryByText(/API key/)).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Enter the carer passcode.');
+
+    await user.type(input, '1111{Enter}');
+    expect(await within(dialog).findByText('That passcode is not correct.')).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, '2468{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('Signed in.')).toBeInTheDocument();
+    expect(calls.some((call) => call.path === '/api/auth/key')).toBe(false);
+    expect(JSON.stringify(localStorage)).not.toContain('2468');
+  });
+
+  it('offers "Sign in" in the carer menu, not "Enter API key", after the prompt is cancelled', async () => {
+    mockFetch({
+      'GET /api/auth/status': () =>
+        json({
+          status: 'ok',
+          admin_protection_enabled: true,
+          is_admin: false,
+          api_key_required: true,
+          api_authenticated: false,
+        }),
+      ...Object.fromEntries(
+        Object.keys(HOME_ROUTES).map((key) => [
+          key,
+          () => apiError(401, 'Unauthorized.', { reason: 'api_key_required' }),
+        ]),
+      ),
+    });
+    const { user } = renderApp('/');
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const menu = await openCarerMenu(user);
+    expect(within(menu).queryByRole('button', { name: 'Enter API key' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('button', { name: 'Admin sign-in' })).not.toBeInTheDocument();
+    await user.click(within(menu).getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
+  });
+});
+
 describe('API key session ([H6] #80)', () => {
   it('asks for the API key on load, signs in, and refetches the page data', async () => {
     let keyed = false;

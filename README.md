@@ -241,9 +241,10 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `HISTORY_THUMBNAILS` | `known_only` | Which history events keep an encrypted face thumbnail: `all`, `known_only` (unknown people's faces are not kept) or `off`. Any other value stops startup. |
 | `MAX_IMAGE_SIZE_BYTES` | 10 MB | Upload size limit. |
 | `BACKUP_MAX_UNCOMPRESSED_BYTES` / `BACKUP_MAX_ENTRIES` | 512 MB / `20000` | A backup import is refused if the ZIP would expand past these limits. |
-| `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. Browsers sign in once with the key and then use the session cookie. Never accepted in the URL. |
+| `API_KEY` | unset (open) | Requires `X-API-Key` or `Authorization: Bearer` on the API when set. Browsers sign in once with the admin passcode, or with the key when no passcode is set, and then use the session cookie (#236). Never accepted in the URL. |
 | `ADMIN_PASSCODE` | unset | Passcode-protects admin actions (login via `/api/auth/login`). Required in production, as a Werkzeug password hash (`flask --app run hash-passcode`). |
-| `ADMIN_SESSION_TTL_SECONDS` | `86400` | How long an admin or API-key sign-in lasts (minimum 60). See [Sessions](docs/admin-access-policy.md#sessions). |
+| `ADMIN_SESSION_TTL_SECONDS` | `86400` | How long admin rights last after a passcode sign-in (minimum 60). See [Sessions](docs/admin-access-policy.md#sessions). |
+| `API_SESSION_TTL_SECONDS` | `2592000` | How long a browser can use the app after a passcode or API-key sign-in, 30 days by default (minimum 60). |
 | `SESSION_COOKIE_SECURE` | on in production | Marks the session cookie `Secure`. Set `0` only for production served over plain HTTP. |
 | `ADMIN_TOKEN_HEADER_ENABLED` | `0` | Lets scripts request a signed `X-Admin-Token` at login (`"issue_token": true`). Off: use the cookie jar. |
 | `ENCRYPTION_KEY` | unset (key file in `data/`) | Photo encryption key (AES-256-GCM). If unset in development, one is generated in `data/.encryption_key`. Required in production, at least 32 characters. |
@@ -420,7 +421,7 @@ Before exposing AARVI beyond `localhost`, work through the **[production hardeni
 | `SECRET_KEY` | At least 32 characters | `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `ENCRYPTION_KEY` | At least 32 characters. **Back it up**: losing it makes stored photos unreadable ([docs/photo-encryption.md](docs/photo-encryption.md)) | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
 | `ADMIN_PASSCODE` | A Werkzeug password hash, not the plaintext passcode | `flask --app run hash-passcode` |
-| `API_KEY` | At least 32 characters. Kiosks and scripts send it; browsers sign in with it once | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+| `API_KEY` | At least 32 characters. Kiosks and scripts send it; browsers sign in with the admin passcode instead | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
 | `FLASK_DEBUG` | Must be `0` (the default) | |
 
 For local use, keep `HOST=127.0.0.1`, which runs in development mode and logs an open-mode warning. You can also set `APP_ENV=development` explicitly.

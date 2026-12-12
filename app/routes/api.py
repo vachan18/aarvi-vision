@@ -1170,6 +1170,10 @@ def admin_login():
         return result  # 429 lockout
 
     start_session(ADMIN_SCOPE)
+    if current_app.config.get("API_KEY"):
+        # The passcode is the browser's way in (#236): app access outlasts the
+        # admin grant (API_SESSION_TTL_SECONDS vs ADMIN_SESSION_TTL_SECONDS).
+        start_session(API_SCOPE)
     audit_event("admin_login", "success")
     body = {"status": "ok", "message": "Admin authenticated successfully."}
     wants_token = request.is_json and (request.get_json(silent=True) or {}).get("issue_token") is True
