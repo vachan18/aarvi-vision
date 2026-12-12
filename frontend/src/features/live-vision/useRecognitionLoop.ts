@@ -21,6 +21,7 @@ import type { Frame } from './frames';
  */
 
 export const LIVE_INTERVAL_MS = 1200;
+export const DROPPED_BACKOFF_MS = 600;
 const DEFAULT_BACKOFF_S = 2;
 const MAX_BACKOFF_MS = 10_000;
 
@@ -133,7 +134,11 @@ export class RecognitionLoop {
     try {
       const response = await recognitionApi.recognize(frame.dataUrl, controller.signal, streamId);
       if (seq !== this.seq) return; // stopped or superseded while waiting
-      if (response.status === 'ok') this.handlers.onResult({ result: response, frame });
+      if (response.status === 'ok') {
+        this.handlers.onResult({ result: response, frame });
+      } else {
+        this.backoffUntil = Math.max(this.backoffUntil, this.now() + DROPPED_BACKOFF_MS);
+      }
       this.set({ scanState: 'idle' });
     } catch (error) {
       if (seq !== this.seq || (error instanceof DOMException && error.name === 'AbortError')) return;
