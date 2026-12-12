@@ -2,6 +2,8 @@
 
 This document provides the structured academic report outline for college evaluation and submission, strictly adhering to the requirements, objectives, and format defined in **MINI PROJECT HCB.pdf**.
 
+> The filled-in report, with current measurements, is [project-report.md](project-report.md). Where this outline and that report differ, the report is current.
+
 ---
 
 ## 1. Title Page & Preliminary Pages
@@ -65,7 +67,7 @@ This document provides the structured academic report outline for college evalua
 ## 5. Chapter 4: System Requirements & Architecture
 - **4.1 Requirement Specifications (from PDF Section 5):**
   - **Hardware Requirements:** Standard Intel Core i5/i7 processor, 8 GB+ RAM, standard webcam, audio output.
-  - **Software Requirements:** Python 3.12, Flask, OpenCV 4.13, SQLite 3, modern web browser, HTML5/CSS3/Vanilla JS.
+  - **Software Requirements:** Python 3.13 or 3.15, Flask 3.1, OpenCV 5.1, SQLite 3, Node.js 20.19+ (to build the React interface), a modern web browser.
 - **4.2 Functional Requirements (FR-1 through FR-10):**
   - Traceability matrix mapping requirements to implementation modules.
 - **4.3 Non-Functional Requirements (NFR-1 through NFR-7):**
@@ -106,7 +108,7 @@ This document provides the structured academic report outline for college evalua
 
 ## 7. Chapter 6: Testing, Evaluation, and Results
 - **6.1 Automated Verification Suite:**
-  - 115 passing tests across 9 test modules with 100% pass rate.
+  - Backend pytest suite, frontend Vitest suite, Playwright browser end-to-end tests and a live-API end-to-end check; current counts in [project-report.md](project-report.md) §11.2.
 - **6.2 Performance Benchmarking Results:**
   - Model initialization: YuNet 4.94 ms, SFace 66.08 ms, MobileFaceNet 10.15 ms.
   - Single-face pipeline inference: 26.68 ms (~37.5 FPS potential on CPU).
@@ -141,10 +143,10 @@ This document provides the structured academic report outline for college evalua
   - Successfully developed an integrated, accessible AI assistive prototype combining face detection, recognition, expression analysis, and speech feedback.
   - Verified real-time local performance on modest consumer hardware.
 - **9.2 Limitations:**
-  - Single reference image per registered profile.
+  - Accuracy measured on LFW photos, not on webcam frames; small faces (< 48 px) are never named.
   - Performance under extreme angles (> 45 deg) or adverse lighting (< 20 lux).
 - **9.3 Future Enhancements:**
-  - Multi-embedding gallery averaging (registering 3-5 images under varied angles/lighting).
+  - Liveness detection, and re-measuring accuracy on a consented local webcam set.
   - Wearable edge deployment (Raspberry Pi 5 / Coral TPU integration with smart glasses).
   - Natural conversation query integration ("Who is on my left?").
 
