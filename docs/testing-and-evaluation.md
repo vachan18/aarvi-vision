@@ -220,3 +220,15 @@ There is no labelled, consented set of webcam faces yet, so the RAF-DB figure ab
 2. **Dynamic Lighting & Extreme Angles:** Faces turned beyond 45 degrees or in extreme low light (< 20 lux) may drop detection confidence below the YuNet threshold (0.6), which is reported honestly as "No faces detected" rather than misclassifying.
 3. **Look-alikes and small faces untested.** LFW has neither twins nor small faces, so the look-alike margin and the face-size gate (§4.1) could not be measured.
 4. **Expression accuracy unmeasured** on webcam faces (§5.3).
+
+---
+
+## 8. Model Comparison (Benchmark Only, #225)
+
+`scripts/eval/benchmark_models.py` compares SFace `fp32` vs `int8` and OpenCV DNN vs ONNX Runtime on identical `112×112` aligned crops, measuring latency (`mean`, `p50`, `p95`, `cpu_ms_per_call`), traced peak memory, and cosine similarity against OpenCV DNN `fp32`.
+
+```sh
+python scripts/eval/benchmark_models.py --runs 50 [--sface-int8 data/eval/models/sface_int8.onnx]
+```
+
+`onnxruntime` and `int8` weights are optional benchmark-only inputs (never added to `requirements.txt` or `models/`). Any arm whose runtime or model file is missing is reported honestly as `not available` in `report.json` and `report.md`.
