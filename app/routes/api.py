@@ -678,7 +678,8 @@ def export_history_csv():
 
     now_str = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     filename = f"recognition-history-{now_str}.csv"
-    response = Response(csv_data, mimetype="text/csv; charset=utf-8")
+    # content_type, not mimetype: Flask appends its own charset to a mimetype, doubling this one.
+    response = Response(csv_data, content_type="text/csv; charset=utf-8")
     response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
     response.headers["Cache-Control"] = "no-store"
     return response
