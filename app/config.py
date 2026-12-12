@@ -124,9 +124,11 @@ class Config:
     # whole-gallery evaluation harness (scripts/eval/); results and the selection rule are
     # in docs/testing-and-evaluation.md §4. Keep match_policy's DEFAULT_* in step.
     RECOGNITION_COSINE_THRESHOLD = _env_float("RECOGNITION_COSINE_THRESHOLD", 0.51)
+    RECOGNITION_ADAPTIVE_THRESHOLD = _env_bool("RECOGNITION_ADAPTIVE_THRESHOLD", True)
     RECOGNITION_UNCERTAIN_LOWER = _env_float("RECOGNITION_UNCERTAIN_LOWER", 0.40)
     RECOGNITION_MIN_MARGIN = _env_float("RECOGNITION_MIN_MARGIN", 0.05)
-    RECOGNITION_MIN_FACE_PX = _env_int("RECOGNITION_MIN_FACE_PX", 0)
+    RECOGNITION_MIN_FACE_PX = _env_int("RECOGNITION_MIN_FACE_PX", 48)
+    RECOGNITION_MIN_SHARPNESS = _env_float("RECOGNITION_MIN_SHARPNESS", 0.0)
     # Multi-frame confirmation on live streams ([J1] #92): a name is confirmed when it fills
     # RECOGNITION_CONFIRM_FRAMES of the last RECOGNITION_CONFIRM_WINDOW frames of one face.
     RECOGNITION_CONFIRM_FRAMES = _env_int("RECOGNITION_CONFIRM_FRAMES", 2)
