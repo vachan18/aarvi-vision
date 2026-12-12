@@ -131,7 +131,23 @@ The previous defaults (0.363 and 0.30) were OpenCV Zoo's SFace threshold, tuned 
 - **Rates.** Only `recognized` counts as naming someone.
   - **FAR**: impostor probes named as anyone.
   - **Misidentification**: genuine probes named as the wrong enrolled person.
-  - **FRR**: genuine probes not named as themselves (includes misidentification, uncertain and unknown).
+  - **FRR**: genuine probes not named as themselves (includes misidentification, uncertain, unknown and failures to acquire).
+  - **FTA** (Failure-to-Acquire, [#222](https://github.com/vachan18/aarvi-vision/issues/222)): probes where YuNet found no face or SFace gave no embedding. They are reported separately for genuine and impostor probes. A genuine one is also a false rejection; an impostor one is never a false acceptance. Photos with no face are never enrolled.
+- **Confidence intervals.** Every FAR, misidentification, FRR and FTA in the #222 report carries a 95% percentile interval from a seeded bootstrap (1,000 replicates). The bootstrap resamples **identities**, not photos, because one person's photos are not independent. When no error was seen the interval is [0, 0], and the report also gives the rule-of-three bound (3/n), the approximate 95% upper limit for an event never observed.
+- **Gallery scaling.** Galleries of 10, 50, 200 and 400 people (LFW has 423 people with at least 5 photos, enough for k = 4 at 400), reported as FAR and FRR against gallery size.
+- **Look-alikes.** LFW has no twins, so the proxy is the people in the closest 2% of enrolled centroid pairs. Their genuine probes are scored against the full gallery, and `min_margin` is swept over 0, 0.02, 0.03, 0.05, 0.08 and 0.10 with everything else held.
+- **Yaw bins.** Real LFW probes are grouped by head yaw *estimated* from the 5 YuNet landmarks: the nose tip's offset from the eye midpoint along the eye line, as a fraction of half the eye distance, taken as sin(yaw). It is an estimate, not ground truth.
+- **SYNTHETIC condition slices.** One enrolment (k = 4, 50 people, seed 0) is kept clean, and its probes are perturbed one condition at a time, then detected and embedded again (`app/services/eval_conditions.py`). Each perturbation is deterministic for a given seed, condition and image. Results are labelled SYNTHETIC and reported apart from real data: they model webcam conditions, they do not measure them.
+
+  | Family | Conditions |
+  |---|---|
+  | Lighting | gamma 0.5 and 2.0; contrast scaled to 40% |
+  | Blur | Gaussian, sigma 2 px; motion, 9 px in a random direction |
+  | Distance / low resolution | face downscaled to 96, 48 and 24 px, then back up |
+  | Rotation | in-plane 15° and 30°, random direction |
+  | Occlusion | dark band across the eyes (glasses); box below the nose (mask, hand) |
+  | Noise | JPEG quality 30 |
+- **No demographic results.** LFW has no demographic labels, so no result is reported by age, sex or skin tone. The local set records an age band only, self-reported (§7.1).
 - **Selection rule.** The lowest threshold whose FAR and misidentification are both ≤ 0.1% with k = 4 and a 50-person gallery (a household and its regular visitors, with room to spare). FRR is the price, checked for the other gallery sizes. A lower uncertain bound is chosen so that few strangers are reported as "uncertain". The margin and face-size gates are adopted only if they do not cost FRR or if the harness shows a benefit.
 
 ### 4.3 Results (2026-12-09, model `sface-2021dec-0ba9fbfa01b5270c`)
@@ -179,6 +195,8 @@ python scripts/eval/evaluate_recognition.py --lfw data/eval/lfw [--local data/ev
 
 The report (`report.md`, `report.json`) is written to `data/eval/reports/<UTC time>/`. Never commit anything under `data/`.
 
+The first run after #222 extracts LFW once more, now storing the face box and landmarks, which takes about 15 minutes on a laptop CPU. The SYNTHETIC slices re-detect about 3,700 probes per condition, and each condition is cached under `data/eval/cache/slices/`, so later runs take minutes. `--no-slices` skips them, `--conditions jpeg_q30,rot_15` picks some, and `--slice-gallery` / `--slice-k` / `--slice-seed` choose the enrolment they perturb.
+
 ---
 
 ## 5. Facial Expression Evaluation
@@ -218,5 +236,37 @@ There is no labelled, consented set of webcam faces yet, so the RAF-DB figure ab
 
 1. **Benchmark data is not webcam data.** Recognition was calibrated on LFW (§4): press photos of public figures, mostly frontal, well lit and large. Webcam frames are smaller, blurrier and at harder angles, so real FRR will be higher than measured. Collect a local consented set (`data/eval/local/`) and re-run the harness before trusting the numbers for a deployment. LFW is a research dataset (Huang et al., *Labeled Faces in the Wild*, UMass Amherst, 2007); it is downloaded for local evaluation only and never redistributed.
 2. **Dynamic Lighting & Extreme Angles:** Faces turned beyond 45 degrees or in extreme low light (< 20 lux) may drop detection confidence below the YuNet threshold (0.6), which is reported honestly as "No faces detected" rather than misclassifying.
-3. **Look-alikes and small faces untested.** LFW has neither twins nor small faces, so the look-alike margin and the face-size gate (§4.1) could not be measured.
+3. **Look-alikes and small faces only approximated.** LFW has neither twins nor small faces. The #222 report approximates them with the closest-centroid-pair slice and the SYNTHETIC distance slices (§4.6); real twins and real distant faces still need the local set.
 4. **Expression accuracy unmeasured** on webcam faces (§5.3).
+
+### 7.1 Local consented set: capture and consent protocol
+
+LFW cannot answer how AARVI does with *its* users, cameras and rooms. A small local set can, but it holds biometric data of real people, so it is collected only like this:
+
+1. **Consent first, in writing.** Each person (or a parent or guardian for a minor) signs a consent note before any photo is taken. It says what is captured (face photos), why (to measure recognition errors on this machine), where it stays (this computer only), for how long, and how to withdraw. Each note gets a reference such as `C-001`; the manifest's `consent_ref` column must name it, and the loader rejects any photo without one. Keep the signed notes outside the repository.
+2. **Withdrawal.** When someone withdraws, delete their photos and their manifest rows, then delete `data/eval/cache/local-*`, which holds their embeddings. Reports from before the withdrawal contain only aggregate rates.
+3. **Storage.** Photos live under `data/eval/local/` only. `data/` is git-ignored: never commit, upload, share or attach these photos, their embeddings or the manifest, and never copy them into issues or pull requests.
+4. **What to capture.** Per person: 4 enrolment photos like the register flow takes (frontal, good light), then probe photos from the webcam AARVI actually uses, covering, where the person agrees:
+
+   | Column | Suggested values |
+   |---|---|
+   | `lighting` | bright, normal, dim, backlit |
+   | `angle` | frontal, turned 15–30°, turned 30–45°, looking down |
+   | `distance` | 0.5 m, 1 m, 2 m, 3 m |
+   | `glasses` | none, clear, sunglasses |
+   | `occlusion` | none, mask, hand, hat |
+   | `age_group` | a self-reported band, for example 18–29, 30–44, 45–64, 65+ |
+
+   Add people who are never enrolled (role `impostor`): they measure false acceptance. Relatives who look alike are the most useful impostors and genuine probes the set can have, because LFW has none.
+5. **Demographics are not inferred.** Only the self-reported age band is recorded, and only if the person agrees. Nothing is estimated from the photo. With a handful of people, per-group rates are anecdotes, not measurements: report them with their intervals and their counts.
+6. **Manifest.** `data/eval/local/manifest.csv`, UTF-8:
+
+   ```csv
+   path,person,role,lighting,angle,distance,glasses,occlusion,age_group,consent_ref
+   ann/enroll_1.jpg,ann,enroll,normal,frontal,1 m,none,none,30-44,C-001
+   ann/cam_dim_2m.jpg,ann,probe,dim,frontal,2 m,none,none,30-44,C-001
+   ben/cam_1.jpg,ben,impostor,normal,turned 15-30,1 m,clear,none,45-64,C-002
+   ```
+
+   Paths are relative to `data/eval/local/` and must stay inside it. `role` is `enroll`, `probe` or `impostor`. Empty condition values become `unspecified`. A manifest with any bad row is rejected as a whole, with every problem listed by line, so results never come from a silently partial set.
+7. **Run.** `python scripts/eval/evaluate_recognition.py --lfw data/eval/lfw --local data/eval/local`. The report gives overall rates with intervals, then each manifest column's values as slices. Without a manifest the report says the local set was **not measured**.
