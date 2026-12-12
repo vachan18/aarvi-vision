@@ -159,8 +159,8 @@ More detail: [docs/architecture.md](docs/architecture.md) and [ADR 0001](docs/ad
 | Backend | Python 3.15, Flask 3, SQLite, Gunicorn |
 | Computer vision | OpenCV (`opencv-python-headless`) with ONNX models, NumPy, Pillow |
 | Security | `cryptography` (AES-256-GCM), Flask-CORS |
-| Frontend (current) | Server-rendered Jinja templates, vanilla JavaScript, CSS design tokens |
-| Frontend (new, at `/app`, in progress) | React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS 4, Radix primitives, TanStack Query, Zod, React Hook Form, Motion, Lucide; see [frontend/README.md](frontend/README.md) and [ADR 0002](docs/adr/0002-react-frontend.md) |
+| Frontend (main interface, at `/app`) | React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS 4, Radix primitives, TanStack Query, Zod, React Hook Form, Motion, Phosphor Icons; see [frontend/README.md](frontend/README.md) and [ADR 0002](docs/adr/0002-react-frontend.md) |
+| Frontend (classic, still served) | Server-rendered Jinja templates, vanilla JavaScript, CSS design tokens |
 | In-browser ML | MediaPipe Tasks Vision Web 1.2.3 (bundled locally) |
 | Audio | Web Speech API, Web Audio API |
 | Quality | pytest, ruff, bandit, pip-audit; Vitest, Testing Library, Playwright, axe, ESLint, Prettier; GitHub Actions, Dependabot |
@@ -170,7 +170,7 @@ Runtime minimums are in [requirements.txt](requirements.txt); dev tools are pinn
 
 ## 6. Installation
 
-**You need:** Python 3.15 (the version CI, Docker and Render use; 3.13 also works), a webcam for live use, and a current Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
+**You need:** Python 3.15 (the version CI, Docker and Render use; 3.13 also works), Node.js 20.19+ or 22.12+ to build the interface, a webcam for live use, and a current Chromium, Firefox or Safari browser. 4 GB RAM is enough; no GPU is needed.
 
 ```bash
 git clone https://github.com/vachan18/aarvi-vision.git
@@ -182,14 +182,14 @@ Create a virtual environment.
 Windows (PowerShell):
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.15 -m venv .venv   # or py -3.13
 .\.venv\Scripts\Activate.ps1
 ```
 
 macOS / Linux:
 
 ```bash
-python3.12 -m venv .venv
+python3.15 -m venv .venv   # or python3.13
 source .venv/bin/activate
 ```
 
@@ -199,6 +199,15 @@ Install dependencies and check the models (they are committed in `models/`; the 
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt   # or requirements.txt for runtime only
 python scripts/download_models.py
+```
+
+Build the interface once (and again after changing anything in `frontend/`). Without a build, `/` falls back to the classic pages and `/app/` answers `503`:
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
 ```
 
 Optionally copy the example environment file and set `SECRET_KEY` so sessions survive restarts:
@@ -229,10 +238,12 @@ Every setting has a safe default. Set them as environment variables or in `.env`
 | `FLASK_DEBUG` | `0` | `1` enables the debugger and auto-reload (development only). |
 | `DATA_DIR`, `DATABASE_PATH`, `UPLOAD_DIR` | `data/`, `data/app.db`, `data/faces` | Where data is stored. |
 | `MODELS_DIR` (+ `YUNET_MODEL_PATH`, `SFACE_MODEL_PATH`, `FER_MODEL_PATH`) | `models/` | Model locations. |
-| `RECOGNITION_COSINE_THRESHOLD` | `0.51` | Minimum similarity to name someone. Calibrated in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) §4: raise it for galleries much larger than 50 people. |
+| `RECOGNITION_COSINE_THRESHOLD` | `0.51` | Minimum similarity to name someone, calibrated for a 50-person gallery in [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md) §4. |
+| `RECOGNITION_ADAPTIVE_THRESHOLD` | `1` | While the threshold is left at `0.51`, adjust it to the gallery size (0.44 at 10 people, 0.51 at 50, 0.57 at 200). Set `0`, or another threshold, to pin it. |
 | `RECOGNITION_UNCERTAIN_LOWER` | `0.40` | Lower edge of the "uncertain" band. |
 | `RECOGNITION_MIN_MARGIN` | `0.05` | How far the best person must beat the runner-up; closer is "uncertain" (look-alikes). |
-| `RECOGNITION_MIN_FACE_PX` | `0` (off) | Faces smaller than this (shorter side, px) are never named. |
+| `RECOGNITION_MIN_FACE_PX` | `48` | Faces smaller than this (shorter side, px) are never named; they are reported as uncertain. `0` turns the check off. |
+| `RECOGNITION_MIN_SHARPNESS` | `0` (off) | Minimum sharpness (Laplacian variance) of the face crop; blurrier faces are reported as uncertain. |
 | `RECOGNITION_CONFIRM_FRAMES` / `RECOGNITION_CONFIRM_WINDOW` | `2` / `3` | Live mode confirms a name when it fills this many of the last frames of one face. |
 | `RECOGNITION_TRACK_TTL_SECONDS` / `RECOGNITION_TRACK_COSINE` | `5` / `0.35` | How long an unseen face's track lives, and how alike two frames' faces must be to share a track. |
 | `YUNET_SCORE_THRESHOLD` / `YUNET_NMS_THRESHOLD` | `0.6` / `0.3` | Face detector sensitivity. |
@@ -303,7 +314,7 @@ No webcam? Use **Recognize from photo** on Live Vision to run the same pipeline 
 | System health (diagnostics) | `/diagnostics` |
 | Design system reference | `/design-system` |
 
-**New interface.** The React app is served at `/app/` and is being built page by page (epic #138). The site root `/` redirects to it (`302`, #201); the classic dashboard moved to `/classic`. Pages that have not moved yet link to the pages above. Build it with `cd frontend && npm ci && npm run build`; until then `/app/` answers `503`, `/` shows the classic dashboard instead of redirecting, and the pages above are unaffected.
+**Main interface.** The React app is served at `/app/` and has every page: Home (`/app/`), Live Vision, "Who's here" (`/app/live`), Register (`/app/register`), People (`/app/manage`, `/app/person/<id>`), Activity: History (`/app/history`) and Insights (`/app/analytics`), and Settings: display and voice (`/app/accessibility`), privacy (`/app/privacy`) and system health (`/app/diagnostics`). The site root `/` redirects to it (`302`, #201). The classic pages in the table above are still served; the classic dashboard is at `/classic`. Build the app with `cd frontend && npm ci && npm run build`; until then `/app/` answers `503`, `/` shows the classic dashboard instead of redirecting, and the classic pages are unaffected.
 
 ### API
 
@@ -530,6 +541,7 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs lint, the agent-rule link check, 
 | [docs/branding/AARVI_Brand_Guidelines.md](docs/branding/AARVI_Brand_Guidelines.md) | AARVI name, voice, logo, colours and accessibility rules |
 | [docs/mixpanel-modern.md](docs/mixpanel-modern.md) | Visual system: tokens, type, spacing, components |
 | [docs/design.md](docs/design.md) / [design.md](design.md) | Accessibility and assistive-interaction standards |
+| [docs/project-report.md](docs/project-report.md) | College submission report: abstract, objectives, design, algorithms, database, testing, results, limitations, demo checklist |
 | [docs/project-report-outline.md](docs/project-report-outline.md) | Academic report outline |
 
 ## 15. License

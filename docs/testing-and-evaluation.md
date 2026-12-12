@@ -6,59 +6,37 @@ This document records the empirical testing, quantitative benchmarks, and evalua
 
 ## 1. Test Environment Specification
 
-All benchmarks and automated tests were executed locally on the primary development workstation without GPU acceleration or cloud offloading.
+All tests and benchmarks run locally on the development laptop, without GPU acceleration or cloud services. Latest full run: 12 December 2026.
 
 | Attribute | Specification |
 | :--- | :--- |
-| **Operating System** | Windows 11 Enterprise / Pro (Build 10.0.26340) |
-| **Processor (CPU)** | Intel64 Family 6 Model 186 (Intel Core CPU, 64-bit architecture) |
+| **Operating System** | Windows 11 (build 10.0.26340) |
+| **Processor (CPU)** | Intel64 Family 6 Model 186 (64-bit laptop CPU, no GPU) |
 | **System Memory (RAM)**| 16 GB |
-| **Python Runtime** | Python 3.12.7 (64-bit) |
-| **Computer Vision Engine** | OpenCV (`cv2`) version 4.13.0 |
+| **Python Runtime** | Python 3.13.12 (64-bit); CI and Docker use 3.15 |
+| **Computer Vision Engine** | OpenCV 5.1.0 |
 | **Web Framework** | Flask 3.1.3 |
-| **Numerical Processing** | NumPy 2.2.6 |
-| **Database** | SQLite 3 (embedded, Python standard library) |
-| **Test Framework** | Pytest 9.0.3 |
+| **Numerical Processing** | NumPy 2.5.5 |
+| **Database** | SQLite 3.50.4 (Python standard library) |
+| **Test Frameworks** | pytest 9.1.1; Vitest 5.1.2; Playwright with Chrome |
+| **Node.js** | 24.13.1 |
 
 ---
 
 ## 2. Automated Test Suite Results
 
-The automated test suite covers the complete application across all 7 phases, executing 115 independent tests:
+| Suite | Command | Result (12 December 2026) |
+|---|---|---|
+| Backend (unit, integration, security, docs) | `python -m pytest -q` | 1358 passed, 0 failed; coverage 87.9% overall, 87.0% critical |
+| Backend lint | `ruff check .` | No issues |
+| Frontend unit and component tests (with axe) | `cd frontend && npm test` | 164 passed, 22 files |
+| TypeScript, ESLint, production build | `npm run typecheck`, `npm run lint`, `npm run build` | No errors, no warnings, build succeeds |
+| Browser end-to-end (real Flask app, Chrome fake camera with a real face) | `npm run build && npx playwright test` | 28 passed |
+| Live API end-to-end ([project-report.md](project-report.md) §11.4) | `python scripts/eval/live_api_check.py` | 82 passed; 5 passed after a restart |
 
-```
-============================= test session starts =============================
-platform win32 -- Python 3.12.7, pytest-9.0.3, pluggy-1.6.0
-rootdir: C:\Users\vacha\Downloads\ai-person-recognition-phase1\ai-person-recognition
-configfile: pytest.ini
-testpaths: tests
-collected 115 items
+The backend suite has one test file per feature area under `tests/` (detection and recognition pipeline, match policy, face tracking, people API, consent and erasure, history, analytics, backup and restore, encryption, authentication and sessions, CSRF and CORS policy, retention, the service worker, the React app's serving, and the documentation links). The frontend suites sit next to the code they test (`*.test.ts(x)`) and in `frontend/e2e/`.
 
-tests\test_app.py ........................                               [ 20%]
-tests\test_database.py ....                                              [ 24%]
-tests\test_evaluation_benchmarks.py .....                                [ 28%]
-tests\test_expressions.py ...........                                    [ 38%]
-tests\test_face_pipeline.py .............                                [ 49%]
-tests\test_person_api.py ...................                             [ 66%]
-tests\test_phase6_refinements.py ......                                  [ 71%]
-tests\test_speech_and_live.py .....                                      [ 75%]
-tests\test_validators.py ............................                    [100%]
-
-============================= 115 passed in 5.43s =============================
-```
-
-### Breakdown by Test Module:
-1. **`test_app.py` (24 tests):** Application factory, security headers (CSP, Permissions-Policy), static asset serving, error handlers, and `/api/health` Phase 7 capabilities.
-2. **`test_database.py` (4 tests):** SQLite schema initialization, foreign key enforcement, cascading deletes across images and embeddings, and idempotent reinitialization.
-3. **`test_evaluation_benchmarks.py` (5 tests):** Model initialization timings, YuNet & SFace latencies, cosine threshold discrimination, Softmax expression probability calibration, and end-to-end recognition service latency.
-4. **`test_expressions.py` (11 tests):** MobileFaceNet FER ONNX initialization, 7 universal expression labels, crop alignment, uncertainty handling (< 0.45 threshold), unusable crop rejection, and structured score outputs.
-5. **`test_face_pipeline.py` (13 tests):** YuNet face detection on valid/empty/invalid inputs, SFace embedding properties (shape, L2-norm, finite float32), multi-face composites, and threshold boundary classification.
-6. **`test_person_api.py` (19 tests):** Person registration CRUD, validation of names and photos, photo serving with `no-store` headers, search query filtering, and photo replacement cleanup.
-7. **`test_phase6_refinements.py` (6 tests):** UI mode badges, processing indicators, multi-face detail breakdown cards, `AbortController` cancellation guards, and `camera.js` hardware isolation invariant.
-8. **`test_speech_and_live.py` (5 tests):** Web Speech controls rendering, duplicate announcement suppression policy, repeat button, and cooldown handling.
-9. **`test_validators.py` (28 tests):** Person name sanitization, informed consent validation, image file extension validation, corrupt image rejection, and dimension boundaries.
-
----
+The live API check drives a running server over HTTP the way the browser does. Its results, and the bug it found (a doubled `charset` in the CSV export's `Content-Type`, now fixed with a regression test), are in [project-report.md](project-report.md) §11.4.
 
 ### Code coverage
 

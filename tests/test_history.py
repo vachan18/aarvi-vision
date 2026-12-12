@@ -241,6 +241,8 @@ def test_api_history_endpoints(client, app):
     resp_csv = client.get("/api/history/export")
     assert resp_csv.status_code == 200
     assert "text/csv" in resp_csv.mimetype
+    # One charset parameter, not "charset=utf-8; charset=utf-8".
+    assert resp_csv.headers["Content-Type"] == "text/csv; charset=utf-8"
     assert "attachment; filename=" in resp_csv.headers["Content-Disposition"]
 
     # 4. GET /api/history/<id>

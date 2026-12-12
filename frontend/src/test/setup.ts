@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { toHaveNoViolations } from 'jest-axe';
 import { afterEach, expect, vi } from 'vitest';
 
 expect.extend(toHaveNoViolations);
+
+// Pages are lazy routes: the first test in a file waits for Vite to transform and import the
+// page, which can pass the 1 s default on a cold or busy machine. Assertions are unchanged.
+configure({ asyncUtilTimeout: 5000 });
 
 declare module 'vitest' {
   interface Assertion {
