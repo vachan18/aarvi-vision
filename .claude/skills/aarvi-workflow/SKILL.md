@@ -11,6 +11,8 @@ Repository: `vachan18/aarvi-vision` (renamed from `ai-person-recognition`; GitHu
 
 ## Starting a ticket
 
+Never create a ticket yourself, not even for follow-ups or out-of-scope findings. Work only on tickets a human has created, or create one only when the user explicitly asks you to. If a task has no ticket, do the work without filing one.
+
 1. Read the issue and its parent epic: `gh issue view <N>`, then the epic linked under "Parent Epic". Read the acceptance criteria and the out-of-scope notes. If the requirement is unclear, ask before writing code.
 2. Assign it: `gh issue edit <N> --add-assignee @me`.
 3. Move it to **In Progress** on Project 2 (see the next section). An issue you are working on must never stay in Backlog or Todo.
@@ -96,7 +98,7 @@ A bug is closed only after its PR is merged. Post this comment on the issue (fil
 - **Environment testing:** <what ran where: local, Docker, browser; what was not possible>
 - **Evidence:** <pytest count, command output, screenshots>
 - **Release/changelog impact:** <user-visible change, config/migration needed, or none>
-- **Follow-ups:** <#issues filed for out-of-scope findings, or none>
+- **Follow-ups:** <out-of-scope findings listed for the human to decide on (not filed as issues), or none>
 ```
 
 If `Closes #N` already closed the issue on merge, post the comment anyway.
@@ -145,6 +147,6 @@ Close every stage with a short report to the user:
 - **Verification:** exact commands and results (pytest count, ruff, manual checks).
 - **Not tested / limitations:** anything that could not be run, and why.
 - **Links:** PR, issue and board status.
-- **Follow-ups:** issues filed, or decisions the user needs to make.
+- **Follow-ups:** suggested follow-ups (not filed as issues), or decisions the user needs to make.
 
 Do not call something done, passing or verified unless you saw it happen.
