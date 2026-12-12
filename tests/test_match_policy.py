@@ -5,7 +5,15 @@ import pytest
 from app.config import Config
 from app.services import match_policy
 from app.services.identity_gallery import GallerySnapshot, mean_centroid
-from app.services.match_policy import RECOGNIZED, UNCERTAIN, UNKNOWN, MatchPolicy, classify
+from app.services.match_policy import (
+    RECOGNIZED,
+    UNCERTAIN,
+    UNKNOWN,
+    MatchPolicy,
+    classify,
+    face_sharpness,
+    threshold_for_gallery,
+)
 
 POLICY = MatchPolicy(threshold=0.5, uncertain_lower=0.4, min_margin=0.05, min_face_px=40)
 
@@ -58,6 +66,60 @@ def test_from_config_reads_every_value():
         }
     )
     assert policy == MatchPolicy(0.6, 0.45, 0.1, 32)
+
+
+def test_threshold_for_gallery_scales_across_measured_anchors():
+    assert threshold_for_gallery(0) == match_policy.DEFAULT_THRESHOLD
+    assert threshold_for_gallery(1) == 0.44
+    assert threshold_for_gallery(10) == 0.44
+    assert threshold_for_gallery(50) == 0.51
+    assert threshold_for_gallery(200) == 0.57
+    assert 0.44 < threshold_for_gallery(25) < 0.51
+    assert 0.51 < threshold_for_gallery(100) < 0.57
+    assert threshold_for_gallery(400) > 0.57
+    assert threshold_for_gallery(10**9) == match_policy.MAX_ADAPTIVE_THRESHOLD
+
+
+def test_from_config_adapts_to_gallery_size_unless_overridden():
+    adaptive_small = MatchPolicy.from_config(vars(Config), gallery_size=10)
+    assert adaptive_small.threshold == 0.44
+
+    adaptive_large = MatchPolicy.from_config(vars(Config), gallery_size=200)
+    assert adaptive_large.threshold == 0.57
+
+    disabled = MatchPolicy.from_config(
+        {**vars(Config), "RECOGNITION_ADAPTIVE_THRESHOLD": False},
+        gallery_size=200,
+    )
+    assert disabled.threshold == match_policy.DEFAULT_THRESHOLD
+
+    explicit = MatchPolicy.from_config(
+        {**vars(Config), "RECOGNITION_COSINE_THRESHOLD": 0.62},
+        gallery_size=10,
+    )
+    assert explicit.threshold == 0.62
+
+    clamped = MatchPolicy.from_config(
+        {**vars(Config), "RECOGNITION_UNCERTAIN_LOWER": 0.46},
+        gallery_size=10,
+    )
+    assert clamped.threshold == 0.46
+
+
+def test_face_sharpness_and_quality_gate():
+    flat = np.full((80, 80, 3), 128, dtype=np.uint8)
+    sharp = flat.copy()
+    sharp[20:60:2, 20:60] = 255
+    box = {"x": 10, "y": 10, "width": 60, "height": 60}
+
+    assert face_sharpness(flat, box) == pytest.approx(0.0)
+    assert face_sharpness(sharp, box) > 100.0
+    assert face_sharpness(flat, {"x": 200, "y": 200, "width": 10, "height": 10}) is None
+
+    quality_policy = MatchPolicy(threshold=0.5, uncertain_lower=0.4, min_margin=0.05, min_face_px=48, min_sharpness=20.0)
+    assert classify(0.8, 0.3, 60, quality_policy, sharpness=5.0) == UNCERTAIN
+    assert classify(0.8, 0.3, 60, quality_policy, sharpness=50.0) == RECOGNIZED
+    assert classify(0.8, 0.3, 30, quality_policy, sharpness=50.0) == UNCERTAIN
 
 
 def _unit(v):
