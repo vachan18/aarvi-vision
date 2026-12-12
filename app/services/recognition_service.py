@@ -11,7 +11,7 @@ from app.services.expressions import get_expression_classifier
 from app.services.face_detector import get_face_detector
 from app.services.face_recognizer import get_face_recognizer
 from app.services.face_track_service import CONFIRMED, NONE, TrackInput, get_face_tracker
-from app.services.match_policy import RECOGNIZED, UNCERTAIN, MatchPolicy, classify
+from app.services.match_policy import RECOGNIZED, UNCERTAIN, MatchPolicy, classify, face_sharpness
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +84,14 @@ class RecognitionService:
         # 2. The matchable gallery (unexpired, current-model embeddings only, [H8] #82),
         # cached as matrices until the data, model or time changes it ([I2] #85).
         gallery = identity_gallery.get_gallery(recognizer.get_model_signature())
+        config_policy = MatchPolicy.from_config(current_app.config, gallery_size=len(gallery))
+        policy = MatchPolicy(
+            threshold=config_policy.threshold if cosine_threshold is None else cosine_threshold,
+            uncertain_lower=config_policy.uncertain_lower if uncertain_threshold is None else uncertain_threshold,
+            min_margin=config_policy.min_margin,
+            min_face_px=config_policy.min_face_px,
+            min_sharpness=config_policy.min_sharpness,
+        )
 
         # 3. Expression and embedding for each detected face
         prepared: List[Tuple[Dict[str, Any], Dict[str, Any], Optional[np.ndarray]]] = []
@@ -147,14 +155,16 @@ class RecognitionService:
                 best_person_name = gallery.names[match.index]
                 best_photos_count = gallery.photos_count[match.index]
 
-            # The thresholds, the look-alike margin and the face-size gate live in
+            # The thresholds, the look-alike margin and the face-quality gates live in
             # match_policy, shared with the evaluation harness (docs §4).
             sim_rounded = round(max(0.0, highest_similarity), 4)
+            sharpness = face_sharpness(image_bgr, box) if policy.min_sharpness > 0 else None
             face_status = classify(
                 None if match is None else match.similarity,
                 None if match is None else match.runner_up_similarity,
                 min(box["width"], box["height"]),
                 policy,
+                sharpness=sharpness,
             )
 
             if face_status == RECOGNIZED:

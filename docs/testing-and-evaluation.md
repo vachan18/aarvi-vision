@@ -167,10 +167,10 @@ What this means:
 
 - With the old threshold, **13% of strangers were named as someone** in a 50-person gallery, and 43% in a 200-person one. The new threshold brings this to 0.07% and 0.23%.
 - **Enrol 4 photos.** With a single photo, about 1 in 8 genuine sightings is not named. The register flow's four poses keep that under 2%.
-- **Large galleries need a higher threshold.** Above about 100 people, set `RECOGNITION_COSINE_THRESHOLD` to 0.57.
+- **Large galleries use an adaptive threshold.** With `RECOGNITION_ADAPTIVE_THRESHOLD=true` (the default, [#223](https://github.com/vachan18/aarvi-vision/issues/223)), `match_policy.threshold_for_gallery` interpolates in `log10(gallery_size)` across the measured anchors (**0.44** at 10, **0.51** at 50, **0.57** at 200) whenever `RECOGNITION_COSINE_THRESHOLD` is left at its `0.51` default. Setting `RECOGNITION_COSINE_THRESHOLD` to another value or `RECOGNITION_ADAPTIVE_THRESHOLD=false` pins a fixed threshold.
 - **Uncertain band.** With 50 people (k = 4), a lower bound of 0.30 reported 66% of strangers as "uncertain"; 0.40 reports 3.8%, while 0.7% of genuine probes fall in the band.
 - **Margin.** LFW contains no look-alikes, so the 0.05 margin made no measurable difference to FAR or FRR here. It is kept, at no measured cost, for twins and siblings, which a family gallery is likely to contain.
-- **Face-size gate.** LFW faces are all large (about 100 px), so the gate could not be evaluated and stays off.
+- **Face-quality gate.** `RECOGNITION_MIN_FACE_PX` defaults to **48** px (shorter side of the face box) and `RECOGNITION_MIN_SHARPNESS` (Laplacian variance of the face crop, default `0.0` / off unless configured) allows rejecting blurry frames as `uncertain` ([#223](https://github.com/vachan18/aarvi-vision/issues/223)).
 
 Pair statistics: same-person cosine median 0.668 (1st percentile 0.143), different-people median 0.085 (99.9th percentile 0.357). The tracker joins two frames' faces only above 0.35 (`RECOGNITION_TRACK_COSINE`), about the 99.9th percentile for different people.
 
