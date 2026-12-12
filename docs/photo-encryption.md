@@ -20,7 +20,7 @@ The app checks these sources in order when it starts:
 | Order | Source | When it is used |
 |---|---|---|
 | 1 | `ENCRYPTION_KEY` environment variable | If it is set. Any string works; a random value is recommended. |
-| 2 | Startup fails | If `APP_ENV=production` (the default when `HOST` is not loopback) and `ENCRYPTION_KEY` is unset or shorter than 32 characters. See [Production mode](../README.md#production-mode). |
+| 2 | Startup fails | If `APP_ENV=production` (the default when `HOST` is not loopback) and `ENCRYPTION_KEY` is unset or shorter than 32 characters. See [Required settings](deployment.md#required-settings). |
 | 3 | `DATA_DIR/.encryption_key` (default `data/.encryption_key`) | Otherwise. The file is generated once on first start, with permissions `0600`, and reused after that. If the file is missing but encrypted photos, thumbnails or embeddings already exist, startup fails instead of generating a new key that could not read them ([I6] #211). |
 
 `SECRET_KEY` only signs sessions. Changing it, or leaving it unset so that it is random on every start, has no effect on photos.

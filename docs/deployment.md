@@ -37,7 +37,7 @@ Optional deployment settings:
 | `PERSISTENT_STORAGE` | `true` | Set `false` on hosts without a persistent disk. Production then logs a warning on every start that data is lost on restart. It does not stop the app. |
 | `GUNICORN_THREADS` | `4` | Worker threads. Keep `SSE_MAX_SUBSCRIBERS` below it. |
 | `GUNICORN_GRACEFUL_TIMEOUT` | `25` | Seconds to finish in-flight requests after `SIGTERM`. Keep it below the platform's stop grace (Docker 10 s by default: use `docker stop -t 30`; Render 30 s). Open live-event streams are cut and browsers reconnect. |
-| `TRUSTED_PROXY_COUNT` | `0` | Proxies in front of the app. Render behind Cloudflare: `2`. See the README, [Client IP behind a proxy](../README.md#client-ip-behind-a-proxy). |
+| `TRUSTED_PROXY_COUNT` | `0` | Proxies in front of the app. Render behind Cloudflare: `2`. See [Client IP behind a proxy](#client-ip-behind-a-proxy). |
 
 ## Docker
 
@@ -87,3 +87,25 @@ To roll back a failed upgrade: stop the app, deploy the previous image, and repl
 2. `curl -s -o /dev/null -w '%{http_code}' https://<host>/api/persons` returns `401`: the API key and admin rules are active.
 3. Sign in as the carer, enrol a test person, restart the service, and check the person is still there and recognised. On the free Render plan this step fails by design: see the warning at the top.
 4. `flask --app run keys status` (in a shell on the host) exits 0.
+
+## Client IP behind a proxy
+
+HTTP rate limits, the admin-login lockout and the consent-record IP hash all use one resolver, `get_client_identifier()`. It never reads `X-Forwarded-For` itself, because a client can put anything in that header. Limits key IPv6 clients by their /64 network, because one host usually controls the whole block. The WebSocket server is not covered here: it uses its own socket peer address and never reads proxy headers.
+
+- `TRUSTED_PROXY_COUNT=0` (default, local and Docker): the header is ignored, and the client IP is the socket address.
+- `TRUSTED_PROXY_COUNT=N`: Werkzeug's `ProxyFix` takes the N-th address from the **right** of `X-Forwarded-For`, which is the one your outermost trusted proxy appended. Anything a client puts on the left is ignored. `X-Forwarded-Proto` is trusted for the same N hops; `X-Forwarded-Host` never is.
+
+Set it to the exact number of proxies. Neither direction is safe:
+
+- **Too high:** clients can choose their own IP again.
+- **Too low:** every client shares the proxy's address. One attacker can then trigger the login lockout for everyone, the admin included.
+
+`render.yaml` sets `2`. On Render, requests pass through Cloudflare, which appends the client IP, and then Render's proxy, which appends the Cloudflare edge IP. The header arrives as `client, cloudflare-edge`. This is based on community reports, not official Render documentation, so confirm it after deploying. Request logs show a pseudonym instead of the IP by default, so set `LOG_CLIENT_IP=raw` for the check. Send one request from a known IP, check the `remote_addr` in the request log, then set `LOG_CLIENT_IP` back to `hashed`:
+
+- your IP: the count is correct
+- a Cloudflare address (for example `104.x` or `172.64–71.x`): the count is too low
+- a value you put in your own `X-Forwarded-For`: the count is too high
+
+## Custom domain
+
+AARVI is served at [vachaisoftware.indevs.in](https://vachaisoftware.indevs.in). To point a domain at Render, add a `CNAME` record to `<your-service>.onrender.com`, then add the domain under **Settings → Custom Domains** in Render.
