@@ -270,3 +270,15 @@ LFW cannot answer how AARVI does with *its* users, cameras and rooms. A small lo
 
    Paths are relative to `data/eval/local/` and must stay inside it. `role` is `enroll`, `probe` or `impostor`. Empty condition values become `unspecified`. A manifest with any bad row is rejected as a whole, with every problem listed by line, so results never come from a silently partial set.
 7. **Run.** `python scripts/eval/evaluate_recognition.py --lfw data/eval/lfw --local data/eval/local`. The report gives overall rates with intervals, then each manifest column's values as slices. Without a manifest the report says the local set was **not measured**.
+
+---
+
+## 8. Model Comparison (Benchmark Only, #225)
+
+`scripts/eval/benchmark_models.py` compares SFace `fp32` vs `int8` and OpenCV DNN vs ONNX Runtime on identical `112×112` aligned crops, measuring latency (`mean`, `p50`, `p95`, `cpu_ms_per_call`), traced peak memory, and cosine similarity against OpenCV DNN `fp32`.
+
+```sh
+python scripts/eval/benchmark_models.py --runs 50 [--sface-int8 data/eval/models/sface_int8.onnx]
+```
+
+`onnxruntime` and `int8` weights are optional benchmark-only inputs (never added to `requirements.txt` or `models/`). Any arm whose runtime or model file is missing is reported honestly as `not available` in `report.json` and `report.md`.
