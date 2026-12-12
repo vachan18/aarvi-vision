@@ -257,3 +257,70 @@ def test_invalid_stream_id_is_rejected(client, sample_face_bytes, bad):
     resp = _frame(client, sample_face_bytes, bad)
     assert resp.status_code == 400
     assert "stream_id" in resp.get_json()["error"]["message"]
+
+
+def test_motion_tolerant_association_keeps_track_when_iou_is_zero():
+    tracker = FaceTracker(frames_required=2, window=3, clock=Clock())
+    alice = _emb(1)
+    first = tracker.update(STREAM, [_face(100, alice, 7)])[0]
+    # Shift by 110px (box width is 100, so IoU == 0, centre distance ratio == 1.1 <= 1.5).
+    second = tracker.update(STREAM, [_face(210, alice, 7)])[0]
+    assert second.track_id == first.track_id
+    assert (second.state, second.person_id) == (CONFIRMED, 7)
+
+
+def test_confirmation_hysteresis_holds_one_transient_miss_and_clears_on_conflict():
+    tracker = FaceTracker(frames_required=2, window=3, confirm_hold_frames=1, clock=Clock())
+    alice = _emb(1)
+    tracker.update(STREAM, [_face(100, alice, 7)])
+    assert tracker.update(STREAM, [_face(100, alice, 7)])[0].state == CONFIRMED
+    # Window becomes [7, None, None]: vote() is None, hysteresis holds 1 frame.
+    tracker.update(STREAM, [_face(100, alice, None)])
+    held = tracker.update(STREAM, [_face(100, alice, None)])[0]
+    assert (held.state, held.person_id) == (CONFIRMED, 7)
+    # Next miss exhausts hold_remaining.
+    dropped = tracker.update(STREAM, [_face(100, alice, None)])[0]
+    assert (dropped.state, dropped.person_id) == (NONE, None)
+
+    # Conflict clears immediately without holding.
+    tracker.update(STREAM, [_face(100, alice, 7)])
+    assert tracker.update(STREAM, [_face(100, alice, 7)])[0].state == CONFIRMED
+    conflict = tracker.update(STREAM, [_face(100, alice, 9)])[0]
+    assert conflict.state == PENDING and conflict.person_id is None
+
+
+def test_unknown_face_recording_is_throttled_per_track():
+    clock = Clock()
+    tracker = FaceTracker(frames_required=2, window=3, unknown_throttle_seconds=10.0, clock=clock)
+    stranger = _emb(3)
+    assert tracker.update(STREAM, [_face(100, stranger, None)])[0].should_record_unknown is True
+    clock.now = 2.0
+    assert tracker.update(STREAM, [_face(100, stranger, None)])[0].should_record_unknown is False
+    clock.now = 11.0
+    assert tracker.update(STREAM, [_face(100, stranger, None)])[0].should_record_unknown is True
+
+
+def test_detect_with_cap_downscales_oversized_images_and_rescales_boxes():
+    from app.services.recognition_service import MAX_DETECT_LONG_SIDE, _detect_with_cap
+
+    seen_shapes = []
+
+    class FakeDetector:
+        def detect_faces(self, img):
+            seen_shapes.append(img.shape)
+            return [
+                {
+                    "box": {"x": 100, "y": 50, "width": 80, "height": 80},
+                    "landmarks": [(120.0, 70.0), (160.0, 70.0)],
+                    "raw_face": np.array([100, 50, 80, 80] + [10] * 10 + [0.99], dtype=np.float32),
+                    "confidence": 0.99,
+                }
+            ]
+
+    oversized = np.zeros((1080, 2560, 3), dtype=np.uint8)
+    faces = _detect_with_cap(FakeDetector(), oversized)
+    assert seen_shapes[0][1] == MAX_DETECT_LONG_SIDE
+    assert faces[0]["box"] == {"x": 200, "y": 100, "width": 160, "height": 160}
+    assert faces[0]["landmarks"] == [(240.0, 140.0), (320.0, 140.0)]
+    assert faces[0]["raw_face"][0] == pytest.approx(200.0)
+    assert faces[0]["raw_face"][14] == pytest.approx(0.99)

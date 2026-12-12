@@ -3,6 +3,7 @@ import logging
 import time
 from typing import Any, Dict, Hashable, List, Optional, Tuple
 
+import cv2
 import numpy as np
 from flask import current_app
 
@@ -14,6 +15,38 @@ from app.services.face_track_service import CONFIRMED, NONE, TrackInput, get_fac
 from app.services.match_policy import RECOGNIZED, UNCERTAIN, MatchPolicy, classify, face_sharpness
 
 log = logging.getLogger(__name__)
+
+
+MAX_DETECT_LONG_SIDE = 1280
+
+
+def _detect_with_cap(detector: Any, image_bgr: np.ndarray) -> List[Dict[str, Any]]:
+    """Run YuNet on a bounded-size image and rescale detections back to ``image_bgr``."""
+    h, w = image_bgr.shape[:2]
+    long_side = max(h, w)
+    if long_side <= MAX_DETECT_LONG_SIDE:
+        return detector.detect_faces(image_bgr)
+    scale = MAX_DETECT_LONG_SIDE / float(long_side)
+    resized = cv2.resize(
+        image_bgr,
+        (max(1, round(w * scale)), max(1, round(h * scale))),
+        interpolation=cv2.INTER_AREA,
+    )
+    inv = 1.0 / scale
+    faces = detector.detect_faces(resized)
+    for face in faces:
+        box = face["box"]
+        box["x"] = int(round(box["x"] * inv))
+        box["y"] = int(round(box["y"] * inv))
+        box["width"] = int(round(box["width"] * inv))
+        box["height"] = int(round(box["height"] * inv))
+        if face.get("landmarks"):
+            face["landmarks"] = [(float(lx * inv), float(ly * inv)) for lx, ly in face["landmarks"]]
+        if face.get("raw_face") is not None:
+            raw = np.array(face["raw_face"], dtype=np.float32, copy=True)
+            raw[:14] *= inv
+            face["raw_face"] = raw
+    return faces
 
 
 class RecognitionService:
@@ -53,9 +86,9 @@ class RecognitionService:
         recognizer = get_face_recognizer()
         exp_classifier = get_expression_classifier()
 
-        # 1. Detect all faces in frame
+        # 1. Detect all faces in frame (downscaling oversized images to bound YuNet cost)
         t_detect_start = time.perf_counter()
-        detected_faces = detector.detect_faces(image_bgr)
+        detected_faces = _detect_with_cap(detector, image_bgr)
         detection_ms = round((time.perf_counter() - t_detect_start) * 1000, 2)
 
         if not detected_faces:
@@ -177,12 +210,30 @@ class RecognitionService:
                 matched_id = None
                 matched_name = "Unknown"
 
-            # If unrecognized, record into unknown face tracker for clustering ([C14] Issue #39)
-            if face_status in ("unknown", "uncertain") and probe_embedding is not None:
+            results.append(
+                {
+                    "box": box,
+                    "detection_confidence": detect_confidence,
+                    "status": face_status,
+                    "person_id": matched_id,
+                    "name": matched_name,
+                    "similarity": sim_rounded,
+                    "expression": expression_info,
+                    "multi_photo": best_photos_count > 1,
+                    "photos_count": best_photos_count,
+                }
+            )
+
+        record_unknown = cls._confirm(results, [probe for _, _, probe in prepared], names_by_id, stream_key)
+
+        # Record unrecognized faces for clustering ([C14] Issue #39), throttled per track on live streams
+        # so steady unknown faces don't re-encode JPEG + base64 on every frame (#224).
+        for face_res, (_, _, probe_embedding), should_record in zip(results, prepared, record_unknown):
+            if should_record and face_res["status"] in ("unknown", "uncertain") and probe_embedding is not None:
                 try:
                     import base64
-                    import cv2
                     from app.services.unknown_face_service import get_unknown_tracker
+                    box = face_res["box"]
                     crop_b64 = None
                     crop_bytes = None
                     bx = int(box["x"]) if isinstance(box, dict) else int(box[0])
@@ -206,22 +257,6 @@ class RecognitionService:
                     )
                 except Exception as unk_err:
                     log.warning("Could not track unknown face: %s", unk_err)
-
-            results.append(
-                {
-                    "box": box,
-                    "detection_confidence": detect_confidence,
-                    "status": face_status,
-                    "person_id": matched_id,
-                    "name": matched_name,
-                    "similarity": sim_rounded,
-                    "expression": expression_info,
-                    "multi_photo": best_photos_count > 1,
-                    "photos_count": best_photos_count,
-                }
-            )
-
-        cls._confirm(results, [probe for _, _, probe in prepared], names_by_id, stream_key)
 
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
         recognition_ms = max(0.0, round(duration_ms - detection_ms, 2))
@@ -253,7 +288,7 @@ class RecognitionService:
         embeddings: List[Optional[np.ndarray]],
         names_by_id: Dict[int, str],
         stream_key: Optional[Hashable],
-    ) -> None:
+    ) -> List[bool]:
         """Add ``track_id``, ``confirmation`` and a stable expression to each face, in place."""
         def stable_expression(face: Dict[str, Any]) -> Optional[str]:
             exp = face.get("expression")
@@ -272,7 +307,7 @@ class RecognitionService:
                 }
                 if isinstance(face.get("expression"), dict):
                     face["expression"]["stable_label"] = stable_expression(face)
-            return
+            return [True] * len(results)
 
         tracker = get_face_tracker()
         inputs = [
@@ -284,6 +319,7 @@ class RecognitionService:
             )
             for face, embedding in zip(results, embeddings)
         ]
+        should_record: List[bool] = []
         for face, track in zip(results, tracker.update(stream_key, inputs)):
             state, person_id = track.state, track.person_id
             if state == CONFIRMED and person_id not in names_by_id:
@@ -298,5 +334,7 @@ class RecognitionService:
             }
             if isinstance(face.get("expression"), dict):
                 face["expression"]["stable_label"] = track.expression
+            should_record.append(track.should_record_unknown)
+        return should_record
 
     recognize_frame = recognize_faces

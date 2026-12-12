@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Frame } from './frames';
-import { LIVE_INTERVAL_MS, useRecognitionLoop } from './useRecognitionLoop';
+import { DROPPED_BACKOFF_MS, LIVE_INTERVAL_MS, useRecognitionLoop } from './useRecognitionLoop';
 
 const FRAME: Frame = { dataUrl: 'data:image/jpeg;base64,AAAA', width: 640, height: 480 };
 const OK = { status: 'ok', faces_count: 0, faces: [], processing_time_ms: 12 };
@@ -250,5 +250,30 @@ describe('useRecognitionLoop', () => {
       hook.result.current.setLive(false);
     });
     hook.unmount();
+  });
+
+  it('backs off briefly when the server drops a frame under backpressure', async () => {
+    const server = fakeServer();
+    const { hook, onResult } = setup();
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    expect(server.calls).toBe(1);
+
+    // Server sheds the frame after 1000ms; next tick waits DROPPED_BACKOFF_MS rather than 200ms.
+    await advance(1000);
+    await server.answer({ status: 'dropped', message: 'busy' });
+    expect(onResult).not.toHaveBeenCalled();
+
+    await advance(DROPPED_BACKOFF_MS - 50);
+    expect(server.calls).toBe(1);
+    await advance(50);
+    expect(server.calls).toBe(2);
+
+    await server.answer();
+    act(() => {
+      hook.result.current.setLive(false);
+    });
   });
 });
