@@ -146,7 +146,7 @@ class Models:
 
 
 def _digest(keys: Sequence[str]) -> str:
-    return hashlib.sha1("\n".join(keys).encode("utf-8")).hexdigest()[:12]
+    return hashlib.sha1("\n".join(keys).encode("utf-8"), usedforsecurity=False).hexdigest()[:12]
 
 
 def extract(items: Sequence[Item], cache_dir: Path, name: str, models: Models) -> Dataset:
