@@ -101,7 +101,7 @@ export class ServerEventsRelay {
   }
 
   get connected(): boolean {
-    return this.source !== null && this.source.readyState === 1; // EventSource.OPEN
+    return this.source?.readyState === 1; // EventSource.OPEN
   }
 
   private deliver(type: ServerEventType, payload: unknown) {
