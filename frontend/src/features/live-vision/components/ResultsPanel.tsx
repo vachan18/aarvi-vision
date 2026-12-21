@@ -6,11 +6,14 @@ import {
   UsersThreeIcon,
 } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useId } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/cn';
 import type { Face, RecognitionResult } from '@/services/api/recognition';
+
+import type { FaceBlinks } from '../useEyeBlink';
 
 /** Shown only until the first answer arrives: the server sends its own cutoff (match_threshold). */
 export const DEFAULT_MATCH_CUTOFF = 0.4;
@@ -181,10 +184,17 @@ interface ResultsPanelProps {
   result: RecognitionResult | null;
   cameraOn: boolean;
   scanning: boolean;
-  blink: { enabled: boolean; onToggle: (on: boolean) => void; count: number; status: string };
+  blink: {
+    enabled: boolean;
+    onToggle: (on: boolean) => void;
+    count: number;
+    faces: FaceBlinks[];
+    status: string;
+  };
 }
 
 export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanelProps) {
+  const blinkFacesHeadingId = useId();
   const faces = result?.faces ?? [];
   const known = faces.filter((f) => f.status === 'recognized');
   const notKnown = faces.length - known.length;
@@ -314,6 +324,22 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
             <p className="text-sm text-text">
               <strong className="tabular">{blink.count}</strong> blinks this camera session
             </p>
+            {blink.faces.length > 1 && (
+              <div>
+                <h3 id={blinkFacesHeadingId} className="mb-2 text-sm font-semibold text-text-3">
+                  Blinks per face, left to right
+                </h3>
+                <ul aria-labelledby={blinkFacesHeadingId} className="flex flex-col gap-2 text-sm text-text">
+                  {blink.faces.map((face, index) => (
+                    <li key={face.trackId}>
+                      <span className="text-text-2">Face {index + 1}:</span>{' '}
+                      <strong className="tabular">{face.count}</strong>{' '}
+                      {face.count === 1 ? 'blink' : 'blinks'}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <p className="text-sm text-text-2" role="status" aria-live="polite">
               {blink.status}
             </p>
