@@ -1,0 +1,69 @@
+{
+  "factory_version": "0.5.0",
+  "files": {
+    ".agents/skills/ai-security-threat-modeling/SKILL.md": {
+      "source": ".agents/skills/ai-security-threat-modeling/SKILL.md",
+      "sha256": "8d972c44b30a1a1d4913e96b540d41b9520986506875c9816703cbfb834e697f"
+    },
+    ".agents/skills/api-design/SKILL.md": {
+      "source": ".agents/skills/api-design/SKILL.md",
+      "sha256": "2ae1ff89dcf7f5bfe809010965a9d5fd6187ed93437babb258225ae89aa78e6e"
+    },
+    ".agents/skills/code-review/SKILL.md": {
+      "source": ".agents/skills/code-review/SKILL.md",
+      "sha256": "fd0513f4d66875e7b071cac65f00fc45138701d70c4c6389ae4cb79721e5519f"
+    },
+    ".agents/skills/database-design/SKILL.md": {
+      "source": ".agents/skills/database-design/SKILL.md",
+      "sha256": "327900deabc75a30a2e779f7c54bfe9129abd128aeee284f255039787f7f0233"
+    },
+    ".agents/skills/debugging/SKILL.md": {
+      "source": ".agents/skills/debugging/SKILL.md",
+      "sha256": "8aa40d66c81fa01ba55015a7bdd0791705628141ead4cdb7ab36fea9140003ed"
+    },
+    ".agents/skills/release/SKILL.md": {
+      "source": ".agents/skills/release/SKILL.md",
+      "sha256": "95fd3a0b5f9feb34d652a9ad666e2353b2ee6e8e5fbd82a9d8e70db105c5ec42"
+    },
+    ".agents/skills/testing-evaluation/SKILL.md": {
+      "source": ".agents/skills/testing-evaluation/SKILL.md",
+      "sha256": "d4b90b962f4ea265328088fe1149d1bc2b41edcd0152a0ffa1b392803239d8de"
+    },
+    ".agents/skills/ui-ux-accessibility/SKILL.md": {
+      "source": ".agents/skills/ui-ux-accessibility/SKILL.md",
+      "sha256": "c245742f97c582395930476f8ea231d6d8c09f3c393e0321f8cfc6e7dcb24133"
+    },
+    ".claude/skills/ai-security-threat-modeling/SKILL.md": {
+      "source": ".agents/skills/ai-security-threat-modeling/SKILL.md",
+      "sha256": "8d972c44b30a1a1d4913e96b540d41b9520986506875c9816703cbfb834e697f"
+    },
+    ".claude/skills/api-design/SKILL.md": {
+      "source": ".agents/skills/api-design/SKILL.md",
+      "sha256": "2ae1ff89dcf7f5bfe809010965a9d5fd6187ed93437babb258225ae89aa78e6e"
+    },
+    ".claude/skills/code-review/SKILL.md": {
+      "source": ".agents/skills/code-review/SKILL.md",
+      "sha256": "fd0513f4d66875e7b071cac65f00fc45138701d70c4c6389ae4cb79721e5519f"
+    },
+    ".claude/skills/database-design/SKILL.md": {
+      "source": ".agents/skills/database-design/SKILL.md",
+      "sha256": "327900deabc75a30a2e779f7c54bfe9129abd128aeee284f255039787f7f0233"
+    },
+    ".claude/skills/debugging/SKILL.md": {
+      "source": ".agents/skills/debugging/SKILL.md",
+      "sha256": "8aa40d66c81fa01ba55015a7bdd0791705628141ead4cdb7ab36fea9140003ed"
+    },
+    ".claude/skills/release/SKILL.md": {
+      "source": ".agents/skills/release/SKILL.md",
+      "sha256": "95fd3a0b5f9feb34d652a9ad666e2353b2ee6e8e5fbd82a9d8e70db105c5ec42"
+    },
+    ".claude/skills/testing-evaluation/SKILL.md": {
+      "source": ".agents/skills/testing-evaluation/SKILL.md",
+      "sha256": "d4b90b962f4ea265328088fe1149d1bc2b41edcd0152a0ffa1b392803239d8de"
+    },
+    ".claude/skills/ui-ux-accessibility/SKILL.md": {
+      "source": ".agents/skills/ui-ux-accessibility/SKILL.md",
+      "sha256": "c245742f97c582395930476f8ea231d6d8c09f3c393e0321f8cfc6e7dcb24133"
+    }
+  }
+}
