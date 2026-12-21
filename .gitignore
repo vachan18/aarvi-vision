@@ -45,3 +45,6 @@ Thumbs.db
 
 # Coverage report written by CI and local coverage runs (#111)
 coverage.json
+
+# Agent Factory update backups (scripts/update_adopted.py)
+.agent-factory-backup/
