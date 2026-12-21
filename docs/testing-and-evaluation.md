@@ -216,6 +216,7 @@ There is no labelled, consented set of webcam faces yet, so the RAF-DB figure ab
 2. **Dynamic Lighting & Extreme Angles:** Faces turned beyond 45 degrees or in extreme low light (< 20 lux) may drop detection confidence below the YuNet threshold (0.6), which is reported honestly as "No faces detected" rather than misclassifying.
 3. **Look-alikes and small faces only approximated.** LFW has neither twins nor small faces. The #222 report approximates them with the closest-centroid-pair slice and the SYNTHETIC distance slices (§4.6); real twins and real distant faces still need the local set.
 4. **Expression accuracy unmeasured** on webcam faces (§5.3).
+5. **Blink counting unmeasured** on webcam video. `scripts/eval/evaluate_blink.mjs` measures it from labelled clips; see [eye-blink-detection.md](eye-blink-detection.md#measuring-accuracy).
 
 ### 7.1 Local consented set: capture and consent protocol
 
