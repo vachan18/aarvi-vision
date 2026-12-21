@@ -199,6 +199,38 @@ sequenceDiagram
 | `GET` | `/api/persons/<id>/image` | Serve protected facial photo | None | Binary image (`image/jpeg`, `Cache-Control: no-store`) |
 | `POST` | `/api/recognize` | Perform face detection, identity matching, and FER | `{"image": "data:image/jpeg;base64,..."}` | `{"status": "ok", "faces_count": N, "faces": [...], "processing_time_ms": 26.7}` |
 
+
+The table above shows the main endpoints. The full list:
+
+### 4.1 Complete endpoint list
+
+All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it as `X-API-Key: <key>` or `Authorization: Bearer <key>`. Browsers sign in once with `POST /api/auth/key` and then use the session cookie. The key is never accepted as `?api_key=` (#80).
+
+| Area | Endpoints |
+|---|---|
+| Health | `GET /health` |
+| Recognition | `POST /recognize` (send the same `stream_id` with every frame of a live session to get multi-frame `confirmation`; see below) |
+| People | `GET, POST /persons` · `GET, PUT, DELETE /persons/<id>` · `GET, POST /persons/<id>/image` · `GET, POST /persons/<id>/images` · `GET, DELETE /persons/<id>/images/<image_id>` · `GET /persons/<id>/consent` · `POST /persons/<id>/consent/withdraw` |
+| Batch enrollment | `POST /persons/batch` (alias `POST /people/batch`) |
+| Unknown-face suggestions | `GET /suggestions/unknown` · `POST /suggestions/unknown/<cluster_id>/enroll` · `POST /suggestions/unknown/<cluster_id>/dismiss` · `POST /suggestions/unknown/clear` |
+| History | `GET, DELETE /history` · `GET /history/export` · `GET /history/stats` · `GET, DELETE /history/<log_id>` |
+| Analytics | `GET /analytics/metrics` · `GET /analytics/expressions` · `GET /analytics/latency` · `GET /analytics/presence` · `GET /analytics/presence/export` |
+| Backup | `GET /database/export` · `POST /database/import` · `GET /database/migrations` |
+| Diagnostics | `GET /diagnostics` · `POST /diagnostics/recompute` · `POST /diagnostics/clear-cache` · `POST /diagnostics/reindex-embeddings` · `GET, POST /benchmark` |
+| Data retention | `POST /retention/purge` |
+| Auth | `GET /auth/verify` · `POST /auth/login` · `POST /auth/logout` · `POST /auth/key` · `POST /auth/key/logout` · `GET /auth/status` |
+| Live events | `GET /events` (Server-Sent Events) |
+
+**`POST /api/recognize`** takes `{"image": "<data URL>", "stream_id": "<optional>"}` (or multipart `image` and `stream_id`). `stream_id` is 8–64 of `A-Za-z0-9_-`, chosen by the client once per live session. Each face in the answer has:
+
+- `status`, `person_id`, `name`, `similarity`: **this frame's** decision (`recognized`, `uncertain` or `unknown`).
+- `confirmation`: `{state, person_id, name, frames_agreeing, frames_required}`, the **stable** identity. `state` is `confirmed`, `pending` (this face matched someone, not yet on enough frames) or `none`. Without `stream_id` a recognized face is confirmed from its one frame. Show, speak and log only confirmed names.
+- `track_id` (live streams), and `expression.stable_label`: the expression held over recent frames, or `null`.
+
+The answer also carries `match_threshold`, the server's cutoff, so clients never hard-code it.
+
+`GET /api/health` returns `"product": "AARVI"`, the tagline and the version. Its `"app"` field keeps the legacy value `"AI Person Recognition"` so existing monitors keep working.
+
 ---
 
 ## 5. Database Schema

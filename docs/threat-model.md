@@ -62,7 +62,7 @@ flowchart LR
 Trust boundaries:
 
 1. **Browser to edge.** Everything from the browser is untrusted: frames, form fields, uploaded photos, ZIP archives and headers.
-2. **Edge to app.** The proxy terminates TLS and appends to `X-Forwarded-For`. The app trusts exactly `TRUSTED_PROXY_COUNT` hops ([Client IP behind a proxy](../README.md#client-ip-behind-a-proxy)).
+2. **Edge to app.** The proxy terminates TLS and appends to `X-Forwarded-For`. The app trusts exactly `TRUSTED_PROXY_COUNT` hops ([Client IP behind a proxy](deployment.md#client-ip-behind-a-proxy)).
 3. **App to host log sink.** Logs leave the app's control. They must not hold face data, names, secrets or raw IPs.
 4. **App to backup file.** Once downloaded, a backup is outside the app's control until it is imported again.
 5. **Build to model supplier.** Model weights decide who is matched. They are pinned by commit and SHA-256.
@@ -160,7 +160,7 @@ Each accepted risk names who accepted it (the maintainer, as part of #116) and w
 
 ## 6. Production hardening checklist
 
-Go through this before exposing AARVI beyond `localhost`, and again after any infrastructure change. Variables are described in the README [Configuration](../README.md#7-configuration) table.
+Go through this before exposing AARVI beyond `localhost`, and again after any infrastructure change. Variables are described in [configuration.md](configuration.md).
 
 **Secrets and mode**
 
@@ -175,7 +175,7 @@ Go through this before exposing AARVI beyond `localhost`, and again after any in
 **Transport and network**
 
 - [ ] HTTPS only, with HTTP redirected to HTTPS at the proxy. Browsers also block the camera on plain HTTP.
-- [ ] `TRUSTED_PROXY_COUNT` equals the real number of proxies. Verify it with `LOG_CLIENT_IP=raw` as described in [Client IP behind a proxy](../README.md#client-ip-behind-a-proxy), then set `LOG_CLIENT_IP` back to `hashed`.
+- [ ] `TRUSTED_PROXY_COUNT` equals the real number of proxies. Verify it with `LOG_CLIENT_IP=raw` as described in [Client IP behind a proxy](deployment.md#client-ip-behind-a-proxy), then set `LOG_CLIENT_IP` back to `hashed`.
 - [ ] `HSTS_MAX_AGE` left at its default (one year) once HTTPS works on the domain.
 - [ ] `ALLOWED_ORIGINS` empty unless another site must call the API.
 
