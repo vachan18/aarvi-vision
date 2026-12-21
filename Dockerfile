@@ -6,6 +6,9 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# The blink tests import the worker's core module from app/static/js; tsc -b
+# type-checks them during the build and needs its declarations at that path.
+COPY app/static/js/eye_blink_core.d.ts /app/static/js/eye_blink_core.d.ts
 RUN npm run build
 
 # ---- Stage 2: Python runtime -------------------------------------------------

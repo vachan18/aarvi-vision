@@ -11,19 +11,35 @@ const MODEL_PATH = '/static/models/face_landmarker.task';
 const WASM_BASE_PATH = '/static/vendor/mediapipe/wasm';
 const FRAME_INTERVAL_MS = 50;
 
+interface WorkerFace {
+  trackId: number;
+  blinkCount: number;
+  x: number;
+}
+
+/** Blink count for one face in view, ordered left to right in the snapshot. */
+export interface FaceBlinks {
+  trackId: number;
+  count: number;
+}
+
 type WorkerMessage =
   | { type: 'ready'; generation: number }
-  | { type: 'result'; generation: number; blinkCount: number; facesCount: number }
+  | { type: 'result'; generation: number; blinkCount: number; facesCount: number; faces?: WorkerFace[] }
   | { type: 'error'; generation: number; message?: string };
 
 interface BlinkSnapshot {
   count: number;
+  faces: FaceBlinks[];
   status: string;
   failed: boolean;
 }
 
+const NO_FACES: FaceBlinks[] = [];
+
 const LOADING: BlinkSnapshot = {
   count: 0,
+  faces: NO_FACES,
   status: 'Loading the on-device face-landmark model…',
   failed: false,
 };
@@ -69,6 +85,7 @@ export class BlinkDetector {
       if (active === this.generation) {
         this.set({
           count: 0,
+          faces: NO_FACES,
           failed: true,
           status:
             'On-device blink detection is unavailable. Check that the bundled model files are present, then reload.',
@@ -131,6 +148,9 @@ export class BlinkDetector {
           this.set({
             failed: false,
             count: message.blinkCount,
+            faces: [...(message.faces ?? [])]
+              .sort((a, b) => a.x - b.x)
+              .map((face) => ({ trackId: face.trackId, count: face.blinkCount })),
             status:
               message.facesCount > 0
                 ? `Detecting on this device. ${message.facesCount} face${message.facesCount === 1 ? '' : 's'} in view.`
@@ -182,8 +202,13 @@ export function useEyeBlink(
     };
   }, [cameraOn, detector, enabled, videoRef]);
 
-  if (!enabled) return { count: 0, status: 'Blink detection is off.', failed: false };
+  if (!enabled) return { count: 0, faces: NO_FACES, status: 'Blink detection is off.', failed: false };
   if (!cameraOn)
-    return { count: 0, status: 'On. Start the camera to detect blinks on this device.', failed: false };
+    return {
+      count: 0,
+      faces: NO_FACES,
+      status: 'On. Start the camera to detect blinks on this device.',
+      failed: false,
+    };
   return snapshot;
 }

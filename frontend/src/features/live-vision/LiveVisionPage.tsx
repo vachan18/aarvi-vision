@@ -574,6 +574,7 @@ export function LiveVisionPage() {
                 enabled: blinkEnabled,
                 onToggle: setBlinkEnabled,
                 count: blink.count,
+                faces: blink.faces,
                 status: blink.status,
               }}
             />
