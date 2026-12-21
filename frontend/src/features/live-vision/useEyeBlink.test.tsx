@@ -80,13 +80,13 @@ describe('BlinkDetector', () => {
 });
 
 describe('ResultsPanel blink section', () => {
-  const renderPanel = (faces: FaceBlinks[]) =>
+  const renderPanel = (faces: FaceBlinks[], count = 4) =>
     render(
       <ResultsPanel
         result={null}
         cameraOn
         scanning={false}
-        blink={{ enabled: true, onToggle: vi.fn(), count: 4, faces, status: 'Detecting.' }}
+        blink={{ enabled: true, onToggle: vi.fn(), count, faces, status: 'Detecting.' }}
       />,
     );
 
@@ -102,5 +102,15 @@ describe('ResultsPanel blink section', () => {
   it('shows only the total for a single face', () => {
     renderPanel([{ trackId: 1, count: 4 }]);
     expect(screen.queryByText('Blinks per face, left to right')).toBeNull();
+  });
+
+  it('uses the singular for a total of one blink', () => {
+    renderPanel([], 1);
+    expect(screen.getByText(/this camera session/).textContent).toBe('1 blink this camera session');
+  });
+
+  it('uses the plural for other totals', () => {
+    renderPanel([], 0);
+    expect(screen.getByText(/this camera session/).textContent).toBe('0 blinks this camera session');
   });
 });

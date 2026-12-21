@@ -322,7 +322,8 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
               }}
             />
             <p className="text-sm text-text">
-              <strong className="tabular">{blink.count}</strong> blinks this camera session
+              <strong className="tabular">{blink.count}</strong> {blink.count === 1 ? 'blink' : 'blinks'} this
+              camera session
             </p>
             {blink.faces.length > 1 && (
               <div>
