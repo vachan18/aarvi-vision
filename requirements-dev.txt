@@ -6,6 +6,6 @@ coverage==7.18.0
 beautifulsoup4==4.15.0
 
 # CI tooling (pinned so local runs match GitHub Actions)
-ruff==0.17.7
+ruff==0.17.8
 bandit==1.9.4
 pip-audit==2.10.1
