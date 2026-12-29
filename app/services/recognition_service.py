@@ -12,6 +12,7 @@ from app.services.expressions import get_expression_classifier
 from app.services.face_detector import get_face_detector
 from app.services.face_recognizer import get_face_recognizer
 from app.services.face_track_service import CONFIRMED, NONE, TrackInput, get_face_tracker
+from app.services.liveness_service import FrameLivenessResult, get_liveness_service
 from app.services.match_policy import RECOGNIZED, UNCERTAIN, MatchPolicy, classify, face_sharpness
 
 log = logging.getLogger(__name__)
@@ -59,15 +60,17 @@ class RecognitionService:
         cosine_threshold: Optional[float] = None,
         uncertain_threshold: Optional[float] = None,
         stream_key: Optional[Hashable] = None,
+        require_liveness: bool = True,
     ) -> Dict[str, Any]:
         """Detect all faces in image_bgr, match each against registered persons,
         and classify visible facial expressions.
 
         Each face's ``status`` is this frame's decision (``match_policy``). Its
-        ``confirmation`` is the stable one: with a ``stream_key`` (a live stream),
-        a name is confirmed only after several agreeing frames (#92); a single
-        image is confirmed from its one frame. Callers that speak or log names
-        must use ``confirmation``.
+        ``        confirmation`` is the stable one: with a ``stream_key`` (a live stream),
+        a name is confirmed only after several agreeing frames (#92). Identity
+        results additionally require a short-lived liveness proof, so still
+        images and calls without a verified stream return no identity.
+        Callers that speak or log names must use ``confirmation``.
 
         Returns a structured dictionary with detected faces, matching identities,
         expression categories, similarities, bounding boxes, and processing duration.
@@ -82,14 +85,38 @@ class RecognitionService:
             min_face_px=config_policy.min_face_px,
         )
 
+        if require_liveness and stream_key is None:
+            return cls._liveness_response("required", policy, start_time)
+
         detector = get_face_detector()
         recognizer = get_face_recognizer()
-        exp_classifier = get_expression_classifier()
 
         # 1. Detect all faces in frame (downscaling oversized images to bound YuNet cost)
         t_detect_start = time.perf_counter()
         detected_faces = _detect_with_cap(detector, image_bgr)
         detection_ms = round((time.perf_counter() - t_detect_start) * 1000, 2)
+
+        frame_liveness: Optional[FrameLivenessResult] = None
+        confirmation_stream_key = stream_key
+        if require_liveness:
+            frame_liveness = get_liveness_service().verify_frame(stream_key, image_bgr, detected_faces)
+            if frame_liveness.status != "verified":
+                return cls._liveness_response(
+                    frame_liveness.status,
+                    policy,
+                    start_time,
+                    detection_ms=detection_ms,
+                )
+            target_index = frame_liveness.target_index
+            if target_index is None:
+                return cls._liveness_response(
+                    "rejected",
+                    policy,
+                    start_time,
+                    detection_ms=detection_ms,
+                )
+            detected_faces = [detected_faces[target_index]]
+            confirmation_stream_key = (stream_key, frame_liveness.proof_id)
 
         if not detected_faces:
             duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
@@ -114,6 +141,8 @@ class RecognitionService:
                 "message": "No faces detected in the provided image.",
             }
 
+        exp_classifier = get_expression_classifier()
+
         # 2. The matchable gallery (unexpired, current-model embeddings only, [H8] #82),
         # cached as matrices until the data, model or time changes it ([I2] #85).
         gallery = identity_gallery.get_gallery(recognizer.get_model_signature())
@@ -128,7 +157,7 @@ class RecognitionService:
 
         # 3. Expression and embedding for each detected face
         prepared: List[Tuple[Dict[str, Any], Dict[str, Any], Optional[np.ndarray]]] = []
-        for face_info in detected_faces:
+        for face_index, face_info in enumerate(detected_faces):
             # A. Independent facial expression classification
             try:
                 expression_info = exp_classifier.classify_face(
@@ -145,11 +174,14 @@ class RecognitionService:
                 }
 
             # B. Independent identity feature extraction
-            try:
-                probe_embedding = recognizer.extract_feature(image_bgr, face_info["raw_face"])
-            except Exception as exc:
-                log.warning("Feature extraction failed for a detected face: %s", exc)
-                probe_embedding = None
+            if require_liveness and frame_liveness is not None and face_index == 0:
+                probe_embedding = frame_liveness.embedding
+            else:
+                try:
+                    probe_embedding = recognizer.extract_feature(image_bgr, face_info["raw_face"])
+                except Exception as exc:
+                    log.warning("Feature extraction failed for a detected face: %s", exc)
+                    probe_embedding = None
             prepared.append((face_info, expression_info, probe_embedding))
 
         # 4. Match every probe against the gallery in one step
@@ -224,7 +256,12 @@ class RecognitionService:
                 }
             )
 
-        record_unknown = cls._confirm(results, [probe for _, _, probe in prepared], names_by_id, stream_key)
+        record_unknown = cls._confirm(
+            results,
+            [probe for _, _, probe in prepared],
+            names_by_id,
+            confirmation_stream_key,
+        )
 
         # Record unrecognized faces for clustering ([C14] Issue #39), throttled per track on live streams
         # so steady unknown faces don't re-encode JPEG + base64 on every frame (#224).
@@ -276,10 +313,35 @@ class RecognitionService:
             "status": "ok",
             "faces_count": len(results),
             "faces": results,
+            **({"liveness": {"status": "verified"}} if require_liveness else {}),
             "match_threshold": policy.threshold,
             "processing_time_ms": duration_ms,
             "detection_time_ms": detection_ms,
             "recognition_time_ms": recognition_ms,
+        }
+
+    @staticmethod
+    def _liveness_response(
+        status: str,
+        policy: MatchPolicy,
+        start_time: float,
+        detection_ms: float = 0.0,
+    ) -> Dict[str, Any]:
+        duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        return {
+            "status": "ok",
+            "faces_count": 0,
+            "faces": [],
+            "liveness": {"status": status},
+            "match_threshold": policy.threshold,
+            "processing_time_ms": duration_ms,
+            "detection_time_ms": detection_ms,
+            "recognition_time_ms": max(0.0, round(duration_ms - detection_ms, 2)),
+            "message": (
+                "A live camera challenge is required before AARVI can identify anyone."
+                if status == "required"
+                else "AARVI could not confirm a live person. Please follow the voice challenge."
+            ),
         }
 
     @staticmethod

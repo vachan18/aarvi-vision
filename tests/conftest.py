@@ -1,4 +1,5 @@
 import io
+import uuid
 from PIL import Image
 import pytest
 
@@ -82,4 +83,35 @@ def sample_face_bytes():
     face_path = "tests/data/sample_face.jpg"
     with open(face_path, "rb") as f:
         return f.read()
+
+
+@pytest.fixture()
+def verified_liveness(monkeypatch):
+    """Provide deterministic verified proofs for recognition-pipeline integration tests.
+
+    The challenge/PAD decision itself is covered by test_liveness_service.py and
+    test_liveness_api.py; this fixture isolates downstream identity behavior.
+    """
+    from app.services.liveness_service import FrameLivenessResult
+
+    proof_ids = {}
+
+    class VerifiedLiveness:
+        def verify_frame(self, stream_key, image_bgr, detected_faces):
+            if stream_key is None or not detected_faces:
+                return FrameLivenessResult(status="required")
+
+            from app.services.face_recognizer import get_face_recognizer
+
+            proof_id = proof_ids.setdefault(stream_key, f"test-proof-{uuid.uuid4().hex}")
+            embedding = get_face_recognizer().extract_feature(image_bgr, detected_faces[0]["raw_face"])
+            return FrameLivenessResult(
+                status="verified",
+                target_index=0,
+                embedding=embedding,
+                proof_id=proof_id,
+            )
+
+    service = VerifiedLiveness()
+    monkeypatch.setattr("app.services.recognition_service.get_liveness_service", lambda: service)
 

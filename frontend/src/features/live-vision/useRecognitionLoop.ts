@@ -15,15 +15,16 @@ import type { Frame } from './frames';
  * - "dropped" answers (the server shed a frame) are ignored;
  * - stopping aborts the request and ignores any late answer.
  *
- * Continuous mode tags its frames with one random stream id per session, so the server confirms a
- * name only after several agreeing frames (#92). Single scans and uploads go without one and are
- * answered from their one frame.
+ * Continuous mode tags frames with a random stream id and a short-lived liveness proof. The server
+ * confirms a name only after liveness and several agreeing frames (#92). Still-image scans have no
+ * proof and cannot return an identity.
  */
 
 export const LIVE_INTERVAL_MS = 1200;
 export const DROPPED_BACKOFF_MS = 600;
 const DEFAULT_BACKOFF_S = 2;
 const MAX_BACKOFF_MS = 10_000;
+const LIVENESS_RETRY_BACKOFF_MS = 5000;
 
 export type ScanState = 'idle' | 'scanning' | 'backoff' | 'error';
 
@@ -35,6 +36,10 @@ export interface ScanOutcome {
 export interface LoopHandlers {
   /** Returns the current camera frame, or null when there is none yet. */
   captureFrame: () => Frame | null;
+  /** Captures fresh, bounded frames while the server's randomized action is performed. */
+  captureLivenessFrames: (signal: AbortSignal) => Promise<string[]>;
+  onLivenessPrompt: (prompt: string) => void;
+  onLivenessStatus: (status: 'checking' | 'verified' | 'rejected') => void;
   onResult: (outcome: ScanOutcome) => void;
   onError: (message: string) => void;
 }
@@ -54,6 +59,7 @@ export class RecognitionLoop {
   private timer: number | undefined;
   private attached = false;
   private streamId: string | null = null;
+  private livenessExpiresAt = 0;
 
   constructor(
     private handlers: LoopHandlers,
@@ -94,7 +100,8 @@ export class RecognitionLoop {
       this.handlers.onError('The camera is not ready yet. Wait a moment and try again.');
       return;
     }
-    await this.send(frame);
+    this.streamId ??= newStreamId();
+    await this.send(frame, this.streamId);
   };
 
   /** Scan a still image (upload). */
@@ -117,6 +124,7 @@ export class RecognitionLoop {
     this.abort = null;
     this.inFlight = false;
     this.streamId = null;
+    this.livenessExpiresAt = 0;
     this.set({ live: false, scanState: 'idle' });
   };
 
@@ -132,9 +140,20 @@ export class RecognitionLoop {
     this.abort = controller;
     this.set({ scanState: 'scanning' });
     try {
+      if (streamId && this.now() >= this.livenessExpiresAt) {
+        const verified = await this.ensureLiveness(streamId, controller.signal);
+        if (seq !== this.seq || controller.signal.aborted) return;
+        if (!verified) {
+          this.set({ scanState: 'idle' });
+          return;
+        }
+      }
       const response = await recognitionApi.recognize(frame.dataUrl, controller.signal, streamId);
       if (seq !== this.seq) return; // stopped or superseded while waiting
       if (response.status === 'ok') {
+        if (response.liveness?.status && response.liveness.status !== 'verified') {
+          this.livenessExpiresAt = 0;
+        }
         this.handlers.onResult({ result: response, frame });
       } else {
         this.backoffUntil = Math.max(this.backoffUntil, this.now() + DROPPED_BACKOFF_MS);
@@ -159,6 +178,26 @@ export class RecognitionLoop {
         this.abort = null;
       }
     }
+  }
+
+  private async ensureLiveness(streamId: string, signal: AbortSignal): Promise<boolean> {
+    const challenge = await recognitionApi.startLiveness(streamId, signal);
+    signal.throwIfAborted();
+    this.handlers.onLivenessStatus('checking');
+    this.handlers.onLivenessPrompt(challenge.prompt);
+    const frames = await this.handlers.captureLivenessFrames(signal);
+    signal.throwIfAborted();
+    const result = await recognitionApi.verifyLiveness(streamId, challenge.challenge_id, frames, signal);
+    signal.throwIfAborted();
+    if (!result.verified) {
+      this.livenessExpiresAt = 0;
+      this.backoffUntil = Math.max(this.backoffUntil, this.now() + LIVENESS_RETRY_BACKOFF_MS);
+      this.handlers.onLivenessStatus('rejected');
+      return false;
+    }
+    this.livenessExpiresAt = this.now() + (result.expires_in_seconds ?? 0) * 1000;
+    this.handlers.onLivenessStatus('verified');
+    return true;
   }
 
   private async tick(): Promise<void> {

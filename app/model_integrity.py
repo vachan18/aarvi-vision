@@ -12,7 +12,7 @@ import hashlib
 import os
 from typing import Dict, List, Mapping, Tuple
 
-# opencv/opencv_zoo commit that holds all three files (verified against models/ on 2026-11-24).
+# opencv/opencv_zoo commit holding the YuNet, SFace, and FER files.
 OPENCV_ZOO_COMMIT = "f12e12798e8314f7c074a6656816c048dcc95b7a"
 _BASE = f"https://github.com/opencv/opencv_zoo/raw/{OPENCV_ZOO_COMMIT}/models"
 
@@ -30,9 +30,19 @@ MODELS: Dict[str, Tuple[str, str]] = {
         f"{_BASE}/facial_expression_recognition/facial_expression_recognition_mobilefacenet_2022july.onnx",
         "4f61307602fc089ce20488a31d4e4614e3c9753a7d6c41578c854858b183e1a9",
     ),
+    "face_antispoofing_minifasnet_v2se.onnx": (
+        "https://github.com/facenox/face-antispoof-onnx/releases/download/"
+        "v1.0.0/best_model.onnx",
+        "af2381b88f38769222ed93379e12444e2a50814575de1c46170de570c55a42b6",
+    ),
 }
 
-MODEL_PATH_SETTINGS = ("YUNET_MODEL_PATH", "SFACE_MODEL_PATH", "FER_MODEL_PATH")
+MODEL_PATH_SETTINGS = (
+    "YUNET_MODEL_PATH",
+    "SFACE_MODEL_PATH",
+    "FER_MODEL_PATH",
+    "PAD_MODEL_PATH",
+)
 
 # (path, size, mtime) -> sha256, so repeated app starts in one process hash once.
 _HASH_CACHE: Dict[Tuple[str, int, float], str] = {}

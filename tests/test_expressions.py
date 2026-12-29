@@ -161,7 +161,7 @@ def test_recognition_service_attaches_expression_data(app, sample_face_bytes):
         nparr = np.frombuffer(sample_face_bytes, np.uint8)
         img_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-        result = RecognitionService.recognize_faces(img_bgr)
+        result = RecognitionService.recognize_faces(img_bgr, require_liveness=False)
         assert result["status"] == "ok"
         assert result["faces_count"] == 1
 
@@ -174,9 +174,18 @@ def test_recognition_service_attaches_expression_data(app, sample_face_bytes):
         assert "scores" in expr
 
 
-def test_api_recognize_returns_structured_expression_results(client, sample_face_bytes):
+def test_api_recognize_returns_structured_expression_results(client, sample_face_bytes, verified_liveness):
     b64_img = f"data:image/jpeg;base64,{base64.b64encode(sample_face_bytes).decode('utf-8')}"
-    resp = client.post("/api/recognize", json={"image": b64_img})
+    payload = {
+        "image": b64_img,
+        "stream_id": "expression-stream-01",
+    }
+    first_response = client.post("/api/recognize", json=payload)
+    assert first_response.status_code == 200
+    resp = client.post(
+        "/api/recognize",
+        json=payload,
+    )
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["status"] == "ok"
@@ -187,7 +196,7 @@ def test_api_recognize_returns_structured_expression_results(client, sample_face
     assert face["expression"]["status"] == "classified"
     assert face["expression"]["label"] in REPORTED_EXPRESSION_LABELS
     assert list(face["expression"]["scores"]) == REPORTED_EXPRESSION_LABELS
-    # A single image has no stream: its stable expression is this frame's label.
+    # The second proof-bound frame stabilizes the expression.
     assert face["expression"]["stable_label"] == face["expression"]["label"]
 
 

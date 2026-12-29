@@ -45,6 +45,12 @@ from app.services.consent_service import ConsentService
 from app.services.event_bus import SubscriberLimitReached, get_event_bus
 from app.services.frame_queue import FrameQueueFullError, get_frame_queue
 from app.services.image_encryption_service import ImageEncryptionService
+from app.services.liveness_service import (
+    MAX_CHALLENGE_FRAMES,
+    MIN_CHALLENGE_FRAMES,
+    LivenessModelNotLoadedError,
+    get_liveness_service,
+)
 from app.services.migration_service import MigrationService
 from app.services.rate_limiter import (
     LockoutPolicy,
@@ -63,10 +69,61 @@ _MULTIPART_OVERHEAD = 1024 * 1024
 
 # A live camera session's id, chosen by the client (#92).
 _STREAM_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
+_CHALLENGE_ID_RE = re.compile(r"[A-Za-z0-9_-]{24,64}")
+_MAX_LIVENESS_FRAME_PIXELS = 2_000_000
+_MAX_LIVENESS_FRAME_SIDE = 640
 
 
 def _error_response(message: str, code: int = 400):
     return jsonify({"status": "error", "error": {"code": code, "message": message}}), code
+
+
+def _decode_liveness_frames(encoded_frames):
+    """Validate and decode a bounded challenge sequence into transient BGR arrays."""
+    if not isinstance(encoded_frames, list) or not MIN_CHALLENGE_FRAMES <= len(encoded_frames) <= MAX_CHALLENGE_FRAMES:
+        raise ValidationError(
+            f"A liveness challenge requires {MIN_CHALLENGE_FRAMES}-{MAX_CHALLENGE_FRAMES} frames."
+        )
+
+    max_image_bytes = current_app.config.get("MAX_IMAGE_SIZE_BYTES", 5 * 1024 * 1024)
+    frames = []
+    for index, encoded in enumerate(encoded_frames):
+        if not isinstance(encoded, str):
+            raise ValidationError(f"Liveness frame {index + 1} must be a base64 image.")
+        if encoded.startswith("data:"):
+            header, separator, encoded = encoded.partition(",")
+            if not separator or not re.fullmatch(
+                r"data:image/(jpeg|png|webp);base64", header, re.IGNORECASE
+            ):
+                raise ValidationError(f"Liveness frame {index + 1} has an invalid data URL.")
+        try:
+            raw_bytes = base64.b64decode(encoded, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValidationError(f"Liveness frame {index + 1} has invalid base64 data.") from exc
+        if not raw_bytes or len(raw_bytes) > max_image_bytes:
+            raise ValidationError(f"Liveness frame {index + 1} is empty or too large.")
+        clean_bytes, _extension, metadata = validate_image_bytes(
+            raw_bytes,
+            f"liveness_{index + 1}.jpg",
+            max_image_bytes,
+            {"jpg", "jpeg", "png", "webp"},
+        )
+        if metadata["width"] * metadata["height"] > _MAX_LIVENESS_FRAME_PIXELS:
+            raise ValidationError(f"Liveness frame {index + 1} dimensions are too large.")
+        frame = cv2.imdecode(np.frombuffer(clean_bytes, np.uint8), cv2.IMREAD_COLOR)
+        if frame is None:
+            raise ValidationError(f"Liveness frame {index + 1} could not be decoded.")
+        height, width = frame.shape[:2]
+        long_side = max(height, width)
+        if long_side > _MAX_LIVENESS_FRAME_SIDE:
+            scale = _MAX_LIVENESS_FRAME_SIDE / float(long_side)
+            frame = cv2.resize(
+                frame,
+                (max(1, round(width * scale)), max(1, round(height * scale))),
+                interpolation=cv2.INTER_AREA,
+            )
+        frames.append(frame)
+    return frames
 
 
 def _publish_database_updated(action: str, **fields: object) -> None:
@@ -97,6 +154,7 @@ def health():
                 "camera_preview": True,
                 "face_detection": True,
                 "face_recognition": True,
+                "liveness_detection": True,
                 "expression_analysis": True,
                 "speech_feedback": True,
                 "database": True,
@@ -126,9 +184,11 @@ def health_ready():
     try:
         from app.services.face_detector import get_face_detector
         from app.services.face_recognizer import get_face_recognizer
+        from app.services.liveness_service import get_liveness_service
 
         get_face_detector()
         get_face_recognizer()
+        get_liveness_service()
     except Exception:
         problems.append("face models")
     if problems:
@@ -506,15 +566,89 @@ def delete_specific_person_image(person_id: int, image_id: int):
     return jsonify({"status": "ok", "message": "Photo deleted successfully."})
 
 
+@api_bp.post("/liveness/challenge")
+@admin_exempt
+@rate_limit(window_seconds=1.0)
+def liveness_challenge():
+    """Issue a one-use, randomized action challenge bound to one client stream."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error_response("A JSON object with stream_id is required.", 400)
+    stream_id = data.get("stream_id")
+    if not isinstance(stream_id, str) or not _STREAM_ID_RE.fullmatch(stream_id):
+        return _error_response("stream_id must be 8-64 letters, digits, '-' or '_'.", 400)
+
+    try:
+        challenge = get_liveness_service().issue_challenge((get_client_identifier(), stream_id))
+        return jsonify(challenge), 200
+    except LivenessModelNotLoadedError:
+        current_app.logger.exception("Liveness model is unavailable.")
+        return _error_response("Live identity checks are temporarily unavailable.", 503)
+    except Exception:
+        current_app.logger.exception("Could not issue a liveness challenge.")
+        return _error_response("Could not start the live identity check.", 500)
+
+
+@api_bp.post("/liveness/verify")
+@admin_exempt
+@rate_limit(window_seconds=1.0)
+def liveness_verify():
+    """Verify a short sequence against the one-use server challenge."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _error_response("A JSON object with stream_id, challenge_id and frames is required.", 400)
+    stream_id = data.get("stream_id")
+    challenge_id = data.get("challenge_id")
+    if not isinstance(stream_id, str) or not _STREAM_ID_RE.fullmatch(stream_id):
+        return _error_response("stream_id must be 8-64 letters, digits, '-' or '_'.", 400)
+    if not isinstance(challenge_id, str) or not _CHALLENGE_ID_RE.fullmatch(challenge_id):
+        return _error_response("challenge_id is invalid.", 400)
+    try:
+        frames = _decode_liveness_frames(data.get("frames"))
+    except ValidationError as exc:
+        return _error_response(str(exc), 400)
+
+    client_id = get_client_identifier()
+    stream_key = (client_id, stream_id)
+    app_obj = current_app._get_current_object()
+    try:
+        def _do_verification():
+            with app_obj.app_context():
+                return get_liveness_service().verify_challenge(stream_key, challenge_id, frames)
+
+        result = get_frame_queue().submit_frame(client_id, _do_verification)
+        if result is None:
+            response = jsonify({
+                "status": "error",
+                "error": {
+                    "code": 503,
+                    "reason": "recognition_busy",
+                    "message": "AARVI is busy. Please try the live identity check again.",
+                },
+            })
+            response.status_code = 503
+            response.headers["Retry-After"] = "1"
+            return response
+        return jsonify(result), 200
+    except FrameQueueFullError:
+        return _error_response("AARVI is busy. Please try the live identity check again.", 503)
+    except LivenessModelNotLoadedError:
+        current_app.logger.exception("Liveness model is unavailable.")
+        return _error_response("Live identity checks are temporarily unavailable.", 503)
+    except Exception:
+        current_app.logger.exception("Could not verify a liveness challenge.")
+        return _error_response("Could not complete the live identity check.", 500)
+
+
 @api_bp.post("/recognize")
 @admin_exempt
 @rate_limit(window_seconds=1.0)
 def recognize():
-    """Detect faces and match against registered persons from an image or video frame.
+    """Detect and match a face only after a recent server-verified liveness challenge.
 
     Live clients send the same ``stream_id`` (8-64 of ``A-Za-z0-9_-``) with every
-    frame of one camera session; names are then confirmed over several frames
-    (#92). Without it the image is judged on its own.
+    frame of one camera session. Still images and frames without a valid stream
+    proof never produce identities or recognition side effects.
     """
     raw_bytes = None
     raw_stream_id = None
@@ -572,7 +706,10 @@ def recognize():
             return jsonify({"status": "dropped", "message": "Frame dropped due to backpressure."}), 200
 
         # Automatic debounced activity logging ([C1] Issue #26)
-        if current_app.config.get("RECOGNITION_LOG_ENABLED", True):
+        if (
+            result.get("liveness", {}).get("status") == "verified"
+            and current_app.config.get("RECOGNITION_LOG_ENABLED", True)
+        ):
             for face in result.get("faces", []):
                 confirmation = face.get("confirmation") or {}
                 if face.get("status") == "recognized" and confirmation.get("state") != "confirmed":
@@ -608,6 +745,9 @@ def recognize():
         response.status_code = 503
         response.headers["Retry-After"] = "1"
         return response
+    except LivenessModelNotLoadedError:
+        current_app.logger.exception("Liveness model is unavailable during recognition.")
+        return _error_response("Live identity checks are temporarily unavailable.", 503)
     except (ModelNotLoadedError, FERModelNotLoadedError) as err:
         return _error_response(str(err), 503)
     except Exception as exc:

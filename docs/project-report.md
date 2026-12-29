@@ -3,7 +3,7 @@
 **College mini-project report (Computer Science and Engineering)**
 Project: AARVI, "Your vision companion" · Version 1.0.0 · Report date: 12 December 2026
 
-This report describes the system as it is implemented in this repository. Every figure in it was measured, and each one names the command that reproduces it. Where something has not been measured, the report says so.
+This report is a historical identity-pipeline baseline written before the server-side liveness gate. Its photo-matching results, throughput, memory figures, and screenshots do not represent current public recognition behavior or PAD performance. New liveness/PAD accuracy, replay resistance, end-to-end latency and memory remain unevaluated.
 
 ---
 
@@ -398,7 +398,7 @@ cd aarvi-vision
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-python scripts/download_models.py          # checks the three ONNX models in models/
+python scripts/download_models.py          # checks the four ONNX models in models/
 
 # Build the interface once
 cd frontend && npm ci && npm run build && cd ..

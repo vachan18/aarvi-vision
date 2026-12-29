@@ -172,7 +172,9 @@ def test_admin_can_clear_history_and_import_requires_file(protected_client):
 def test_exempt_routes_stay_open_in_protected_mode(protected_client):
     assert protected_client.post("/api/auth/logout").status_code == 200
     assert protected_client.post("/api/auth/login", json={"passcode": "wrong"}).status_code == 401
-    # /api/recognize is the live-camera path and stays usable without a session.
+    # Live identity endpoints stay usable without an admin session.
+    assert protected_client.post("/api/liveness/challenge", json={}).status_code != 403
+    assert protected_client.post("/api/liveness/verify", json={}).status_code != 403
     assert protected_client.post("/api/recognize", json={}).status_code != 403
 
 

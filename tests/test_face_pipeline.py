@@ -110,11 +110,14 @@ def test_multiple_faces_detected_in_composite_image(app, sample_face_bytes):
 
 # ---- End-to-End Recognition API & Database Consistency ------------------
 
-def test_recognize_api_empty_gallery_returns_unknown(client, sample_face_bytes):
+def test_recognize_api_empty_gallery_returns_unknown(client, sample_face_bytes, verified_liveness):
     # Probing when no persons are registered in database
     resp = client.post(
         "/api/recognize",
-        data={"image": (io.BytesIO(sample_face_bytes), "probe.jpg")},
+        data={
+            "image": (io.BytesIO(sample_face_bytes), "probe.jpg"),
+            "stream_id": "empty-gallery-01",
+        },
         content_type="multipart/form-data",
     )
     assert resp.status_code == 200
@@ -128,7 +131,7 @@ def test_recognize_api_empty_gallery_returns_unknown(client, sample_face_bytes):
     assert data["processing_time_ms"] > 0
 
 
-def test_recognize_api_registered_person_success(client, sample_face_bytes, app):
+def test_recognize_api_registered_person_success(client, sample_face_bytes, app, verified_liveness):
     # 1. Register a person
     reg_resp = client.post(
         "/api/persons",
@@ -159,7 +162,7 @@ def test_recognize_api_registered_person_success(client, sample_face_bytes, app)
     b64_str = base64.b64encode(sample_face_bytes).decode("ascii")
     probe_resp = client.post(
         "/api/recognize",
-        json={"image": f"data:image/jpeg;base64,{b64_str}"},
+        json={"image": f"data:image/jpeg;base64,{b64_str}", "stream_id": "registered-face-01"},
     )
     assert probe_resp.status_code == 200
     probe_data = probe_resp.get_json()

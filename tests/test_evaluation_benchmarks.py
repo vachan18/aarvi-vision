@@ -122,7 +122,7 @@ def test_end_to_end_recognition_service_latency(app, sample_face_bytes):
         img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
         t0 = time.perf_counter()
-        resp = RecognitionService.recognize_faces(img)
+        resp = RecognitionService.recognize_faces(img, require_liveness=False)
         elapsed_ms = (time.perf_counter() - t0) * 1000
 
         assert resp["status"] == "ok"

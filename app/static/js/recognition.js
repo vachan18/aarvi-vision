@@ -69,8 +69,11 @@
   let isProcessing = false;
   let activeRequestId = 0;
   // One random id per continuous-recognition session: the server confirms a name only
-  // after several agreeing frames of the same stream (#92). Single scans go without one.
+  // after several agreeing frames of the same stream (#92).
   let liveStreamId = null;
+  let liveProofStreamId = null;
+  let liveProofExpiresAt = 0;
+  let livenessRetryAt = 0;
 
   function newStreamId() {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -81,7 +84,12 @@
   // someone whose name is not confirmed yet is shown as "Checking…" and never spoken.
   function applyConfirmation(face) {
     const c = face.confirmation;
-    if (!c) return face;
+    if (!c) {
+      if (face.status === 'recognized') {
+        return Object.assign({}, face, { status: 'uncertain', confirming: true, person_id: null, name: 'Checking…' });
+      }
+      return face;
+    }
     if (c.state === 'confirmed') {
       return Object.assign({}, face, { status: 'recognized', person_id: c.person_id, name: c.name });
     }
@@ -556,6 +564,17 @@
 
   // Duplicate suppression and cooldown decision logic
   function processSpeechPolicy(data) {
+    if (data && data.liveness && data.liveness.status !== 'verified') {
+      previousPeopleInScene = [];
+      liveProofStreamId = null;
+      liveProofExpiresAt = 0;
+      livenessRetryAt = Date.now() + 5000;
+      const message = data.liveness.status === 'required'
+        ? 'AARVI cannot identify a person from a still image. Turn on the camera and follow the spoken live check.'
+        : 'AARVI could not confirm a live person. Move away from photos or screens and follow the spoken direction.';
+      speakAnnouncement(message, true);
+      return;
+    }
     const newAnnouncement = generateAnnouncement(data);
     if (!newAnnouncement) {
       previousPeopleInScene = [];
@@ -753,14 +772,28 @@
     }
 
     if (data.faces_count === 0) {
-      if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'No face detected';
+      const liveCheckFailed = Boolean(data.liveness && data.liveness.status !== 'verified');
+      const liveCheckRequired = liveCheckFailed && data.liveness.status === 'required';
+      if (!liveToggle.checked && recognitionModeBadge) {
+        recognitionModeBadge.textContent = liveCheckFailed
+          ? (liveCheckRequired ? 'Live check required' : 'Live check not confirmed')
+          : 'No face detected';
+      }
       clearOverlay();
-      if (resultPerson) resultPerson.innerHTML = '<span class="badge badge--neutral">No face detected. Move into view and try again.</span>';
+      if (resultPerson) {
+        const message = liveCheckFailed
+          ? (liveCheckRequired
+            ? 'Turn on the camera and follow the spoken live check.'
+            : 'Follow the spoken direction and try the live check again.')
+          : 'No face detected. Move into view and try again.';
+        resultPerson.innerHTML = `<span class="badge badge--neutral">${message}</span>`;
+      }
       if (resultSimilarity) resultSimilarity.textContent = '—';
       if (resultExpression) resultExpression.innerHTML = '<span class="badge badge--neutral">—</span>';
-      if (telemetryKnownCount) telemetryKnownCount.textContent = '0';
-      if (telemetryUnknownCount) telemetryUnknownCount.textContent = '0';
-      updateConfidenceDial(null, 'no-face');
+      if (telemetryKnownCount) telemetryKnownCount.textContent = liveCheckFailed ? '—' : '0';
+      if (telemetryUnknownCount) telemetryUnknownCount.textContent = liveCheckFailed ? '—' : '0';
+      if (resultFacesCount && liveCheckFailed) resultFacesCount.textContent = '—';
+      updateConfidenceDial(null, liveCheckFailed ? null : 'no-face');
       if (facesDetailContainer) facesDetailContainer.hidden = true;
       if (facesDetailList) facesDetailList.innerHTML = '';
       if (emotionBarsContainer) emotionBarsContainer.hidden = true;
@@ -933,65 +966,98 @@
     checkUnknownSuggestions();
   }
 
-  // Single-flight network request with backpressure and stale cancellation
-  // ==========================================================================
-  // [D1] WebSocket Real-Time Video Streaming Pipeline & [D3] Rate Limit Backoff
-  // ==========================================================================
-  var recognitionSocket = null;
-  var wsConnected = false;
+  function showLivenessStatus(message) {
+    if (recognitionModeBadge) {
+      recognitionModeBadge.className = 'badge badge--neutral';
+      recognitionModeBadge.textContent = message;
+    }
+    if (resultPerson) {
+      const badge = document.createElement('span');
+      badge.className = 'badge badge--neutral';
+      badge.textContent = message;
+      resultPerson.replaceChildren(badge);
+    }
+    if (resultFacesCount) resultFacesCount.textContent = '—';
+    if (resultLatency) resultLatency.textContent = '—';
+    if (resultSimilarity) resultSimilarity.textContent = '—';
+    if (resultExpression) resultExpression.textContent = '—';
+    if (telemetryKnownCount) telemetryKnownCount.textContent = '—';
+    if (telemetryUnknownCount) telemetryUnknownCount.textContent = '—';
+    if (facesDetailContainer) facesDetailContainer.hidden = true;
+    if (facesDetailList) facesDetailList.replaceChildren();
+    if (emotionBarsContainer) emotionBarsContainer.hidden = true;
+    if (emotionBarsList) emotionBarsList.replaceChildren();
+    clearOverlay();
+    updateConfidenceDial(null, null);
+  }
+
+  // Live identity checks use the same bounded HTTP challenge flow as the React app.
   var rateLimitBackoffMs = 0;
 
-  function initWebSocketStreaming() {
-    if (recognitionSocket && (recognitionSocket.readyState === WebSocket.OPEN || recognitionSocket.readyState === WebSocket.CONNECTING)) {
-      return;
-    }
-    try {
-      var wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      var wsUrl = wsProtocol + '//' + window.location.hostname + ':5001';
-      recognitionSocket = new WebSocket(wsUrl);
-
-      recognitionSocket.onopen = function () {
-        wsConnected = true;
-        if (recognitionModeBadge && liveInterval) {
-          recognitionModeBadge.textContent = 'Live recognition on';
-        }
-      };
-
-      recognitionSocket.onmessage = function (event) {
-        try {
-          var data = JSON.parse(event.data);
-          if (data.status === 'ok') {
-            updateResultsUI(data);
-            drawDetections(data.faces, video.videoWidth, video.videoHeight);
-          }
-        } catch (e) {}
-        isProcessing = false;
-        if (processingIndicator) processingIndicator.hidden = true;
-      };
-
-      recognitionSocket.onerror = function () {
-        wsConnected = false;
-      };
-
-      recognitionSocket.onclose = function () {
-        wsConnected = false;
-      };
-    } catch (e) {
-      wsConnected = false;
-    }
+  function captureLivenessFrame() {
+    if (!video || !video.videoWidth || !video.videoHeight || !offscreenCtx) return null;
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    offscreenCanvas.width = width;
+    offscreenCanvas.height = height;
+    offscreenCtx.drawImage(video, 0, 0, width, height);
+    return offscreenCanvas.toDataURL('image/jpeg', 0.65);
   }
 
-  function streamFrameOverWebSocket(imageDataUrl) {
-    if (wsConnected && recognitionSocket && recognitionSocket.readyState === WebSocket.OPEN) {
-      isProcessing = true;
-      if (processingIndicator) processingIndicator.hidden = false;
-      recognitionSocket.send(JSON.stringify({ image: imageDataUrl }));
-      return true;
+  async function runLivenessChallenge(streamId, signal) {
+    if (Date.now() < livenessRetryAt) return false;
+    showLivenessStatus('Checking live response…');
+    const challengeResponse = await fetch('/api/liveness/challenge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stream_id: streamId }),
+      signal: signal
+    });
+    if (!challengeResponse.ok) throw new Error('Could not start the live identity check.');
+    const challenge = await challengeResponse.json();
+    speakAnnouncement('Blink once. ' + challenge.prompt, true);
+
+    await new Promise(resolve => window.setTimeout(resolve, 900));
+    const frames = [];
+    for (let index = 0; index < 16; index++) {
+      if (signal.aborted) return false;
+      const frame = captureLivenessFrame();
+      if (!frame) throw new Error('The camera is not ready for the live identity check.');
+      frames.push(frame);
+      await new Promise(resolve => window.setTimeout(resolve, 180));
     }
-    return false;
+
+    const verifyResponse = await fetch('/api/liveness/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stream_id: streamId,
+        challenge_id: challenge.challenge_id,
+        frames: frames
+      }),
+      signal: signal
+    });
+    if (!verifyResponse.ok) throw new Error('Could not complete the live identity check.');
+    const verification = await verifyResponse.json();
+    if (!verification.verified) {
+      liveProofExpiresAt = 0;
+      livenessRetryAt = Date.now() + 5000;
+      showLivenessStatus('Live check not confirmed. Follow the spoken direction and try again.');
+      speakAnnouncement(
+        verification.message || 'AARVI could not confirm a live person. Please follow the spoken direction.',
+        true
+      );
+      return false;
+    }
+    liveProofExpiresAt = Date.now() + (verification.expires_in_seconds || 0) * 1000;
+    liveProofStreamId = streamId;
+    livenessRetryAt = 0;
+    return true;
   }
 
-  async function performRecognition(imageDataUrl, originalWidth, originalHeight) {
+  // Single-flight request with backpressure and stale cancellation.
+  async function performRecognition(imageDataUrl, originalWidth, originalHeight, streamId) {
     if (isProcessing) return;
     isProcessing = true;
     recognizeBtn.disabled = true;
@@ -1014,12 +1080,16 @@
     const reqId = ++activeRequestId;
 
     try {
+      if (streamId && (streamId !== liveProofStreamId || Date.now() >= liveProofExpiresAt)) {
+        const verified = await runLivenessChallenge(streamId, abortController.signal);
+        if (reqId !== activeRequestId) return;
+        if (!verified) return;
+      }
+
       const resp = await fetch('/api/recognize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          liveToggle.checked && liveStreamId ? { image: imageDataUrl, stream_id: liveStreamId } : { image: imageDataUrl }
-        ),
+        body: JSON.stringify(streamId ? { image: imageDataUrl, stream_id: streamId } : { image: imageDataUrl }),
         signal: abortController.signal,
       });
 
@@ -1081,13 +1151,21 @@
       return;
     }
     if (!liveToggle.checked && recognitionModeBadge) recognitionModeBadge.textContent = 'Checking this view…';
-    performRecognition(dataUrl, video.videoWidth, video.videoHeight);
+    const streamId = liveToggle.checked ? liveStreamId : newStreamId();
+    if (!liveToggle.checked) {
+      liveProofStreamId = null;
+      liveProofExpiresAt = 0;
+      livenessRetryAt = 0;
+    }
+    performRecognition(dataUrl, video.videoWidth, video.videoHeight, streamId);
   }
 
   function startLiveRecognition() {
     if (liveInterval) clearInterval(liveInterval);
     liveStreamId = newStreamId();
-    initWebSocketStreaming();
+    liveProofStreamId = null;
+    liveProofExpiresAt = 0;
+    livenessRetryAt = 0;
     if (recognitionModeBadge) {
       recognitionModeBadge.className = 'badge badge--success';
       recognitionModeBadge.textContent = 'Live recognition on';
@@ -1098,9 +1176,7 @@
       if (!isProcessing) {
         const dataUrl = captureVideoFrame();
         if (dataUrl) {
-          if (!streamFrameOverWebSocket(dataUrl)) {
-            performRecognition(dataUrl, video.videoWidth, video.videoHeight);
-          }
+          performRecognition(dataUrl, video.videoWidth, video.videoHeight, liveStreamId);
         }
       }
     }, 1200);
@@ -1111,13 +1187,6 @@
       clearInterval(liveInterval);
       liveInterval = null;
     }
-    if (recognitionSocket) {
-      try {
-        recognitionSocket.close();
-      } catch (e) {}
-      recognitionSocket = null;
-      wsConnected = false;
-    }
     if (activeAbortController) {
       try {
         activeAbortController.abort();
@@ -1126,6 +1195,10 @@
     }
     activeRequestId++;
     isProcessing = false;
+    liveStreamId = null;
+    liveProofStreamId = null;
+    liveProofExpiresAt = 0;
+    livenessRetryAt = 0;
     if (processingIndicator) {
       processingIndicator.hidden = true;
     }

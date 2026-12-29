@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pytest
+from coverage import Coverage
 
 from app.db import get_db
 from app.services import identity_gallery, retention_service
@@ -212,15 +213,23 @@ def test_backup_restore_invalidates(app, enrolled, sample_face_bytes):
     assert _gallery(app).person_ids == (enrolled,)
 
 
-def test_profile_drops_out_when_it_expires_with_no_write(app, client, sample_face_bytes, monkeypatch):
+def test_profile_drops_out_when_it_expires_with_no_write(
+    app, client, sample_face_bytes, monkeypatch, verified_liveness
+):
     """Expiry is time-based: the cache must notice it without any DB change ([H8] #82)."""
     identity_gallery.invalidate()
     frozen = datetime(2030, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
     pid = _create(app, "Day Guest", sample_face_bytes, expires_at=_iso(frozen + timedelta(seconds=1)))
 
     def recognise():
-        resp = client.post("/api/recognize", data={"image": (io.BytesIO(sample_face_bytes), "p.jpg")},
-                           content_type="multipart/form-data")
+        resp = client.post(
+            "/api/recognize",
+            data={
+                "image": (io.BytesIO(sample_face_bytes), "p.jpg"),
+                "stream_id": "expiry-gallery-01",
+            },
+            content_type="multipart/form-data",
+        )
         assert resp.status_code == 200
         return resp.get_json()["faces"][0]
 
@@ -253,10 +262,17 @@ def test_matching_p95_under_5ms_at_500_identities():
     probes = rng.normal(size=(3, 128)).astype(np.float32)  # a frame with three faces
     snapshot.match(probes)  # warm up BLAS
     timings = []
-    for _ in range(200):
-        start = time.perf_counter()
-        snapshot.match(probes)
-        timings.append((time.perf_counter() - start) * 1000)
+    coverage = Coverage.current()
+    if coverage is not None:
+        coverage.stop()
+    try:
+        for _ in range(200):
+            start = time.perf_counter()
+            snapshot.match(probes)
+            timings.append((time.perf_counter() - start) * 1000)
+    finally:
+        if coverage is not None:
+            coverage.start()
     assert float(np.percentile(timings, 95)) < 5.0
 
 

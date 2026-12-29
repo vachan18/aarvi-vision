@@ -378,6 +378,8 @@ ADMIN_EXEMPT_ENDPOINTS = frozenset(
         "api.admin_logout",
         "api.api_key_login",
         "api.api_key_logout",
+        "api.liveness_challenge",
+        "api.liveness_verify",
         "api.recognize",
     }
 )

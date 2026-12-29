@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Method | STRIDE per trust boundary |
-| Reviewed against | `main` at `3f9c401` plus the changes in the #116 pull request |
+| Reviewed against | `main` at `3f9c401` plus the current liveness-gate changes |
 | Last reviewed | 2026-11-24 |
 | Owner | Maintainer (`vachan18`) |
 
@@ -25,6 +25,7 @@ flowchart LR
   subgraph S["AARVI server (trusted)"]
     API["Flask /api/*<br/>auth, CSRF, rate limits"]
     PAGES["Server-rendered pages"]
+    LIVE["Liveness challenge verifier<br/>MiniFASNet PAD + motion checks"]
     REC["Recognition pipeline<br/>(ONNX models)"]
     UNK["Unknown-face clusters<br/>(memory, 15 min)"]
     SSE["Live events (SSE)"]
@@ -36,16 +37,16 @@ flowchart LR
     FACES[("data/faces/<br/>AES-256-GCM photos")]
     KEY[("ENCRYPTION_KEY or<br/>data/.encryption_key")]
   end
-  ZOO["OpenCV Zoo<br/>(build time)"]
+  MODELS["Pinned model releases<br/>(build time)"]
   FONTS["Google Fonts<br/>(classic UI only)"]
   SINK["Host log sink"]
   BK["Backup ZIP<br/>(admin download)"]
 
-  CAM -- "1: JPEG frames" --> PX
+  CAM -- "1: challenge and recognition frames" --> PX
   UI -- "1: API calls, session cookie" --> PX
   PX -- "2: X-Forwarded-For/Proto" --> API
   PX --> PAGES
-  API --> REC --> UNK
+  API --> LIVE --> REC --> UNK
   REC --> DB
   API --> DB
   API --> FACES
@@ -55,7 +56,8 @@ flowchart LR
   SCHED --> FACES
   API --> LOG -- "3" --> SINK
   API -- "4" --> BK
-  ZOO -- "5: pinned SHA-256" --> REC
+  MODELS -- "5: pinned SHA-256" --> LIVE
+  MODELS -- "5: pinned SHA-256" --> REC
   UI -. "6" .-> FONTS
 ```
 
@@ -65,7 +67,7 @@ Trust boundaries:
 2. **Edge to app.** The proxy terminates TLS and appends to `X-Forwarded-For`. The app trusts exactly `TRUSTED_PROXY_COUNT` hops ([Client IP behind a proxy](deployment.md#client-ip-behind-a-proxy)).
 3. **App to host log sink.** Logs leave the app's control. They must not hold face data, names, secrets or raw IPs.
 4. **App to backup file.** Once downloaded, a backup is outside the app's control until it is imported again.
-5. **Build to model supplier.** Model weights decide who is matched. They are pinned by commit and SHA-256.
+5. **Build to model suppliers.** Model weights decide liveness and identity outcomes. OpenCV Zoo weights and the MiniFASNet v1.0.0 release asset are pinned by immutable source and SHA-256. No model is downloaded at runtime.
 6. **Browser to Google Fonts.** The classic UI loads its font from Google, which sees the viewer's IP. The React app self-hosts its fonts.
 
 ## 2. Assets
@@ -76,6 +78,8 @@ Trust boundaries:
 | Face embeddings (SFace, 128 floats) | `face_embeddings` table | AES-256-GCM, bound to their row; plaintext rows from older versions encrypted and the file compacted on start (#145); tagged with the model version | Biometric template |
 | History thumbnails | `recognition_logs.thumbnail_enc` | AES-256-GCM (#81); `HISTORY_THUMBNAILS=known_only` keeps none for unknown people | Biometric |
 | Unknown-face crops | Process memory, 15 minutes | Never written to disk; admin-only API (#116) | Biometric of people who never consented |
+| Liveness challenge state | Process memory, max 512 streams; challenge expires in 20 s, proof in 8 s | One-use challenge, client/stream binding; stores only transient face embeddings and proof metadata | Biometric template, short-lived |
+| Liveness challenge frames | Request memory / bounded frame queue | Not persisted or logged; size, dimensions, and frame count are bounded | Biometric |
 | Consent records | `persons.consent_*`, `client_ip_hash` | Policy text hash, version, timestamp, keyed IP hash | Legal evidence |
 | Names and recognition history | `persons`, `recognition_logs` | API key (optional) and admin for exports; ids only in events and audit logs | Personal data |
 | Session cookie and `SECRET_KEY` | Browser cookie / environment | Signed, HttpOnly, SameSite=Lax, Secure in production; revocable epochs | Grants access |
@@ -84,7 +88,7 @@ Trust boundaries:
 | Backup ZIPs | Admin's download folder | Database and photos encrypted as one payload bound to an HMAC-signed manifest that holds no personal data (#205) | Contains all of the above except the key |
 | Erasure ledger | `erasure_ledger` table | One fingerprint per erased person (hash of id and timestamps), no name (#207) | Low: proves an erasure, identifies no one |
 | Logs | stdout, then the host's sink | Face data, vectors and credentials redacted; client IP pseudonymised (`LOG_CLIENT_IP=hashed`) | Operational, low after redaction |
-| ONNX model weights | `models/` | Pinned commit and SHA-256 (#116) | Integrity of every match |
+| ONNX model weights | `models/` | Pinned upstream revisions and SHA-256; MiniFASNet V2 SE from `facenox/face-antispoof-onnx` v1.0.0 | Integrity of liveness and every match |
 
 ## 3. Actors
 
@@ -106,11 +110,12 @@ Status values: **Mitigated**; **Partial** (some exposure remains, described in t
 | S2 | Guessing the admin passcode or API key | Admin, API key | 10 attempts/min per IP, exponential per-IP lockout and a global pause (#79); Werkzeug hash required in production (#78) | Mitigated |
 | S3 | Rate limits and lockout are per process and reset on restart | Admin | Run one worker (README "Single process") | Accepted risk |
 | S4 | Spoofing the client IP with `X-Forwarded-For` to dodge limits or frame others | Boundary 2 | Header ignored unless `TRUSTED_PROXY_COUNT` > 0, then only the declared hops are trusted (#79) | Mitigated |
-| S5 | Presenting a printed photo or a screen to be recognised as someone | Recognition | None yet: blink detection is not liveness ([eye-blink-detection.md](eye-blink-detection.md)). AARVI announces names to its user; it does not open doors or grant access | Open [#94](https://github.com/vachan18/aarvi-vision/issues/94) |
+| S5 | Presenting a printed photo or screen to be recognised as someone | Recognition | Identity requires a short-lived server proof: randomized one-use head-turn/smile challenge, 8–24-frame PAD sequence, face continuity, and PAD recheck on each recognition frame. Missing proof and failed liveness return no identity or history. Regression coverage: `tests/test_liveness_api.py`, `tests/test_liveness_service.py`. The optional client blink count is not trusted. | Partial: PAD thresholds and motion heuristics have not been evaluated on representative AARVI data; a matching prerecorded response may pass. AARVI announces names but does not open doors or grant access. |
 | T1 | Cross-site request makes an admin's browser change data | `/api/*` writes | Origin / `Sec-Fetch-Site` check on unsafe methods (#146); SameSite=Lax cookie | Mitigated |
 | T2 | An edited backup adds people, swaps photos or rolls back session revocations | Boundary 4 | Manifest HMAC keyed from the photo key, SHA-256 of every file, unsigned backups refused unless `allow_unsigned=true` and always in production; restore keeps the newer `auth_state` epoch (#116, #211) | Mitigated |
 | T3 | Path traversal from a ZIP (backup or batch) writes outside `data/faces` | Server disk | Zip-slip checks on every member; batch paths normalised (`_is_safe_zip_path`) | Mitigated |
-| T4 | A tampered model file matches the wrong people | Boundary 5 | `app/model_integrity.py` pins an OpenCV Zoo commit and each SHA-256; a mismatch fails the Docker build and stops a production start (#116, #211) | Mitigated |
+| T4 | A tampered model file matches the wrong person or classifies a spoof as live | Boundary 5 | `app/model_integrity.py` pins each model's immutable source and SHA-256; a mismatch fails the Docker build and stops a production start (#116, #211) | Mitigated |
+| T8 | A prerecorded sequence is replayed to satisfy a randomized challenge | Browser-to-edge frames | Server chooses a one-use action, expires challenge/proof, binds proof to client and stream, verifies action change, PAD and SFace continuity; sequence replay and spoof tests cover static/repeated frames | Partial: targeted but matching prerecorded responses remain possible; no AARVI replay acceptance rate has been measured |
 | T7 | Someone with disk or database access swaps encrypted photos or thumbnails between people | Photos, thumbnails | v3 format binds each ciphertext to its file name or history row in the GCM associated data, so a moved ciphertext fails to decrypt (#211) | Mitigated |
 | T5 | A malicious upload exploits the image decoder | Photos | Extension allow-list, Pillow `verify()`, JPEG/PNG/WEBP only, size and dimension limits, for single and batch uploads (#116); Dependabot and pip-audit keep Pillow and OpenCV current | Mitigated |
 | T6 | A malicious dependency or workflow change | Supply chain | Dependabot, `pip-audit`, `bandit` in CI; only a human merges to `main` | Partial: `main` has no required status checks yet ([#114](https://github.com/vachan18/aarvi-vision/issues/114)) |
@@ -134,6 +139,7 @@ Status values: **Mitigated**; **Partial** (some exposure remains, described in t
 | I15 | Google Fonts sees the IP of classic-UI viewers | Boundary 6 | The React app self-hosts fonts; the classic UI is being replaced (#138) | Accepted risk |
 | I17 | The master key is a plain environment variable: anyone who can read the service's environment or memory has it, and rotating it needs a redeploy | `ENCRYPTION_KEY` | Held only as a host secret (Render env group), never in the image, the repository or backups (I13, #206); `flask --app run keys status` verifies it; rotation: new key in `ENCRYPTION_KEY`, old one in `ENCRYPTION_KEY_PREVIOUS`, then `flask --app run photos reencrypt` | Accepted risk |
 | D1 | Flooding recognition or enrolment exhausts CPU | Recognition | Per-IP limits: `/recognize` 10/s, people 30/min; a bounded frame queue (`FRAME_QUEUE_MAX_SIZE`) drops the oldest frames | Partial: a full queue still accepts work instead of answering 503 ([#148](https://github.com/vachan18/aarvi-vision/issues/148)) |
+| D6 | Flooding multi-frame liveness verification exhausts CPU | Liveness endpoints | Rate-limited routes; 8–24 frames per request; image byte/pixel caps and 640 px resize; bounded verification work and model lock | Partial: each accepted frame runs CPU inference; per-process limits do not protect multiple instances or a distributed flood |
 | D2 | A backup ZIP bomb fills memory or disk | Backup import | 50 MB upload cap on the import and batch routes only, 10 MB everywhere else (#211); refused if it expands past `BACKUP_MAX_UNCOMPRESSED_BYTES` (512 MB) or has more than `BACKUP_MAX_ENTRIES` files (#116) | Mitigated |
 | D3 | Live-event streams hold every server thread | SSE | `SSE_MAX_SUBSCRIBERS` (2) and a 300 s stream lifetime (#84) | Mitigated |
 | D4 | Batch upload and unknown-face enrolment have no rate limit | Admin routes | Admin-only, 50 MB cap on batch archives | Accepted risk |

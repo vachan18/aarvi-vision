@@ -44,7 +44,7 @@ All recognition runs on the computer that hosts AARVI, on an ordinary CPU. No cl
 
 ## 1. Abstract
 
-The browser captures frames from a webcam and sends them to the AARVI server. The server finds every face with the **YuNet** detector. It turns each face into a 128-number **SFace** embedding and compares it with the registered people using cosine similarity. Each face is then reported as **recognised** (with a name), **uncertain** or **unknown**. On a live camera, a name is announced only after 2 of the last 3 frames agree, so one bad frame cannot announce the wrong person. The browser speaks the result and plays a different sound for a familiar person and for a stranger. It can also mention an estimated facial expression from a **MobileFaceNet** model.
+The browser captures frames from a webcam and sends them to the AARVI server. Before any identity is returned, the server issues a short-lived randomized voice challenge, checks the response sequence for head or expression movement, and runs a face anti-spoofing model on the frames. A still image cannot complete this camera challenge and never returns a name. For a live, verified face, AARVI uses the **YuNet** detector, compares a 128-number **SFace** embedding with registered people, and confirms a name only after 2 of the last 3 frames agree. The browser speaks the result and plays a different sound for a familiar person and for a stranger. It can also mention an estimated facial expression from **MobileFaceNet**.
 
 On the public LFW face benchmark, with 50 people registered using 4 photos each, **0.07% of strangers were named** as someone and **1.85% of photos of registered people were missed**. In an end-to-end test of the running app, 40 of 40 new photos of registered people were named correctly and none of 80 strangers was named.
 
@@ -65,7 +65,8 @@ A blind or low-vision person often cannot tell who has entered the room or who i
 7. Let a carer register people (with consent), manage them and delete them.
 8. Keep a recognition history with simple analytics.
 9. Make every screen usable by keyboard and screen reader.
-10. Measure accuracy and speed honestly and document the limitations.
+10. Require a live camera challenge and anti-spoof check before any identity result.
+11. Measure accuracy and speed honestly and document the limitations.
 
 ## 4. Key features
 
@@ -76,7 +77,7 @@ A blind or low-vision person often cannot tell who has entered the room or who i
 - Multi-frame confirmation in live mode (2 of the last 3 frames).
 - Spoken announcements such as *"Recognized Alice."*, *"Person not recognized."* or *"Detected 2 people: Recognized Alice, 1 person not recognized."*
 - Voice controls: mute, repeat, speed (0.8×–1.2×), repeat cooldown (4/6/10 s), and different sounds for known and unknown people.
-- Single scan ("Who's here?") or continuous mode ("Keep watching"); photo upload when there is no webcam.
+- Single scan ("Who's here?") or continuous mode ("Keep watching"). A photo upload may be viewed but cannot identify a person.
 - Estimated facial expression (6 classes), spoken only when it is stable over several frames.
 
 **People and history**
@@ -99,12 +100,14 @@ A blind or low-vision person often cannot tell who has entered the room or who i
 
 ```text
 ┌───────────────────────── Browser (React app) ─────────────────────────┐
-│ Camera ─► one frame every 1.2 s, or on "Who's here?"                  │
+│ Camera ─► randomized voice challenge + short frame sequence           │
+│            ─► one frame every 1.2 s after liveness passes              │
 │ Speech + sounds ◄── speaks only confirmed names                       │
 └──────────────┬─────────────────────────────────────▲──────────────────┘
-               │ POST /api/recognize (JPEG frame)    │ JSON result
+               │ /api/liveness/*, /api/recognize     │ JSON result
 ┌──────────────▼─────────────────────────────────────┴──────────────────┐
 │ Flask server                                                          │
+│  MiniFASNet PAD + motion/expression challenge gate                    │
 │  YuNet: find faces + 5 landmarks                                      │
 │   ├─► SFace: 128-d embedding ─► compare with every registered person  │
 │   │     ─► recognised / uncertain / unknown ─► confirm over frames    │
@@ -115,11 +118,14 @@ A blind or low-vision person often cannot tell who has entered the room or who i
      SQLite database + encrypted photos (data/)
 ```
 
-| Task | Model (OpenCV Zoo, ONNX) | Size |
+| Task | Model (ONNX) | Size |
 |---|---|---|
 | Face detection | YuNet `face_detection_yunet_2023mar` | 227 KB |
 | Face recognition | SFace `face_recognition_sface_2021dec` | 36.9 MB |
 | Expression | MobileFaceNet `facial_expression_recognition_mobilefacenet_2022july` (trained on RAF-DB) | 4.6 MB |
+| Face anti-spoofing | MiniFASNet V2 SE `face_antispoofing_minifasnet_v2se` | 1.82 MB |
+
+The anti-spoof model's upstream report is not an AARVI accuracy result. Replay resistance and false-accept/false-reject rates still need evaluation on consented camera and spoof sequences.
 
 **How a face is decided** (`app/services/match_policy.py`). The face is compared with every registered person. For each person, the score is the better of the cosine similarity to their closest photo and to the average of their photos. Then:
 
@@ -174,7 +180,7 @@ python -m pip install -r requirements-dev.txt
 python scripts/download_models.py
 ```
 
-`download_models.py` checks the three models in `models/` and downloads any that are missing.
+`download_models.py` checks the four models in `models/` and downloads any that are missing.
 
 Build the web interface once (and again after changing anything in `frontend/`):
 
@@ -280,10 +286,13 @@ With the threshold commonly used for SFace (0.363), 13.4% of strangers were name
 | Dim, dark, bright, low contrast, tilted up to 30°, blurred | All named correctly |
 | Face far away (smaller than 48 px) | Reported uncertain, not named |
 | Live camera | Name confirmed on the 2nd frame; a stranger never confirmed |
+| Still-image recognition | No identity without a server-verified live challenge |
 | Delete a person / withdraw consent | No longer recognised |
 | Restart the server | People, history and recognition kept |
 
-**Speed:** the full pipeline takes about 45–79 ms for a 1280×720 frame on a laptop CPU (15–20 frames per second). The app sends one frame every 1.2 s.
+The photo-match figures above measure the identity pipeline only; they do not measure PAD accuracy or replay resistance. The public recognition API now requires a liveness proof, so those offline results do not imply that a still-photo upload can identify anyone.
+
+**Speed:** the earlier identity-only pipeline took about 45–79 ms for a 1280×720 frame on a laptop CPU. End-to-end liveness challenge latency and throughput have not yet been measured.
 
 Method, full numbers and how to reproduce them: [docs/project-report.md](docs/project-report.md) §11 and [docs/testing-and-evaluation.md](docs/testing-and-evaluation.md).
 
@@ -300,7 +309,7 @@ Method, full numbers and how to reproduce them: [docs/project-report.md](docs/pr
 ├── frontend/             # React + TypeScript interface (Vite)
 │   ├── src/features/     # live-vision, people, activity, settings, home
 │   └── e2e/              # Playwright browser tests
-├── models/               # the three ONNX models
+├── models/               # detection, recognition, expression, and PAD ONNX models
 ├── scripts/              # model download, evaluation and benchmark scripts
 ├── tests/                # pytest suite
 ├── docs/                 # project report, architecture, testing, security
@@ -372,5 +381,6 @@ AARVI was developed for educational purposes as a college mini-project. No open-
 Third-party components keep their own licenses:
 
 - YuNet, SFace and MobileFaceNet expression models: [OpenCV Zoo](https://github.com/opencv/opencv_zoo), under their Apache 2.0 / BSD-style licenses.
+- MiniFASNet V2 SE anti-spoof model: [facenox/face-antispoof-onnx](https://github.com/facenox/face-antispoof-onnx), Apache-2.0; AARVI pins the v1.0.0 release asset by SHA-256.
 - MediaPipe Tasks Vision runtime and Face Landmarker model (optional blink detection): Apache 2.0 (see [app/static/vendor/mediapipe/LICENSE](app/static/vendor/mediapipe/LICENSE)).
 - Accuracy was measured on Labeled Faces in the Wild (Huang et al., UMass Amherst, 2007), used for local evaluation only and not redistributed.

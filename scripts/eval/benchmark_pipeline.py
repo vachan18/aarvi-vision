@@ -316,7 +316,11 @@ def bench_full_call(frame: np.ndarray, face_photo: bytes, runs: int, warmup: int
         app = create_app(BenchConfig)
         with app.app_context():
             def call() -> Dict[str, Any]:
-                return RecognitionService.recognize_faces(frame, stream_key=("bench", "stream"))
+                return RecognitionService.recognize_faces(
+                    frame,
+                    stream_key=("bench", "stream"),
+                    require_liveness=False,
+                )
 
             out["stranger"] = time_stage(call, runs, warmup)
             out["stranger"]["face_status"] = [f["status"] for f in call()["faces"]]

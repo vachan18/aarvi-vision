@@ -57,7 +57,7 @@ def test_replace_without_image_id_keeps_other_photos_embeddings(client, sample_f
         assert after[image_id] == before[image_id]
 
 
-def test_replace_with_image_id_replaces_only_that_photo(client, sample_face_bytes, app):
+def test_replace_with_image_id_replaces_only_that_photo(client, sample_face_bytes, app, verified_liveness):
     person_id = _create_three_photo_person(client, sample_face_bytes)
     before = _embedding_rows(app, person_id)
     target = sorted(before)[1]
@@ -75,7 +75,10 @@ def test_replace_with_image_id_replaces_only_that_photo(client, sample_face_byte
     # The person is still recognized after the replacement.
     rec = client.post(
         "/api/recognize",
-        data={"image": (io.BytesIO(sample_face_bytes), "probe.jpg")},
+        data={
+            "image": (io.BytesIO(sample_face_bytes), "probe.jpg"),
+            "stream_id": "replace-photo-01",
+        },
         content_type="multipart/form-data",
     ).get_json()
     assert rec["faces"][0]["status"] == "recognized"

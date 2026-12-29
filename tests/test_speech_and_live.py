@@ -71,9 +71,12 @@ def test_recognition_script_implements_speech_and_cooldown():
     assert "setInterval" in js
 
 
-def test_api_payload_readiness_for_voice_feedback(client, sample_face_bytes):
+def test_api_payload_readiness_for_voice_feedback(client, sample_face_bytes, verified_liveness):
     b64_img = f"data:image/jpeg;base64,{base64.b64encode(sample_face_bytes).decode('utf-8')}"
-    resp = client.post("/api/recognize", json={"image": b64_img})
+    resp = client.post(
+        "/api/recognize",
+        json={"image": b64_img, "stream_id": "speech-stream-01"},
+    )
     assert resp.status_code == 200
     data = resp.get_json()
 

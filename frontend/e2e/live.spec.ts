@@ -51,86 +51,94 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('recognises an enrolled person from the camera and says their name', async ({ page }) => {
+test('does not identify an enrolled person from a static camera image', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await ensureEnrolled(page);
   await startCamera(page);
 
+  const verify = page.waitForResponse((response) => response.url().endsWith('/api/liveness/verify'));
+  const recognizeRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/recognize')) recognizeRequests.push(request.url());
+  });
   await page.getByRole('button', { name: "Who's here?" }).click();
 
-  // The answer card names them in big type.
-  await expect(page.getByRole('region', { name: 'Answer' })).toContainText(PERSON, { timeout: 15_000 });
-  // Details and the voice panel are behind More.
-  await page.getByRole('button', { name: 'More' }).click();
-  const results = page.getByRole('region', { name: 'Recognition' });
-  await expect(results.getByText(new RegExp(`${PERSON} \\(\\d+%\\)`)).first()).toBeVisible({
-    timeout: 15_000,
-  });
-  await expect(results.getByText('Person matched')).toBeVisible();
-  // The voice panel shows what was announced, in the classic wording.
-  const voice = page.getByRole('region', { name: 'Voice feedback' });
-  await expect(voice.getByText(new RegExp(`^Recognized ${PERSON}`))).toBeVisible();
+  expect((await (await verify).json()).verified).toBe(false);
+  const answer = page.getByRole('region', { name: 'Answer' });
+  await expect(answer).toContainText('Live check not confirmed');
+  await expect(answer).not.toContainText(PERSON);
+  expect(recognizeRequests).toEqual([]);
 
   expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('continuous mode never has more than one recognition request in flight', async ({ page }) => {
+test('continuous mode keeps liveness requests serial and never recognizes a static feed', async ({
+  page,
+}) => {
   await ensureEnrolled(page);
   await startCamera(page);
 
   let inFlight = 0;
   let maxInFlight = 0;
   let sent = 0;
-  const isRecognize = (url: string) => url.endsWith('/api/recognize');
+  let recognizeSent = 0;
+  const streamIds = new Set<string>();
+  const isLivenessOrRecognize = (url: string) =>
+    /\/api\/liveness\/(challenge|verify)$/.test(url) || url.endsWith('/api/recognize');
   page.on('request', (r) => {
-    if (!isRecognize(r.url())) return;
+    if (!isLivenessOrRecognize(r.url())) return;
     sent++;
+    if (r.url().endsWith('/api/recognize')) recognizeSent++;
+    if (r.url().endsWith('/api/liveness/challenge')) {
+      const body = r.postDataJSON() as { stream_id?: string };
+      if (body.stream_id) streamIds.add(body.stream_id);
+    }
     inFlight++;
     maxInFlight = Math.max(maxInFlight, inFlight);
   });
   const done = (url: string) => {
-    if (isRecognize(url)) inFlight--;
+    if (isLivenessOrRecognize(url)) inFlight--;
   };
   page.on('requestfinished', (r) => done(r.url()));
   page.on('requestfailed', (r) => done(r.url()));
 
+  const verify = page.waitForResponse((response) => response.url().endsWith('/api/liveness/verify'));
   await page.getByRole('switch', { name: /Keep watching/ }).check();
   await expect(page.getByText('Keep watching is on').first()).toBeVisible();
-  await page.waitForTimeout(6000);
+  expect((await (await verify).json()).verified).toBe(false);
+  await expect(page.getByRole('region', { name: 'Answer' })).toContainText('Live check not confirmed');
   await page.getByRole('switch', { name: /Keep watching/ }).uncheck();
 
-  expect(sent).toBeGreaterThanOrEqual(3);
+  expect(sent).toBeGreaterThanOrEqual(2);
   expect(maxInFlight).toBe(1);
+  expect(recognizeSent).toBe(0);
+  expect(streamIds.size).toBe(1);
 });
 
-test('continuous mode confirms a name over frames before showing it (#92)', async ({ page }) => {
-  await ensureEnrolled(page);
-  await startCamera(page);
-
-  const streamIds = new Set<string>();
-  const states: string[] = [];
-  page.on('request', (r) => {
-    if (!r.url().endsWith('/api/recognize')) return;
-    const body = r.postDataJSON() as { stream_id?: string };
-    if (body.stream_id) streamIds.add(body.stream_id);
+test('classic Live Vision shows a rejected live check without a stale identity', async ({ page }) => {
+  const recognizeRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/recognize')) recognizeRequests.push(request.url());
   });
-  page.on('response', async (r) => {
-    if (!r.url().endsWith('/api/recognize') || r.status() !== 200) return;
-    const data = (await r.json()) as { faces?: { confirmation?: { state: string } }[] };
-    const state = data.faces?.[0]?.confirmation?.state;
-    if (state) states.push(state);
+  await page.goto('/live');
+  await page.locator('#start-camera').click();
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video');
+    return !!video && video.videoWidth > 0 && video.readyState >= 2;
+  });
+  await page.locator('#result-person').evaluate((element) => {
+    element.textContent = 'E2E Sample Person';
   });
 
-  await page.getByRole('switch', { name: /Keep watching/ }).check();
-  await expect(page.getByRole('region', { name: 'Answer' })).toContainText(PERSON, { timeout: 15_000 });
-  await page.getByRole('switch', { name: /Keep watching/ }).uncheck();
-
-  // One stream id for the session; the first frame is pending, a later one confirms.
-  expect(streamIds.size).toBe(1);
-  expect(states[0]).toBe('pending');
-  expect(states).toContain('confirmed');
+  const verify = page.waitForResponse((response) => response.url().endsWith('/api/liveness/verify'));
+  await page.locator('#live-recognition-toggle').check();
+  expect((await (await verify).json()).verified).toBe(false);
+  await expect(page.locator('#result-person')).toContainText('Live check not confirmed');
+  await expect(page.locator('#result-person')).not.toContainText('E2E Sample Person');
+  await expect(page.locator('#recognition-mode-badge')).toContainText('Live check not confirmed');
+  expect(recognizeRequests).toEqual([]);
 });
 
 test('stopping the camera releases it and clears the results', async ({ page }) => {
@@ -147,13 +155,13 @@ test('stopping the camera releases it and clears the results', async ({ page }) 
   await expect(page.getByRole('button', { name: "Who's here?" })).toBeDisabled();
 });
 
-test('keyboard: Space scans and M mutes when no control has focus', async ({ page }) => {
+test('keyboard: Space starts a live challenge and M mutes when no control has focus', async ({ page }) => {
   await ensureEnrolled(page);
   await startCamera(page);
   await page.locator('h1').focus();
-  const scan = page.waitForRequest((r) => r.url().endsWith('/api/recognize'));
+  const challenge = page.waitForRequest((r) => r.url().endsWith('/api/liveness/challenge'));
   await page.keyboard.press('Space');
-  await scan;
+  await challenge;
   await page.keyboard.press('m');
   await expect(page.getByRole('button', { name: 'Mute voice' })).toHaveAttribute('aria-pressed', 'true');
 });

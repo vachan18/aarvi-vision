@@ -62,10 +62,11 @@ describe('faceSchema confirmation (#92)', () => {
     ).toBe('uncertain');
   });
 
-  it('accepts responses from servers without confirmation', () => {
+  it('hides recognized identities when confirmation metadata is missing', () => {
     expect(parseFace({ ...baseFace, status: 'recognized', person_id: 3, name: 'Bob' })).toMatchObject({
-      status: 'recognized',
-      name: 'Bob',
+      status: 'confirming',
+      person_id: null,
+      name: null,
     });
   });
 });
