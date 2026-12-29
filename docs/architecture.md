@@ -16,6 +16,7 @@ graph TD
         Canvas[Annotation Overlay & Frame Extraction]
         Speech[Web Speech Synthesis Engine]
         AbortCtrl[AbortController & Stale Guards]
+        Challenge[Randomized spoken liveness challenge]
     end
 
     subgraph Flask Backend [Local Python / Flask Backend]
@@ -24,12 +25,14 @@ graph TD
         Sec[Security & CSP Middleware]
         DBService[Person & Image Database Service]
         RecService[Recognition Orchestrator]
+        LiveService[Bounded liveness verifier]
     end
 
     subgraph CV Pipeline [Local Computer Vision Pipeline]
         YuNet[OpenCV Zoo YuNet Face Detection]
         SFace[OpenCV Zoo SFace Feature Extraction]
         FER[OpenCV Zoo MobileFaceNet Expression Analysis]
+        PAD[MiniFASNet V2 SE Anti-Spoof Model]
     end
 
     subgraph Storage [Local Storage Layer]
@@ -39,11 +42,15 @@ graph TD
     end
 
     Cam -->|Live preview| UI
-    Canvas -->|POST base64 frame| Routes
-    Routes --> RecService
+    Cam --> Challenge
+    Challenge -->|8-24 transient camera frames| Routes
+    Routes --> LiveService --> PAD
+    LiveService -->|verified stream-bound proof| RecService
+    Canvas -->|POST /api/recognize frame| Routes
     RecService --> YuNet
     YuNet -->|Bounding box & 5 landmarks| SFace
     YuNet -->|Aligned 112x112 crop| FER
+    YuNet -->|Face crop and landmarks| LiveService
     SFace -->|128-d float32 embedding| DBService
     DBService -->|Cosine similarity match| SQLite
     RecService -->|Structured JSON Response| Routes
@@ -53,6 +60,7 @@ graph TD
     ONNXModels -.->|Local weights| YuNet
     ONNXModels -.->|Local weights| SFace
     ONNXModels -.->|Local weights| FER
+    ONNXModels -.->|Pinned PAD weights| PAD
     DBService -.->|Image files| DiskFaces
 ```
 
@@ -89,7 +97,7 @@ graph TD
   - Enforces `Cache-Control: no-store` on all dynamic routes and API responses.
 - **Routing Layer (`app/routes/`):**
   - `pages.py`: Server-rendered Jinja2 views for `/` (Dashboard), `/register` (Registration), and `/manage` (Profile Directory).
-  - `api.py`: JSON endpoints for `/api/health`, `/api/persons` CRUD, `/api/persons/<id>/image` (protected serving), and `/api/recognize`.
+  - `api.py`: JSON endpoints for `/api/liveness/challenge`, `/api/liveness/verify`, `/api/recognize`, and the other health/person routes.
 - **Live events (`/api/events`, `app/services/event_bus.py`):**
   - Each open stream holds one Gunicorn worker thread. Streams are capped (`SSE_MAX_SUBSCRIBERS`, default 2; extra connections get `503` + `Retry-After`) and end after `SSE_STREAM_MAX_SECONDS` (default 300) so threads are recycled. A closed tab is released at the next heartbeat (`SSE_HEARTBEAT_SECONDS`). See [ADR 0001](adr/0001-sse-concurrency-model.md).
 
@@ -112,6 +120,11 @@ Stage-by-stage flow, measured costs and ranked bottlenecks: [recognition-pipelin
   - Converts raw logits to calibrated probabilities via Softmax ($P(c) = \frac{e^{z_c}}{\sum_k e^{z_k}}$).
   - Handles uncertainty (flags `uncertain` if top probability $< 0.45$) and degraded images (< 24px flags `unusable`).
   - Operates completely independently from identity recognition.
+- **Liveness verifier (`app/services/liveness_service.py`):**
+  - Issues a cryptographically random, one-use action challenge bound to a client and stream. Challenges expire after 20 seconds; proofs expire after 8 seconds.
+  - Checks 8–24 bounded frames with YuNet, MiniFASNet PAD logits, SFace face continuity, and a server-selected head-turn or smile action. The verified face is bound to the short-lived proof; every identity frame is rechecked with PAD and SFace continuity.
+  - Challenge frames are not retained or logged. A proof keeps only one transient face embedding in process memory; still uploads, legacy WebSocket recognition calls without proof, and failed challenges return no identity.
+  - Client-side blink counting remains optional and is not trusted as server liveness evidence. Voice guidance asks for a blink as an auxiliary action.
 - **Recognition Orchestrator (`app/services/recognition_service.py`):**
   - Coordinates detection, gallery retrieval, identity matching, and expression analysis into a structured JSON payload with execution latency metrics.
   - The gallery (`PersonService.get_registered_identities_gallery`) holds only matchable identities: profiles whose `expires_at` has not passed, and only embeddings whose `model_signature` equals the active model's. Embeddings from another model are never compared; Diagnostics counts them and offers *Re-index now* ([H8] #82).
@@ -224,7 +237,7 @@ All endpoints are under `/api` and return JSON. When `API_KEY` is set, send it a
 **`POST /api/recognize`** takes `{"image": "<data URL>", "stream_id": "<optional>"}` (or multipart `image` and `stream_id`). `stream_id` is 8–64 of `A-Za-z0-9_-`, chosen by the client once per live session. Each face in the answer has:
 
 - `status`, `person_id`, `name`, `similarity`: **this frame's** decision (`recognized`, `uncertain` or `unknown`).
-- `confirmation`: `{state, person_id, name, frames_agreeing, frames_required}`, the **stable** identity. `state` is `confirmed`, `pending` (this face matched someone, not yet on enough frames) or `none`. Without `stream_id` a recognized face is confirmed from its one frame. Show, speak and log only confirmed names.
+- `confirmation`: `{state, person_id, name, frames_agreeing, frames_required}`, the **stable** identity. `state` is `confirmed`, `pending` (this face matched someone, not yet on enough frames) or `none`. A liveness proof is required before identity matching; without it (including still images) no name is returned. Show, speak and log only confirmed names.
 - `track_id` (live streams), and `expression.stable_label`: the expression held over recent frames, or `null`.
 
 The answer also carries `match_threshold`, the server's cutoff, so clients never hard-code it.

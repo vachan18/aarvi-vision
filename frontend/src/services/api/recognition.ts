@@ -4,7 +4,7 @@ import { apiRequest } from './client';
 
 /**
  * The stable identity of a face (#92). On a live stream a name is confirmed only after several
- * agreeing frames; a single image is confirmed from its one frame.
+ * agreeing frames, and only after the server verifies liveness. Still images have no identity.
  */
 const confirmationSchema = z.object({
   state: z.enum(['confirmed', 'pending', 'none']),
@@ -44,11 +44,16 @@ const rawFaceSchema = z.object({
 /**
  * A face as the UI shows it. "recognized" means the name is confirmed and safe to show and speak;
  * "confirming" means this frame matched someone but the name is not confirmed yet, so it is never
- * shown or spoken. A response without confirmation (older server) keeps its per-frame status.
+ * shown or spoken. A recognized response without confirmation metadata is treated as unconfirmed.
  */
 export const faceSchema = rawFaceSchema.transform((face) => {
   const confirmation = face.confirmation;
-  if (!confirmation) return { ...face, status: face.status as FaceStatus };
+  if (!confirmation) {
+    if (face.status === 'recognized') {
+      return { ...face, status: 'confirming' as FaceStatus, person_id: null, name: null };
+    }
+    return { ...face, status: face.status as FaceStatus };
+  }
   if (confirmation.state === 'confirmed') {
     return {
       ...face,
@@ -69,6 +74,7 @@ const recognitionOkSchema = z.object({
   status: z.literal('ok'),
   faces_count: z.number().int(),
   faces: z.array(faceSchema),
+  liveness: z.object({ status: z.enum(['required', 'rejected', 'verified']) }).optional(),
   /** The server's similarity cutoff for a match (RECOGNITION_COSINE_THRESHOLD). */
   match_threshold: z.number().optional(),
   processing_time_ms: z.number(),
@@ -85,6 +91,21 @@ export const recognitionResponseSchema = z.discriminatedUnion('status', [
   recognitionDroppedSchema,
 ]);
 export type RecognitionResponse = z.infer<typeof recognitionResponseSchema>;
+
+const livenessChallengeSchema = z.object({
+  status: z.literal('ok'),
+  challenge_id: z.string(),
+  action: z.enum(['turn_head', 'smile']),
+  prompt: z.string(),
+  expires_in_seconds: z.number().int(),
+});
+
+const livenessVerificationSchema = z.object({
+  status: z.literal('ok'),
+  verified: z.boolean(),
+  expires_in_seconds: z.number().int().optional(),
+  message: z.string().optional(),
+});
 
 export const suggestionSchema = z.object({
   cluster_id: z.string(),
@@ -119,6 +140,22 @@ export const recognitionApi = {
       method: 'POST',
       body: streamId ? { image, stream_id: streamId } : { image },
       schema: recognitionResponseSchema,
+      ...(signal && { signal }),
+    }),
+
+  startLiveness: (streamId: string, signal?: AbortSignal) =>
+    apiRequest('/api/liveness/challenge', {
+      method: 'POST',
+      body: { stream_id: streamId },
+      schema: livenessChallengeSchema,
+      ...(signal && { signal }),
+    }),
+
+  verifyLiveness: (streamId: string, challengeId: string, frames: string[], signal?: AbortSignal) =>
+    apiRequest('/api/liveness/verify', {
+      method: 'POST',
+      body: { stream_id: streamId, challenge_id: challengeId, frames },
+      schema: livenessVerificationSchema,
       ...(signal && { signal }),
     }),
 

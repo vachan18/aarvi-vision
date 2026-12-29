@@ -1,0 +1,114 @@
+import base64
+import io
+
+from app.db import get_db
+from app.services.liveness_service import LivenessModelNotLoadedError
+
+
+def _register_person(client, image_bytes):
+    response = client.post(
+        "/api/persons",
+        data={
+            "name": "Ada Lovelace",
+            "consent": "true",
+            "image": (io.BytesIO(image_bytes), "ada.jpg"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 201
+    return response.get_json()["person"]["id"]
+
+
+def test_registered_person_photo_never_returns_a_name_or_creates_history(
+    client, app, sample_face_bytes
+):
+    person_id = _register_person(client, sample_face_bytes)
+    encoded = base64.b64encode(sample_face_bytes).decode("ascii")
+
+    response = client.post(
+        "/api/recognize",
+        json={"image": f"data:image/jpeg;base64,{encoded}"},
+    )
+
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result["liveness"]["status"] == "required"
+    assert result["faces_count"] == 0
+    assert result["faces"] == []
+    with app.app_context():
+        assert get_db().execute(
+            "SELECT COUNT(*) FROM recognition_logs WHERE person_id = ?", (person_id,)
+        ).fetchone()[0] == 0
+
+
+def test_repeated_still_frames_cannot_complete_a_live_challenge(
+    client, sample_face_bytes
+):
+    stream_id = "photo-replay-test-01"
+    encoded = f"data:image/jpeg;base64,{base64.b64encode(sample_face_bytes).decode('ascii')}"
+    challenge_response = client.post(
+        "/api/liveness/challenge",
+        json={"stream_id": stream_id},
+    )
+    assert challenge_response.status_code == 200
+    challenge = challenge_response.get_json()
+
+    verify_response = client.post(
+        "/api/liveness/verify",
+        json={
+            "stream_id": stream_id,
+            "challenge_id": challenge["challenge_id"],
+            "frames": [encoded] * 8,
+        },
+    )
+    assert verify_response.status_code == 200
+    assert verify_response.get_json()["verified"] is False
+
+    recognize_response = client.post(
+        "/api/recognize",
+        json={"image": encoded, "stream_id": stream_id},
+    )
+    result = recognize_response.get_json()
+    assert result["liveness"]["status"] == "required"
+    assert result["faces"] == []
+
+
+def test_liveness_verification_rejects_malformed_or_unbounded_sequences(client):
+    response = client.post(
+        "/api/liveness/verify",
+        json={
+            "stream_id": "valid-stream-001",
+            "challenge_id": "a" * 32,
+            "frames": ["not-enough-frames"],
+        },
+    )
+    assert response.status_code == 400
+    assert "8-24 frames" in response.get_json()["error"]["message"]
+
+
+def test_recognition_does_not_expose_liveness_model_path(
+    client, sample_face_bytes, monkeypatch
+):
+    def fail_recognition(*args, **kwargs):
+        raise LivenessModelNotLoadedError(
+            "Face anti-spoof model not found at '/internal/models/private.onnx'."
+        )
+
+    monkeypatch.setattr(
+        "app.routes.api.RecognitionService.recognize_faces", fail_recognition
+    )
+    encoded = base64.b64encode(sample_face_bytes).decode("ascii")
+
+    response = client.post(
+        "/api/recognize",
+        json={
+            "image": f"data:image/jpeg;base64,{encoded}",
+            "stream_id": "private-path-test-01",
+        },
+    )
+
+    assert response.status_code == 503
+    assert response.get_json()["error"]["message"] == (
+        "Live identity checks are temporarily unavailable."
+    )
+    assert "private.onnx" not in response.get_data(as_text=True)

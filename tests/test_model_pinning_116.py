@@ -1,4 +1,4 @@
-"""ONNX models are pinned to an OpenCV Zoo commit and a SHA-256 ([N1] #116)."""
+"""ONNX models are pinned to immutable upstream revisions and SHA-256 digests ([N1] #116)."""
 import os
 
 import pytest
@@ -10,9 +10,21 @@ REPO_MODELS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 
 def test_urls_are_pinned_to_a_commit_not_a_branch():
     for url, digest in dm.MODELS.values():
-        assert f"/raw/{dm.OPENCV_ZOO_COMMIT}/" in url
+        assert (
+            f"/raw/{dm.OPENCV_ZOO_COMMIT}/" in url
+            or "/releases/download/v1.0.0/" in url
+        )
         assert "/raw/main/" not in url
         assert len(digest) == 64
+
+
+def test_pad_model_uses_the_verified_versioned_release():
+    url, digest = dm.MODELS["face_antispoofing_minifasnet_v2se.onnx"]
+    assert url == (
+        "https://github.com/facenox/face-antispoof-onnx/releases/download/"
+        "v1.0.0/best_model.onnx"
+    )
+    assert digest == "af2381b88f38769222ed93379e12444e2a50814575de1c46170de570c55a42b6"
 
 
 @pytest.mark.parametrize("filename", sorted(dm.MODELS))

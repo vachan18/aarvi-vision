@@ -60,6 +60,9 @@ const CAMERA_STATUS_TEXT = {
   error: 'Camera needs attention',
 } as const;
 
+/** 16 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it. */
+const LIVENESS_FRAME_INTERVAL_MS = 400;
+
 export function LiveVisionPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -82,6 +85,7 @@ export function LiveVisionPage() {
   const voice = getVoiceService();
   const [result, setResult] = useState<RecognitionResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [livenessStatus, setLivenessStatus] = useState<'checking' | 'rejected' | null>(null);
   const [autoSnapshot, setAutoSnapshot] = useState(() => readStorage(AUTO_SNAPSHOT_KEY) === 'true');
   const [blinkEnabled, setBlinkEnabled] = useState(false);
   const cameraOn = camera.status === 'on';
@@ -119,6 +123,18 @@ export function LiveVisionPage() {
     (outcome: ScanOutcome) => {
       const { result: data, frame } = outcome;
       setResult(data);
+      setLivenessStatus(null);
+      if (data.liveness && data.liveness.status !== 'verified') {
+        const message =
+          data.liveness.status === 'required'
+            ? 'AARVI cannot identify a person from a still image. Turn on the camera and follow the spoken live check.'
+            : 'AARVI could not confirm a live person. Please move away from photos or screens and follow the spoken direction.';
+        setNotice(message);
+        announcementState.current = INITIAL_ANNOUNCEMENT_STATE;
+        clearOverlay(overlayRef.current);
+        voice.announce(message, 'urgent');
+        return;
+      }
       setNotice(null);
       if (overlayRef.current) {
         drawDetections(
@@ -170,8 +186,62 @@ export function LiveVisionPage() {
     return captureVideoFrame(video, captureCanvas.current);
   }, [camera.status]);
 
+  const captureLivenessFrames = useCallback(
+    async (signal: AbortSignal): Promise<string[]> => {
+      const video = videoRef.current;
+      if (!video || camera.status !== 'on') throw new Error('The camera is not ready for a live check.');
+      const frames: string[] = [];
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 900));
+      for (let index = 0; index < 16; index++) {
+        if (signal.aborted) return [];
+        const frame = captureVideoFrame(
+          video,
+          (captureCanvas.current ??= document.createElement('canvas')),
+          640,
+          0.65,
+        );
+        if (!frame) throw new Error('The camera did not provide enough frames for the live check.');
+        frames.push(frame.dataUrl);
+        await new Promise<void>((resolve) => window.setTimeout(resolve, LIVENESS_FRAME_INTERVAL_MS));
+      }
+      return frames;
+    },
+    [camera.status],
+  );
+
+  const onLivenessPrompt = useCallback(
+    (prompt: string) => {
+      voice.announce(`Blink once. ${prompt}`, 'urgent');
+      setNotice('Follow the spoken direction to confirm a live person.');
+    },
+    [voice],
+  );
+
+  const onLivenessStatus = useCallback(
+    (status: 'checking' | 'verified' | 'rejected') => {
+      if (status === 'checking') {
+        setResult(null);
+        setLivenessStatus('checking');
+        setNotice('Checking the live camera response…');
+      } else if (status === 'verified') {
+        setLivenessStatus(null);
+        setNotice(null);
+      } else {
+        setLivenessStatus('rejected');
+        const message =
+          'AARVI could not confirm a live person. Please move away from photos or screens and try the spoken direction again.';
+        setNotice(message);
+        voice.announce(message, 'urgent');
+      }
+    },
+    [voice],
+  );
+
   const loop = useRecognitionLoop({
     captureFrame,
+    captureLivenessFrames,
+    onLivenessPrompt,
+    onLivenessStatus,
     onResult,
     onError: setNotice,
   });
@@ -181,6 +251,8 @@ export function LiveVisionPage() {
     resetSession.current = () => {
       loop.stop();
       setResult(null);
+      setLivenessStatus(null);
+      setNotice(null);
       boxes.current.clear();
       clearOverlay(overlayRef.current);
       announcementState.current = INITIAL_ANNOUNCEMENT_STATE;
@@ -206,6 +278,7 @@ export function LiveVisionPage() {
     if (!file) return;
     try {
       const frame = await loadImageFile(file);
+      setLivenessStatus(null);
       clearOverlay(overlayRef.current);
       await loop.scanFrame(frame);
     } catch (error) {
@@ -446,6 +519,7 @@ export function LiveVisionPage() {
             result={result}
             cameraOn={cameraOn}
             scanning={loop.scanState === 'scanning'}
+            livenessStatus={livenessStatus}
             imageFor={imageFor}
             onRepeat={() => {
               voice.repeat();

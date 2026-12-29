@@ -124,7 +124,7 @@ def test_multi_photo_atomic_rollback_on_detection_failure(client, sample_face_by
     assert current_files == initial_files
 
 
-def test_multi_embedding_gallery_and_recognition(client, sample_face_bytes, app):
+def test_multi_embedding_gallery_and_recognition(client, sample_face_bytes, app, verified_liveness):
     """Multi-photo identity produces a normalized centroid and matches against live recognition."""
     # 1. Register with 3 photos
     resp = client.post(
@@ -160,7 +160,10 @@ def test_multi_embedding_gallery_and_recognition(client, sample_face_bytes, app)
     # 3. Call recognition API and verify identity is matched
     rec_resp = client.post(
         "/api/recognize",
-        data={"image": (io.BytesIO(sample_face_bytes), "query.jpg")},
+        data={
+            "image": (io.BytesIO(sample_face_bytes), "query.jpg"),
+            "stream_id": "multi-photo-01",
+        },
         content_type="multipart/form-data",
     )
     assert rec_resp.status_code == 200

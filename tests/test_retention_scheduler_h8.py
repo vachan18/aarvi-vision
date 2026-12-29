@@ -36,7 +36,10 @@ def _register(client, name, sample_face_bytes, **fields):
 def _recognize(client, sample_face_bytes):
     resp = client.post(
         "/api/recognize",
-        data={"image": (io.BytesIO(sample_face_bytes), "probe.jpg")},
+        data={
+            "image": (io.BytesIO(sample_face_bytes), "probe.jpg"),
+            "stream_id": "retention-stream-01",
+        },
         content_type="multipart/form-data",
     )
     assert resp.status_code == 200
@@ -64,7 +67,7 @@ def _iso(moment):
 # Matching: expired guests and stale signatures
 # ---------------------------------------------------------------------------
 
-def test_expired_guest_is_never_recognized(client, app, sample_face_bytes):
+def test_expired_guest_is_never_recognized(client, app, sample_face_bytes, verified_liveness):
     pid = _register(client, "Expired Guest", sample_face_bytes, is_guest="true")
     past = datetime.now(timezone.utc) - timedelta(minutes=5)
     _set_expires_at(app, pid, _iso(past))
@@ -75,7 +78,7 @@ def test_expired_guest_is_never_recognized(client, app, sample_face_bytes):
     assert face["name"] != "Expired Guest"
 
 
-def test_unexpired_guest_is_still_recognized(client, app, sample_face_bytes):
+def test_unexpired_guest_is_still_recognized(client, app, sample_face_bytes, verified_liveness):
     _register(client, "Current Guest", sample_face_bytes, is_guest="true", expires_in_days="5")
 
     face = _recognize(client, sample_face_bytes)
@@ -83,7 +86,9 @@ def test_unexpired_guest_is_still_recognized(client, app, sample_face_bytes):
     assert face["name"] == "Current Guest"
 
 
-def test_stale_signature_embeddings_are_excluded_until_reindexed(client, app, sample_face_bytes):
+def test_stale_signature_embeddings_are_excluded_until_reindexed(
+    client, app, sample_face_bytes, verified_liveness
+):
     _register(client, "Legacy Person", sample_face_bytes)
     with app.app_context():
         db = get_db()

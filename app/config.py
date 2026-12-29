@@ -105,7 +105,7 @@ class Config:
     # Built React app (frontend/, `npm run build`), served at /app/* ([O1] #140).
     FRONTEND_DIST_DIR = os.environ.get("FRONTEND_DIST_DIR") or os.path.join(_BASE_DIR, "frontend", "dist")
 
-    # Local AI Model Configuration (OpenCV Zoo YuNet, SFace, and FER MobileFaceNet)
+    # Local AI models: OpenCV Zoo YuNet, SFace, FER MobileFaceNet, and MiniFASNet PAD.
     MODELS_DIR = os.environ.get("MODELS_DIR") or os.path.join(_BASE_DIR, "models")
     YUNET_MODEL_PATH = os.environ.get("YUNET_MODEL_PATH") or os.path.join(
         MODELS_DIR, "face_detection_yunet_2023mar.onnx"
@@ -115,6 +115,9 @@ class Config:
     )
     FER_MODEL_PATH = os.environ.get("FER_MODEL_PATH") or os.path.join(
         MODELS_DIR, "facial_expression_recognition_mobilefacenet_2022july.onnx"
+    )
+    PAD_MODEL_PATH = os.environ.get("PAD_MODEL_PATH") or os.path.join(
+        MODELS_DIR, "face_antispoofing_minifasnet_v2se.onnx"
     )
 
     # Detection, Recognition, and Expression Thresholds

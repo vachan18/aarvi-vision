@@ -64,3 +64,19 @@ not a blink-specific or anti-spoof model. The blink thresholds and minimum
 sampling interval are heuristics and must be evaluated on representative webcam
 video before treating counts as authoritative. This feature does not establish
 that a face is live and must not be used as an anti-spoofing decision.
+
+## Live identity checks
+
+Before returning any name, the server now issues a randomized spoken challenge
+and verifies a short camera sequence with YuNet landmarks, facial-expression
+change, SFace face continuity, and the pinned MiniFASNet PAD model. Voice
+guidance also asks the person to blink once. The optional browser blink count
+is not sent to Flask and is not trusted as proof; the server does not claim to
+verify eyelid closure. Still-image uploads, expired proofs and failed checks
+return no identity and do not create recognition history or unknown-face
+suggestions.
+
+The PAD model and the motion heuristics have not yet been evaluated on a
+representative, consented AARVI live/spoof dataset. A matching prerecorded
+challenge sequence may still succeed; do not treat this as a certified
+biometric authentication system.

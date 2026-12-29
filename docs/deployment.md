@@ -13,7 +13,7 @@ One image, built from the [`Dockerfile`](../Dockerfile), runs everywhere:
 | Frontend | The React app is built in a Node stage and served by Flask at `/app/`. `/` redirects there. |
 | Server | Gunicorn with [`gunicorn.conf.py`](../gunicorn.conf.py): 1 worker, `GUNICORN_THREADS` threads (4), 120 s request timeout. One worker on purpose: rate limits, login lockouts and the recognition gallery live in process memory, and SQLite has one writer. |
 | User | A non-root `appuser`. The code is owned by root and read-only; only `/app/data` is writable. |
-| Models | The three ONNX models are committed in `models/`. The build runs `scripts/download_models.py --verify-only`, which fails the build if any file does not match its pinned SHA-256. |
+| Models | The four ONNX models are committed in `models/`. The build runs `scripts/download_models.py --verify-only`, which fails the build if any file does not match its pinned SHA-256. |
 | Start | Exec form (`CMD ["gunicorn", ...]`), so Gunicorn is PID 1 and receives `SIGTERM` directly. |
 
 ## Required settings
@@ -66,11 +66,11 @@ The image has a `HEALTHCHECK` that calls `/api/health/ready` every 30 s; `docker
 | Endpoint | Auth | Answers |
 |---|---|---|
 | `GET /api/health` | none | Liveness: the process is up. Name and version. |
-| `GET /api/health/ready` | none | `200 {"status": "ready"}` when the database opens, `DATA_DIR` is writable and the face models load; otherwise `503 {"status": "not_ready"}`. It never says which check failed: read the logs. |
+| `GET /api/health/ready` | none | `200 {"status": "ready"}` when the database opens, `DATA_DIR` is writable and the face detection, recognition and PAD models load; otherwise `503 {"status": "not_ready"}`. It never says which check failed: read the logs. |
 
 ## Model integrity
 
-`app/model_integrity.py` holds the pinned OpenCV Zoo commit and the SHA-256 of each model.
+`app/model_integrity.py` holds the immutable upstream revision and SHA-256 of each model. MiniFASNet is pinned to the upstream v1.0.0 release asset.
 
 - **Build:** `scripts/download_models.py --verify-only` (Docker) fails on a mismatch; `--strict` (CI) also fails when a download fails.
 - **Start:** in production, a model whose hash does not match stops the app with an error naming the file. A missing model is logged, and readiness stays `503` until it is fixed.

@@ -1,6 +1,6 @@
-"""Ensure local ONNX model weights exist for face detection, recognition, and expressions.
+"""Ensure local ONNX model weights exist for detection, recognition, expression, and PAD.
 
-Every model is pinned to an OpenCV Zoo commit and a SHA-256 ([N1] #116). A file
+Every model is pinned to an immutable upstream revision and a SHA-256 ([N1] #116). A file
 whose hash does not match, already on disk or freshly downloaded, is never used:
 an existing one is replaced, and a bad download stops the build (exit code 1),
 because a swapped model could silently match the wrong people.
@@ -59,7 +59,7 @@ def ensure_models(models_dir: str = None, download=_download, strict: bool = Fal
                 continue
             print(f"[REPLACING] {filename} does not match its pinned SHA-256", file=sys.stderr)
 
-        print(f"[DOWNLOADING] {filename} from OpenCV Zoo @ {OPENCV_ZOO_COMMIT[:7]}...")
+        print(f"[DOWNLOADING] {filename} from its pinned source...")
         partial = target_path + ".part"
         try:
             download(url, partial)

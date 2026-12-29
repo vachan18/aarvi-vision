@@ -16,8 +16,8 @@ const EXPRESSION_WORDS: Record<string, string> = {
 
 /**
  * The expression to speak. On a live stream the server sends `stable_label`, the expression held
- * over recent frames, or null while it flickers; older servers and single images fall back to
- * this frame's classified label.
+ * over recent frames, or null while it flickers; older servers fall back to this frame's classified
+ * label.
  */
 export function describeExpression(face: Pick<Face, 'expression'>): string | null {
   const expression = face.expression;

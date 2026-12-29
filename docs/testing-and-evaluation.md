@@ -205,7 +205,7 @@ There is no labelled, consented set of webcam faces yet, so the RAF-DB figure ab
 | **A11Y-02** | Screen-reader live status updates | `aria-live="polite"` on `#recognition-announcement` and `#faces-detail-container` | **Passed:** Non-intrusive announcements rendered without interrupting ongoing speech. |
 | **A11Y-03** | Color contrast ratio | WCAG AA / AAA evaluation on background vs text | **Passed:** Dark slate on off-white body satisfies $\ge 4.5:1$ contrast ratio. |
 | **A11Y-04** | Camera permission denial handling | Simulate `NotAllowedError` | **Passed:** Clear banner displays instruction to enable camera in browser settings. |
-| **A11Y-05** | Fallback without webcam | Use "Test photo upload" | **Passed:** File upload allows complete offline evaluation without physical webcam. |
+| **A11Y-05** | Still-image fallback and live challenge | Verify photo uploads cannot return a name; complete randomized challenge using camera and keyboard | **Not re-run:** still-image identity is now denied by the server; keyboard-only challenge accessibility requires a manual browser audit. |
 | **A11Y-06** | Audio speech controls | Mute, repeat, rate selection (0.8x - 1.2x), and cooldown | **Passed:** Instant muting stops speech synthesis; repeat re-announces previous message. |
 
 ---

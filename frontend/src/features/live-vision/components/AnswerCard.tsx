@@ -14,6 +14,7 @@ interface AnswerCardProps {
   result: RecognitionResult | null;
   cameraOn: boolean;
   scanning: boolean;
+  livenessStatus: 'checking' | 'rejected' | null;
   /** Photo for a recognised person, from the people list. */
   imageFor: (personId: number) => string | null;
   onRepeat: () => void;
@@ -80,7 +81,14 @@ function Plain({ face, title, detail }: { face: React.ReactNode; title: string; 
  * The one answer to "who's here?" in big type (#192). Known people are shown in their signature
  * colour; someone new is a dashed outline and "not sure" a hatched disc, so shape carries meaning too.
  */
-export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: AnswerCardProps) {
+export function AnswerCard({
+  result,
+  cameraOn,
+  scanning,
+  livenessStatus,
+  imageFor,
+  onRepeat,
+}: AnswerCardProps) {
   const faces = result?.faces ?? [];
   const known = faces.filter((f) => f.status === 'recognized' && f.person_id !== null);
   const unknown = faces.filter((f) => f.status === 'unknown').length;
@@ -89,7 +97,37 @@ export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: A
   const first = known[0];
 
   let body: React.ReactNode;
-  if (!result) {
+  if (livenessStatus === 'checking') {
+    body = (
+      <Plain
+        face={
+          <span
+            aria-hidden="true"
+            className="grid size-20 place-items-center rounded-full bg-sunken text-text-3"
+          >
+            <QuestionIcon className="size-9" />
+          </span>
+        }
+        title="Checking live response…"
+        detail="Follow the spoken direction to confirm a live person."
+      />
+    );
+  } else if (livenessStatus === 'rejected') {
+    body = (
+      <Plain
+        face={
+          <span
+            aria-hidden="true"
+            className="grid size-20 place-items-center rounded-full bg-sunken text-text-3"
+          >
+            <QuestionIcon className="size-9" />
+          </span>
+        }
+        title="Live check not confirmed"
+        detail="Follow the spoken direction and try the live check again."
+      />
+    );
+  } else if (!result) {
     body = (
       <Plain
         face={
@@ -102,6 +140,26 @@ export function AnswerCard({ result, cameraOn, scanning, imageFor, onRepeat }: A
         }
         title={scanning ? 'Looking…' : 'Ready'}
         detail={cameraOn ? 'Press Who’s here? to check.' : 'Start the camera, then press Who’s here?'}
+      />
+    );
+  } else if (result.liveness && result.liveness.status !== 'verified') {
+    const required = result.liveness.status === 'required';
+    body = (
+      <Plain
+        face={
+          <span
+            aria-hidden="true"
+            className="grid size-20 place-items-center rounded-full bg-sunken text-text-3"
+          >
+            <QuestionIcon className="size-9" />
+          </span>
+        }
+        title={required ? 'Live check needed' : 'Live check not confirmed'}
+        detail={
+          required
+            ? 'Turn on the camera and follow the spoken live check.'
+            : 'Follow the spoken direction and try the live check again.'
+        }
       />
     );
   } else if (first) {

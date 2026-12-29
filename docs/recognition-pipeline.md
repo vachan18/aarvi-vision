@@ -8,7 +8,10 @@ Accuracy (FAR, FRR, thresholds) is covered in [testing-and-evaluation.md](testin
 
 ```mermaid
 flowchart LR
-    Cam[Camera 1280x720<br/>useCamera.ts] -->|JPEG q0.85 data URL<br/>every 1.2 s, one in flight| API[POST /api/recognize<br/>api.py]
+    Cam[Camera 1280x720<br/>useCamera.ts] -->|randomized action + 8-24 frames| Challenge[POST /api/liveness/*]
+    Challenge --> Gate[YuNet + MiniFASNet PAD<br/>motion + SFace continuity]
+    Gate -->|proof bound to stream, expires in 8 s| API[POST /api/recognize<br/>api.py]
+    Cam -->|JPEG q0.85 frame<br/>every 1.2 s, one in flight| API
     API -->|rate limit, size check,<br/>base64 + imdecode| Q[Frame queue<br/>frame_queue.py]
     Q --> Det[YuNet detect<br/>face_detector.py]
     Det -->|box + 5 landmarks| Emb[SFace alignCrop + feature<br/>face_recognizer.py]
@@ -20,21 +23,24 @@ flowchart LR
     Trk -->|JSON| Say[Announce<br/>announcement.ts]
 ```
 
+Still-image uploads, missing proofs, expired proofs and failed current-frame PAD checks return no identity. The browser's optional blink counter is local-only; the server does not accept its count as proof.
+
 | # | Stage | Code | What it does |
 |---|---|---|---|
-| 1 | Capture | `frontend/src/hooks/useCamera.ts`, `features/live-vision/frames.ts`, `useRecognitionLoop.ts` | Asks the camera for 1280×720 (`ideal`). Sends the full video frame as a JPEG data URL (quality 0.85). Sends one request at a time, at most every 1200 ms. Backs off on 429/503 (up to 10 s) and pauses while the tab is hidden. |
-| 2 | Admission | `app/routes/api.py` `recognize`, `app/services/rate_limiter.py`, `app/services/frame_queue.py` | Rate limit: 10 frames/s per IP. Size cap: `MAX_IMAGE_SIZE_BYTES`. Decodes the base64 with `cv2.imdecode`. The queue has 2 workers. A newer frame from the same client replaces one that has not started; more than 16 waiting frames gives 503 with `Retry-After`. Gunicorn: 1 worker, 4 threads. |
-| 3 | Detection | `FaceDetector.detect_faces` | `cv2.FaceDetectorYN` (YuNet 2023mar) runs on the **full frame resolution** (`setInputSize((w, h))`), with score ≥ 0.6 and NMS 0.3. It returns each face's box, score and 5 landmarks. |
-| 4 | Embedding | `FaceRecognizer.extract_feature` | `alignCrop` warps the face to 112×112 from the 5 landmarks. SFace (2021dec, fp32) then turns it into a 128-d float32 vector, checked for shape and NaN/Inf. |
-| 5 | Expression | `ExpressionClassifier.classify_face` | A MobileFaceNet expression model runs on every face in every frame. It is independent of identity. |
-| 6 | Gallery | `identity_gallery.get_gallery`, `GallerySnapshot.match` | A cached matrix snapshot of unit exemplars plus per-person centroids. A frame reads only the `gallery_state` token; the snapshot is rebuilt, with the embeddings decrypted, only when that token, the model or the next expiry changes. One matrix product scores every face against every exemplar. A person's score is the higher of their nearest exemplar and their centroid; the runner-up is the next person. |
-| 7 | Decision | `match_policy.classify` | **Recognized** needs similarity ≥ 0.51 and a lead of ≥ 0.05 over the runner-up. **Uncertain** covers 0.40–0.51, or a look-alike tie. Anything lower is **unknown**. The harness in `recognition_eval.py` calls the same function. |
-| 8 | Unknown faces | `unknown_face_service.py` | Unknown and uncertain faces are JPEG-encoded and clustered so they can be enrolled later. |
-| 9 | Confirmation | `FaceTracker.update`, `vote` | With a `stream_id`, faces are associated across frames by IoU ≥ 0.3 and cosine ≥ 0.35. A name is confirmed after it wins 2 of the last 3 frames; tracks expire after 5 s. Only confirmed names are shown, spoken or logged. |
-| 10 | History | `recognition_log_service.py` | Debounced per person (60 s). Thumbnails are encrypted with AES-256-GCM. Unknown and uncertain faces are logged as `person_id = NULL`. |
-| 11 | Speech | `features/live-vision/announcement.ts` | A new person is spoken at once. A changed message waits 3 s; the same message repeats only after the user's cooldown. |
+| 0 | Liveness challenge | `app/routes/api.py`, `app/services/liveness_service.py` | Server selects a one-use `turn_head` or `smile` prompt (20 s expiry). The browser sends 8–24 images; input size and pixels are bounded, and frames are processed transiently. YuNet enforces one face per challenge frame, MiniFASNet scores PAD on every frame, SFace checks continuity, and server-side landmarks/expression scores must show the selected action. A successful proof is bound to client+stream for 8 s. |
+| 1 | Capture | `frontend/src/hooks/useCamera.ts`, `features/live-vision/frames.ts`, `useRecognitionLoop.ts` | Asks the camera for 1280×720 (`ideal`). After a challenge, sends JPEG frames (quality 0.85) one at a time, at most every 1200 ms. Backs off on 429/503 and pauses while the tab is hidden. |
+| 2 | Admission | `app/routes/api.py` `recognize`, `app/services/rate_limiter.py`, `app/services/frame_queue.py` | Rate and request-size limits apply to challenge, verification and recognition. Recognition frames use the bounded queue; a full queue returns 503 with `Retry-After`. Gunicorn: 1 worker, 4 threads. |
+| 3 | Live proof | `LivenessService.verify_frame` | Requires an unexpired proof, matches the face to the challenge embedding, and re-runs MiniFASNet on the current identity frame. If PAD or continuity fails, the proof is invalidated and no matching, logging or unknown-face clustering occurs. |
+| 4 | Detection | `FaceDetector.detect_faces` | `cv2.FaceDetectorYN` (YuNet 2023mar) runs on a capped copy and returns the face box, score and 5 landmarks. |
+| 5 | Embedding | `FaceRecognizer.extract_feature` | `alignCrop` warps the face to 112×112 from the 5 landmarks. SFace (2021dec, fp32) then turns it into a 128-d float32 vector, checked for shape and NaN/Inf. |
+| 6 | Expression | `ExpressionClassifier.classify_face` | A MobileFaceNet expression model runs on the verified face. |
+| 7 | Gallery | `identity_gallery.get_gallery`, `GallerySnapshot.match` | A cached matrix snapshot of unit exemplars plus per-person centroids. |
+| 8 | Decision | `match_policy.classify` | **Recognized** needs similarity ≥ 0.51 and a lead of ≥ 0.05 over the runner-up. **Uncertain** covers 0.40–0.51, or a look-alike tie. Anything lower is **unknown**. |
+| 9 | Unknown faces | `unknown_face_service.py` | Only verified live faces can enter unknown/uncertain clustering. |
+| 10 | Confirmation | `FaceTracker.update`, `vote` | Names are confirmed after 2 of the last 3 frames for the same proof-bound stream. |
+| 11 | History and speech | `recognition_log_service.py`, `announcement.ts` | Only verified and confirmed identity results are logged or announced. Thumbnails are encrypted with AES-256-GCM. |
 
-All three models load once per process (lazy singletons) and run on the CPU through OpenCV DNN. ONNX Runtime is not used. Each model instance is shared and serialised by its own lock, because a `cv2` net is not thread-safe ([#148](https://github.com/vachan18/aarvi-vision/issues/148)).
+The four models load once per process (lazy singletons) and run on the CPU through OpenCV DNN. ONNX Runtime is not used. Each model instance is shared and serialised by its own lock, because a `cv2` net is not thread-safe ([#148](https://github.com/vachan18/aarvi-vision/issues/148)).
 
 ## 2. Measured cost
 
@@ -104,7 +110,7 @@ This call excludes:
 
 ### 2.5 Memory
 
-- Resident memory after loading the three models: **113 MiB**.
+- Baseline resident memory after loading the three pre-liveness models: **113 MiB**. MiniFASNet was added later; current four-model memory has not been measured.
 - Peak for the whole run: 862 / 871 MiB. This includes up to three extra model sets loaded for the per-thread test, and the 1080p frames.
 - Python's own allocations peaked at 7.2 MiB. tracemalloc does not see OpenCV's native buffers.
 
@@ -113,6 +119,9 @@ This call excludes:
 | YuNet `face_detection_yunet_2023mar.onnx` | 0.2 MiB |
 | SFace `face_recognition_sface_2021dec.onnx` | 36.9 MiB |
 | Expression `facial_expression_recognition_mobilefacenet_2022july.onnx` | 4.6 MiB |
+| Face anti-spoofing `face_antispoofing_minifasnet_v2se.onnx` | 1.82 MiB |
+
+The throughput and latency figures in this section are identity-pipeline baselines; they exclude challenge capture, PAD inference and end-to-end liveness verification.
 
 ## 3. Bottlenecks, ranked
 

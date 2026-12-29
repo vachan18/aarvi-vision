@@ -305,7 +305,7 @@ def test_history_js_features_and_security():
     assert "updateExportLink" in code
 
 
-def test_auto_logging_on_recognize_api(client, app, sample_face_bytes):
+def test_auto_logging_on_recognize_api(client, app, sample_face_bytes, verified_liveness):
     """Calling /api/recognize with a face must automatically create a debounced recognition log."""
     import base64
 
@@ -314,7 +314,10 @@ def test_auto_logging_on_recognize_api(client, app, sample_face_bytes):
         RecognitionLogService.clear_logs()
 
     b64_img = f"data:image/jpeg;base64,{base64.b64encode(sample_face_bytes).decode('utf-8')}"
-    resp = client.post("/api/recognize", json={"image": b64_img})
+    resp = client.post(
+        "/api/recognize",
+        json={"image": b64_img, "stream_id": "history-stream-01"},
+    )
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["status"] == "ok"

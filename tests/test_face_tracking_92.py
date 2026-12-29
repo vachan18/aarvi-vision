@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 
 from app.db import get_db
-from app.services.match_policy import threshold_for_gallery
 from app.services.recognition_log_service import RecognitionLogService
 from app.services.face_track_service import (
     CONFIRMED,
@@ -208,7 +207,9 @@ def _logged_people(app):
         return [r[0] for r in get_db().execute("SELECT person_id FROM recognition_logs").fetchall()]
 
 
-def test_live_stream_confirms_on_the_second_frame_and_logs_once(client, app, sample_face_bytes):
+def test_live_stream_confirms_on_the_second_frame_and_logs_once(
+    client, app, sample_face_bytes, verified_liveness
+):
     RecognitionLogService.reset_debounce_tracker()  # process-wide: other tests log person ids too
     person_id = _enrol(client, sample_face_bytes)
 
@@ -232,17 +233,15 @@ def test_live_stream_confirms_on_the_second_frame_and_logs_once(client, app, sam
     assert _logged_people(app).count(person_id) == 1
 
 
-def test_single_image_is_confirmed_from_its_one_frame(client, sample_face_bytes):
-    person_id = _enrol(client, sample_face_bytes)
+def test_single_image_cannot_return_an_identity(client, sample_face_bytes):
+    _enrol(client, sample_face_bytes)
     data = _frame(client, sample_face_bytes).get_json()
-    face = data["faces"][0]
-    assert face["track_id"] is None
-    assert face["confirmation"]["state"] == "confirmed"
-    assert face["confirmation"]["person_id"] == person_id
-    assert data["match_threshold"] == pytest.approx(threshold_for_gallery(1))
+    assert data["faces"] == []
+    assert data["faces_count"] == 0
+    assert data["liveness"]["status"] == "required"
 
 
-def test_multipart_upload_accepts_a_stream_id(client, sample_face_bytes):
+def test_multipart_upload_accepts_a_stream_id(client, sample_face_bytes, verified_liveness):
     _enrol(client, sample_face_bytes)
     resp = client.post(
         "/api/recognize",

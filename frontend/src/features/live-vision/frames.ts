@@ -11,16 +11,24 @@ export interface Frame {
 const JPEG_QUALITY = 0.85; // same as the classic page
 
 /** Grab the current video frame as a JPEG data URL, or null if the video has no frame yet. */
-export function captureVideoFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): Frame | null {
-  const width = video.videoWidth;
-  const height = video.videoHeight;
-  if (!width || !height) return null;
+export function captureVideoFrame(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  maxSide = Number.POSITIVE_INFINITY,
+  quality = JPEG_QUALITY,
+): Frame | null {
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+  if (!sourceWidth || !sourceHeight) return null;
+  const scale = Math.min(1, maxSide / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, width, height);
-  return { dataUrl: canvas.toDataURL('image/jpeg', JPEG_QUALITY), width, height };
+  return { dataUrl: canvas.toDataURL('image/jpeg', quality), width, height };
 }
 
 /** Read an image file, scaling it so the longer side is at most 1280 px (avoids 413 errors). */
