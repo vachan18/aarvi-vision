@@ -74,6 +74,10 @@
   let liveProofStreamId = null;
   let liveProofExpiresAt = 0;
   let livenessRetryAt = 0;
+  // The server starts a proof's clock before its answer arrives, so renew the proof a little early.
+  const PROOF_EXPIRY_MARGIN_MS = 1000;
+  // 16 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it.
+  const LIVENESS_FRAME_INTERVAL_MS = 400;
 
   function newStreamId() {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -1025,7 +1029,7 @@
       const frame = captureLivenessFrame();
       if (!frame) throw new Error('The camera is not ready for the live identity check.');
       frames.push(frame);
-      await new Promise(resolve => window.setTimeout(resolve, 180));
+      await new Promise(resolve => window.setTimeout(resolve, LIVENESS_FRAME_INTERVAL_MS));
     }
 
     const verifyResponse = await fetch('/api/liveness/verify', {
@@ -1050,7 +1054,7 @@
       );
       return false;
     }
-    liveProofExpiresAt = Date.now() + (verification.expires_in_seconds || 0) * 1000;
+    liveProofExpiresAt = Date.now() + (verification.expires_in_seconds || 0) * 1000 - PROOF_EXPIRY_MARGIN_MS;
     liveProofStreamId = streamId;
     livenessRetryAt = 0;
     return true;
@@ -1084,14 +1088,26 @@
         const verified = await runLivenessChallenge(streamId, abortController.signal);
         if (reqId !== activeRequestId) return;
         if (!verified) return;
+        imageDataUrl = captureVideoFrame() || imageDataUrl; // the first one predates the challenge
       }
 
-      const resp = await fetch('/api/recognize', {
+      const sendFrame = () => fetch('/api/recognize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(streamId ? { image: imageDataUrl, stream_id: streamId } : { image: imageDataUrl }),
         signal: abortController.signal,
       });
+      let resp = await sendFrame();
+      // Continuous mode gathers agreeing frames over its ticks; one scan has to send them itself (#92).
+      for (let sent = 1; streamId && !liveToggle.checked && resp.status === 200; sent++) {
+        const partial = await resp.clone().json();
+        if (reqId !== activeRequestId) return;
+        const needsAnotherFrame = (partial.faces || []).some(face =>
+          face.confirmation && face.confirmation.state === 'pending' && sent <= face.confirmation.frames_required);
+        if (!needsAnotherFrame) break;
+        imageDataUrl = captureVideoFrame() || imageDataUrl;
+        resp = await sendFrame();
+      }
 
       if (resp.status === 429 || resp.status === 503) {
         // [D3] Rate limiting, and [I8] #148 a full recognition queue (503 + Retry-After)

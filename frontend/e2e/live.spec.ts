@@ -141,6 +141,68 @@ test('classic Live Vision shows a rejected live check without a stale identity',
   expect(recognizeRequests).toEqual([]);
 });
 
+/**
+ * The fake camera shows a still photo, which the real server rightly rejects. To test what follows a
+ * passed check, answer as the server does: the name is confirmed on the second agreeing frame.
+ */
+async function answerAsVerified(page: Page) {
+  let frames = 0;
+  await page.route('**/api/liveness/verify', (route) =>
+    route.fulfill({ json: { status: 'ok', verified: true, expires_in_seconds: 8 } }),
+  );
+  await page.route('**/api/recognize', (route) => {
+    frames++;
+    const confirmed = frames >= 2;
+    return route.fulfill({
+      json: {
+        status: 'ok',
+        faces_count: 1,
+        faces: [
+          {
+            box: { x: 10, y: 10, width: 100, height: 100 },
+            status: 'recognized',
+            person_id: 1,
+            name: PERSON,
+            similarity: 0.9,
+            expression: null,
+            confirmation: {
+              state: confirmed ? 'confirmed' : 'pending',
+              person_id: confirmed ? 1 : null,
+              name: confirmed ? PERSON : null,
+              frames_agreeing: Math.min(frames, 2),
+              frames_required: 2,
+            },
+          },
+        ],
+        liveness: { status: 'verified' },
+        processing_time_ms: 5,
+      },
+    });
+  });
+  return () => frames;
+}
+
+test('one scan names a verified person', async ({ page }) => {
+  await startCamera(page);
+  const framesSent = await answerAsVerified(page);
+  await page.getByRole('button', { name: "Who's here?" }).click();
+  await expect(page.getByRole('region', { name: 'Answer' })).toContainText(PERSON, { timeout: 15_000 });
+  expect(framesSent()).toBe(2);
+});
+
+test('classic Live Vision: one scan names a verified person', async ({ page }) => {
+  const framesSent = await answerAsVerified(page);
+  await page.goto('/live');
+  await page.locator('#start-camera').click();
+  await page.waitForFunction(() => {
+    const video = document.querySelector('video');
+    return !!video && video.videoWidth > 0 && video.readyState >= 2;
+  });
+  await page.locator('#recognize-btn').click();
+  await expect(page.locator('#result-person')).toContainText(PERSON, { timeout: 15_000 });
+  expect(framesSent()).toBe(2);
+});
+
 test('stopping the camera releases it and clears the results', async ({ page }) => {
   await startCamera(page);
   await page.getByRole('button', { name: 'Stop camera' }).click();

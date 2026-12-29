@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ApiError } from '@/services/api/client';
-import { recognitionApi, type RecognitionResult } from '@/services/api/recognition';
+import { recognitionApi, type RecognitionResponse, type RecognitionResult } from '@/services/api/recognition';
 
 import type { Frame } from './frames';
 
@@ -25,6 +25,8 @@ export const DROPPED_BACKOFF_MS = 600;
 const DEFAULT_BACKOFF_S = 2;
 const MAX_BACKOFF_MS = 10_000;
 const LIVENESS_RETRY_BACKOFF_MS = 5000;
+/** The server starts a proof's clock before its answer arrives, so renew the proof a little early. */
+const PROOF_EXPIRY_MARGIN_MS = 1000;
 
 export type ScanState = 'idle' | 'scanning' | 'backoff' | 'error';
 
@@ -147,9 +149,16 @@ export class RecognitionLoop {
           this.set({ scanState: 'idle' });
           return;
         }
+        frame = this.handlers.captureFrame() ?? frame; // the first one predates the challenge
       }
-      const response = await recognitionApi.recognize(frame.dataUrl, controller.signal, streamId);
+      let response = await recognitionApi.recognize(frame.dataUrl, controller.signal, streamId);
       if (seq !== this.seq) return; // stopped or superseded while waiting
+      // Live mode gathers agreeing frames over its ticks; one scan has to send them itself (#92).
+      for (let sent = 1; streamId && !this.isLive() && needsAnotherFrame(response, sent); sent++) {
+        frame = this.handlers.captureFrame() ?? frame;
+        response = await recognitionApi.recognize(frame.dataUrl, controller.signal, streamId);
+        if (seq !== this.seq) return;
+      }
       if (response.status === 'ok') {
         if (response.liveness?.status && response.liveness.status !== 'verified') {
           this.livenessExpiresAt = 0;
@@ -195,7 +204,7 @@ export class RecognitionLoop {
       this.handlers.onLivenessStatus('rejected');
       return false;
     }
-    this.livenessExpiresAt = this.now() + (result.expires_in_seconds ?? 0) * 1000;
+    this.livenessExpiresAt = this.now() + (result.expires_in_seconds ?? 0) * 1000 - PROOF_EXPIRY_MARGIN_MS;
     this.handlers.onLivenessStatus('verified');
     return true;
   }
@@ -234,6 +243,14 @@ export class RecognitionLoop {
     this.snapshot = next;
     for (const listener of this.listeners) listener();
   }
+}
+
+/** True while a matched face still lacks agreeing frames, allowing one frame more than required. */
+function needsAnotherFrame(response: RecognitionResponse, sent: number): boolean {
+  return (
+    response.status === 'ok' &&
+    response.faces.some((f) => f.status === 'confirming' && sent <= (f.confirmation?.frames_required ?? 0))
+  );
 }
 
 /** 32 hex characters, within the server's 8-64 `[A-Za-z0-9_-]` rule. */

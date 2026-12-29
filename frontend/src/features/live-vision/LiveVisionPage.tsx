@@ -60,6 +60,9 @@ const CAMERA_STATUS_TEXT = {
   error: 'Camera needs attention',
 } as const;
 
+/** 16 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it. */
+const LIVENESS_FRAME_INTERVAL_MS = 400;
+
 export function LiveVisionPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
@@ -199,7 +202,7 @@ export function LiveVisionPage() {
         );
         if (!frame) throw new Error('The camera did not provide enough frames for the live check.');
         frames.push(frame.dataUrl);
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
+        await new Promise<void>((resolve) => window.setTimeout(resolve, LIVENESS_FRAME_INTERVAL_MS));
       }
       return frames;
     },

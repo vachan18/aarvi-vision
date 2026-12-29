@@ -16,6 +16,32 @@ const CHALLENGE = {
 };
 const VERIFIED = { status: 'ok', verified: true, expires_in_seconds: 8 };
 
+/** One matched face whose name is, or is not yet, confirmed over enough frames (#92). */
+function faceAnswer(state: 'pending' | 'confirmed') {
+  const confirmed = state === 'confirmed';
+  return {
+    ...OK,
+    faces_count: 1,
+    faces: [
+      {
+        box: { x: 0, y: 0, width: 100, height: 100 },
+        status: 'recognized',
+        person_id: 1,
+        name: 'Ada',
+        similarity: 0.9,
+        confirmation: {
+          state,
+          person_id: confirmed ? 1 : null,
+          name: confirmed ? 'Ada' : null,
+          frames_agreeing: confirmed ? 2 : 1,
+          frames_required: 2,
+        },
+      },
+    ],
+    liveness: { status: 'verified' },
+  };
+}
+
 /** A fake /api/recognize whose answers the test releases one by one. */
 function fakeServer() {
   const pending: { resolve: (r: Response) => void; signal: AbortSignal | null; url: string }[] = [];
@@ -50,6 +76,9 @@ function fakeServer() {
     get maxInFlight() {
       return maxInFlight;
     },
+    get lastUrl() {
+      return pending.at(-1)?.url;
+    },
     get pendingCount() {
       return pending.length;
     },
@@ -76,14 +105,14 @@ function fakeServer() {
   };
 }
 
-function setup() {
+function setup(captureFrame: () => Frame | null = () => FRAME) {
   const onResult = vi.fn();
   const onError = vi.fn();
   const onLivenessPrompt = vi.fn();
   const onLivenessStatus = vi.fn();
   const hook = renderHook(() =>
     useRecognitionLoop({
-      captureFrame: () => FRAME,
+      captureFrame,
       captureLivenessFrames: () => Promise.resolve(Array<string>(16).fill(FRAME.dataUrl)),
       onLivenessPrompt,
       onLivenessStatus,
@@ -251,6 +280,75 @@ describe('useRecognitionLoop', () => {
     await server.answer({ status: 'ok', verified: false });
     expect(server.calls).toBe(2);
     expect(onResult).not.toHaveBeenCalled();
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
+  it('one scan keeps sending fresh frames until the server confirms the name', async () => {
+    const server = fakeServer();
+    const { hook, onResult } = setup();
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    await answerLiveness(server);
+    await server.answer(faceAnswer('pending'));
+    expect(onResult).not.toHaveBeenCalled();
+    expect(server.calls).toBe(4);
+    await server.answer(faceAnswer('confirmed'));
+
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult.mock.calls[0]?.[0]).toMatchObject({
+      result: { faces: [{ status: 'recognized', name: 'Ada' }] },
+    });
+    expect(hook.result.current.scanState).toBe('idle');
+  });
+
+  it('one scan stops after a bounded number of frames when no name is confirmed', async () => {
+    const server = fakeServer();
+    const { hook, onResult } = setup();
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    await answerLiveness(server);
+    for (let index = 0; index < 3; index++) await server.answer(faceAnswer('pending'));
+
+    expect(server.calls).toBe(5); // challenge, verify, then frames_required + 1 frames
+    expect(server.pendingCount).toBe(0);
+    expect(onResult).toHaveBeenCalledTimes(1);
+  });
+
+  it('recognizes a frame captured after the live check, not the one from before it', async () => {
+    const server = fakeServer();
+    const fresh: Frame = { ...FRAME, dataUrl: 'data:image/jpeg;base64,BBBB' };
+    const captureFrame = vi.fn(() => fresh).mockReturnValueOnce(FRAME);
+    const { hook, onResult } = setup(captureFrame);
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    await answerLiveness(server);
+    await server.answer();
+    expect(onResult).toHaveBeenCalledWith({ result: OK, frame: fresh });
+  });
+
+  it('renews the live check shortly before the server proof expires', async () => {
+    const server = fakeServer();
+    const { hook } = setup();
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    await answerLiveness(server);
+    await server.answer();
+    await advance(7500); // the proof lasts 8 s on the server, whose clock started earlier
+    await act(async () => {
+      void hook.result.current.scanOnce();
+      await Promise.resolve();
+    });
+    expect(server.lastUrl).toContain('/api/liveness/challenge');
     act(() => {
       hook.result.current.setLive(false);
     });

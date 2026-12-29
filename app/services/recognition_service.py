@@ -66,7 +66,7 @@ class RecognitionService:
         and classify visible facial expressions.
 
         Each face's ``status`` is this frame's decision (``match_policy``). Its
-        ``        confirmation`` is the stable one: with a ``stream_key`` (a live stream),
+        ``confirmation`` is the stable one: with a ``stream_key`` (a live stream),
         a name is confirmed only after several agreeing frames (#92). Identity
         results additionally require a short-lived liveness proof, so still
         images and calls without a verified stream return no identity.
