@@ -69,8 +69,8 @@ that a face is live and must not be used as an anti-spoofing decision.
 
 Before returning any name, the server now issues a randomized spoken challenge
 and verifies a short camera sequence with YuNet landmarks, facial-expression
-change, SFace face continuity, and the pinned MiniFASNet PAD model. Voice
-guidance also asks the person to blink once. The optional browser blink count
+change, SFace face continuity, and the pinned MiniFASNet PAD model.
+The person is not asked to blink. The optional browser blink count
 is not sent to Flask and is not trusted as proof; the server does not claim to
 verify eyelid closure. Still-image uploads, expired proofs and failed checks
 return no identity and do not create recognition history or unknown-face

@@ -1,8 +1,12 @@
 import base64
 import io
+import time
+
+import cv2
 
 from app.db import get_db
-from app.services.liveness_service import LivenessModelNotLoadedError
+from app.services.face_recognizer import get_face_recognizer
+from app.services.liveness_service import FrameLivenessResult, LivenessModelNotLoadedError
 
 
 def _register_person(client, image_bytes):
@@ -112,3 +116,50 @@ def test_recognition_does_not_expose_liveness_model_path(
         "Live identity checks are temporarily unavailable."
     )
     assert "private.onnx" not in response.get_data(as_text=True)
+
+
+def test_challenge_time_limit_ignores_time_spent_waiting_and_decoding(
+    client, sample_face_bytes, monkeypatch
+):
+    """The frames count as received once the request body is read, before any slow work."""
+    seen = {}
+
+    class Service:
+        def verify_challenge(self, stream_key, challenge_id, frames, received_at=None):
+            seen["received_at"] = received_at
+            return {"status": "ok", "verified": False}
+
+    def slow_decode(frames):
+        seen["decoding_at"] = time.monotonic()
+        return frames
+
+    monkeypatch.setattr("app.routes.api.get_liveness_service", Service)
+    monkeypatch.setattr("app.routes.api._decode_liveness_frames", slow_decode)
+    response = client.post(
+        "/api/liveness/verify",
+        json={"stream_id": "valid-stream-001", "challenge_id": "a" * 32, "frames": []},
+    )
+
+    assert response.status_code == 200
+    assert seen["received_at"] is not None
+    assert seen["received_at"] <= seen["decoding_at"]
+
+
+def test_opencv_uses_one_thread_per_frame_worker(app):
+    assert cv2.getNumThreads() == 1
+
+
+def test_recognition_tells_the_client_how_long_the_proof_lasts(client, sample_face_bytes, monkeypatch):
+    class Service:
+        def verify_frame(self, stream_key, image_bgr, detected_faces):
+            embedding = get_face_recognizer().extract_feature(image_bgr, detected_faces[0]["raw_face"])
+            return FrameLivenessResult("verified", 0, embedding, "proof-1", expires_in_seconds=8)
+
+    monkeypatch.setattr("app.services.recognition_service.get_liveness_service", Service)
+    encoded = base64.b64encode(sample_face_bytes).decode("ascii")
+    response = client.post(
+        "/api/recognize",
+        json={"image": f"data:image/jpeg;base64,{encoded}", "stream_id": "extended-proof-01"},
+    )
+
+    assert response.get_json()["liveness"] == {"status": "verified", "expires_in_seconds": 8}

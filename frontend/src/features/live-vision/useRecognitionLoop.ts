@@ -41,7 +41,7 @@ export interface LoopHandlers {
   /** Captures fresh, bounded frames while the server's randomized action is performed. */
   captureLivenessFrames: (signal: AbortSignal) => Promise<string[]>;
   onLivenessPrompt: (prompt: string) => void;
-  onLivenessStatus: (status: 'checking' | 'verified' | 'rejected') => void;
+  onLivenessStatus: (status: 'checking' | 'verified' | 'rejected', message?: string) => void;
   onResult: (outcome: ScanOutcome) => void;
   onError: (message: string) => void;
 }
@@ -62,6 +62,8 @@ export class RecognitionLoop {
   private attached = false;
   private streamId: string | null = null;
   private livenessExpiresAt = 0;
+  /** After a failed check, continuous mode waits until then; a scan the user asks for does not. */
+  private livenessRetryAt = 0;
 
   constructor(
     private handlers: LoopHandlers,
@@ -127,6 +129,7 @@ export class RecognitionLoop {
     this.inFlight = false;
     this.streamId = null;
     this.livenessExpiresAt = 0;
+    this.livenessRetryAt = 0;
     this.set({ live: false, scanState: 'idle' });
   };
 
@@ -162,6 +165,8 @@ export class RecognitionLoop {
       if (response.status === 'ok') {
         if (response.liveness?.status && response.liveness.status !== 'verified') {
           this.livenessExpiresAt = 0;
+        } else if (streamId && response.liveness?.expires_in_seconds !== undefined) {
+          this.extendLiveness(response.liveness.expires_in_seconds);
         }
         this.handlers.onResult({ result: response, frame });
       } else {
@@ -200,24 +205,34 @@ export class RecognitionLoop {
     signal.throwIfAborted();
     if (!result.verified) {
       this.livenessExpiresAt = 0;
-      this.backoffUntil = Math.max(this.backoffUntil, this.now() + LIVENESS_RETRY_BACKOFF_MS);
-      this.handlers.onLivenessStatus('rejected');
+      this.livenessRetryAt = this.now() + LIVENESS_RETRY_BACKOFF_MS;
+      this.handlers.onLivenessStatus('rejected', result.message);
       return false;
     }
-    this.livenessExpiresAt = this.now() + (result.expires_in_seconds ?? 0) * 1000 - PROOF_EXPIRY_MARGIN_MS;
+    this.livenessRetryAt = 0;
+    this.extendLiveness(result.expires_in_seconds ?? 0);
     this.handlers.onLivenessStatus('verified');
     return true;
+  }
+
+  private extendLiveness(expiresInSeconds: number): void {
+    this.livenessExpiresAt = this.now() + expiresInSeconds * 1000 - PROOF_EXPIRY_MARGIN_MS;
   }
 
   private async tick(): Promise<void> {
     if (!this.isLive() || document.hidden) return; // hidden: visibilitychange resumes it
     const startedAt = this.now();
-    const frame = this.handlers.captureFrame();
+    const frame = startedAt < this.livenessRetryAt ? null : this.handlers.captureFrame();
     if (frame) await this.send(frame, this.streamId ?? undefined);
     this.clearTimer();
     if (!this.isLive()) return;
     // The next frame goes only after this answer, at most every LIVE_INTERVAL_MS, never during back-off.
-    const wait = Math.max(LIVE_INTERVAL_MS - (this.now() - startedAt), this.backoffUntil - this.now(), 0);
+    const wait = Math.max(
+      LIVE_INTERVAL_MS - (this.now() - startedAt),
+      this.backoffUntil - this.now(),
+      this.livenessRetryAt - this.now(),
+      0,
+    );
     this.timer = window.setTimeout(() => {
       this.timer = undefined;
       void this.tick();

@@ -3,6 +3,7 @@ import base64
 import io
 import os
 import re
+import time
 from datetime import datetime, timezone
 
 import cv2
@@ -595,6 +596,8 @@ def liveness_challenge():
 def liveness_verify():
     """Verify a short sequence against the one-use server challenge."""
     data = request.get_json(silent=True)
+    # After the body is read: a client must not gain time by holding the upload open.
+    received_at = time.monotonic()
     if not isinstance(data, dict):
         return _error_response("A JSON object with stream_id, challenge_id and frames is required.", 400)
     stream_id = data.get("stream_id")
@@ -614,7 +617,9 @@ def liveness_verify():
     try:
         def _do_verification():
             with app_obj.app_context():
-                return get_liveness_service().verify_challenge(stream_key, challenge_id, frames)
+                return get_liveness_service().verify_challenge(
+                    stream_key, challenge_id, frames, received_at=received_at
+                )
 
         result = get_frame_queue().submit_frame(client_id, _do_verification)
         if result is None:

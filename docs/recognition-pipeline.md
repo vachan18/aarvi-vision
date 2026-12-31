@@ -10,7 +10,7 @@ Accuracy (FAR, FRR, thresholds) is covered in [testing-and-evaluation.md](testin
 flowchart LR
     Cam[Camera 1280x720<br/>useCamera.ts] -->|randomized action + 8-24 frames| Challenge[POST /api/liveness/*]
     Challenge --> Gate[YuNet + MiniFASNet PAD<br/>motion + SFace continuity]
-    Gate -->|proof bound to stream, expires in 8 s| API[POST /api/recognize<br/>api.py]
+    Gate -->|proof bound to stream, 8 s, renewed up to 60 s| API[POST /api/recognize<br/>api.py]
     Cam -->|JPEG q0.85 frame<br/>every 1.2 s, one in flight| API
     API -->|rate limit, size check,<br/>base64 + imdecode| Q[Frame queue<br/>frame_queue.py]
     Q --> Det[YuNet detect<br/>face_detector.py]
@@ -27,10 +27,10 @@ Still-image uploads, missing proofs, expired proofs and failed current-frame PAD
 
 | # | Stage | Code | What it does |
 |---|---|---|---|
-| 0 | Liveness challenge | `app/routes/api.py`, `app/services/liveness_service.py` | Server selects a one-use `turn_head` or `smile` prompt (20 s expiry). The browser sends 8–24 images; input size and pixels are bounded, and frames are processed transiently. YuNet enforces one face per challenge frame, MiniFASNet scores PAD on every frame, SFace checks continuity, and server-side landmarks/expression scores must show the selected action. A successful proof is bound to client+stream for 8 s. |
+| 0 | Liveness challenge | `app/routes/api.py`, `app/services/liveness_service.py` | Server selects a one-use `turn_head` or `smile` prompt (20 s expiry, measured when the frames have fully arrived, so server processing time does not count). The browser sends 10 images; the server accepts 8–24, bounds their size and pixels, and processes them transiently. YuNet requires exactly one face of at least 64 px; up to 20% of the frames may miss that and are skipped, with at least 8 left. MiniFASNet scores PAD on every remaining frame, SFace checks continuity, and server-side landmarks/expression scores must show the selected action. A failed check returns a `reason`: `expired`, `no_face`, `multiple_faces`, `too_far`, `action_not_seen` or `not_live`. A successful proof is bound to client+stream for 8 s. |
 | 1 | Capture | `frontend/src/hooks/useCamera.ts`, `features/live-vision/frames.ts`, `useRecognitionLoop.ts` | Asks the camera for 1280×720 (`ideal`). After a challenge, sends JPEG frames (quality 0.85) one at a time, at most every 1200 ms. Backs off on 429/503 and pauses while the tab is hidden. |
 | 2 | Admission | `app/routes/api.py` `recognize`, `app/services/rate_limiter.py`, `app/services/frame_queue.py` | Rate and request-size limits apply to challenge, verification and recognition. Recognition frames use the bounded queue; a full queue returns 503 with `Retry-After`. Gunicorn: 1 worker, 4 threads. |
-| 3 | Live proof | `LivenessService.verify_frame` | Requires an unexpired proof, matches the face to the challenge embedding, and re-runs MiniFASNet on the current identity frame. If PAD or continuity fails, the proof is invalidated and no matching, logging or unknown-face clustering occurs. |
+| 3 | Live proof | `LivenessService.verify_frame` | Requires an unexpired proof, matches the face to the challenge embedding, and re-runs MiniFASNet on the current identity frame. A passing frame renews the proof for 8 s, for at most 60 s after the challenge; the response reports `liveness.expires_in_seconds`. If PAD or continuity fails, the proof is invalidated and no matching, logging or unknown-face clustering occurs. |
 | 4 | Detection | `FaceDetector.detect_faces` | `cv2.FaceDetectorYN` (YuNet 2023mar) runs on a capped copy and returns the face box, score and 5 landmarks. |
 | 5 | Embedding | `FaceRecognizer.extract_feature` | `alignCrop` warps the face to 112×112 from the 5 landmarks. SFace (2021dec, fp32) then turns it into a 128-d float32 vector, checked for shape and NaN/Inf. |
 | 6 | Expression | `ExpressionClassifier.classify_face` | A MobileFaceNet expression model runs on the verified face. |

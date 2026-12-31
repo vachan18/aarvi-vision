@@ -29,7 +29,10 @@ jobs:
         run: pip install "pip-audit==2.10.1"
 
       - name: Audit runtime dependencies
-        run: pip-audit -r requirements.txt --strict
+        # CVE-2026-137940: Pillow ImageMath divide/modulo crash. No fixed release exists, and
+        # this app never uses ImageMath. Accepted by the owner on 2027-01-01; remove the
+        # exception as soon as a patched Pillow is released.
+        run: pip-audit -r requirements.txt --strict --ignore-vuln CVE-2026-137940
 
   frontend-audit:
     name: Dependency audit (npm audit)
