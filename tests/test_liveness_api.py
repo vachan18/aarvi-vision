@@ -5,7 +5,8 @@ import time
 import cv2
 
 from app.db import get_db
-from app.services.liveness_service import LivenessModelNotLoadedError
+from app.services.face_recognizer import get_face_recognizer
+from app.services.liveness_service import FrameLivenessResult, LivenessModelNotLoadedError
 
 
 def _register_person(client, image_bytes):
@@ -146,3 +147,19 @@ def test_challenge_time_limit_ignores_time_spent_waiting_and_decoding(
 
 def test_opencv_uses_one_thread_per_frame_worker(app):
     assert cv2.getNumThreads() == 1
+
+
+def test_recognition_tells_the_client_how_long_the_proof_lasts(client, sample_face_bytes, monkeypatch):
+    class Service:
+        def verify_frame(self, stream_key, image_bgr, detected_faces):
+            embedding = get_face_recognizer().extract_feature(image_bgr, detected_faces[0]["raw_face"])
+            return FrameLivenessResult("verified", 0, embedding, "proof-1", expires_in_seconds=8)
+
+    monkeypatch.setattr("app.services.recognition_service.get_liveness_service", Service)
+    encoded = base64.b64encode(sample_face_bytes).decode("ascii")
+    response = client.post(
+        "/api/recognize",
+        json={"image": f"data:image/jpeg;base64,{encoded}", "stream_id": "extended-proof-01"},
+    )
+
+    assert response.get_json()["liveness"] == {"status": "verified", "expires_in_seconds": 8}

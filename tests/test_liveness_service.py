@@ -321,3 +321,57 @@ def test_spoofed_and_expired_checks_have_their_own_reasons(monkeypatch):
         key, challenge["challenge_id"], passing_frames(), received_at=liveness.CHALLENGE_TTL_SECONDS
     )
     assert late["reason"] == "expired"
+
+
+def verified_stream(monkeypatch):
+    monkeypatch.setattr(liveness.secrets, "choice", lambda actions: "turn_head")
+    clock = Clock()
+    service = make_service(clock)
+    key = ("client", "stream-0012")
+    challenge = service.issue_challenge(key)
+    assert service.verify_challenge(key, challenge["challenge_id"], passing_frames())["verified"] is True
+
+    def check(image=None):
+        image = frame() if image is None else image
+        return service.verify_frame(key, image, FakeDetector().detect_faces(image))
+
+    return service, clock, check
+
+
+def test_a_passing_face_keeps_its_proof_for_at_most_a_minute(monkeypatch):
+    _, clock, check = verified_stream(monkeypatch)
+    first = check()
+    assert (first.status, first.expires_in_seconds) == ("verified", 8)
+
+    while clock.now < 55.0:
+        clock.now += 5.0
+        result = check()
+        assert result.status == "verified"
+        assert result.proof_id == first.proof_id  # the name tracker is keyed on it
+    assert result.expires_in_seconds == 5  # the cap is near, so less than the usual 8 s
+
+    clock.now = liveness.PROOF_MAX_SECONDS
+    assert check().status == "required"
+
+
+def test_a_gap_longer_than_the_proof_ends_it(monkeypatch):
+    _, clock, check = verified_stream(monkeypatch)
+    clock.now = 5.0
+    assert check().status == "verified"
+    clock.now += liveness.PROOF_TTL_SECONDS
+    assert check().status == "required"
+
+
+def test_a_spoof_or_another_face_ends_an_extended_proof(monkeypatch):
+    _, clock, check = verified_stream(monkeypatch)
+    clock.now = 5.0
+    assert check().status == "verified"
+    assert check(frame(spoof=1)).status == "rejected"
+    assert check().status == "required"
+
+    _, _, check = verified_stream(monkeypatch)
+    assert check().status == "verified"
+    monkeypatch.setattr(FakeRecognizer, "compute_similarity", lambda *args: 0.0)
+    assert check().status == "rejected"
+    monkeypatch.undo()
+    assert check().status == "required"

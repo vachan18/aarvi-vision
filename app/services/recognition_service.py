@@ -313,12 +313,19 @@ class RecognitionService:
             "status": "ok",
             "faces_count": len(results),
             "faces": results,
-            **({"liveness": {"status": "verified"}} if require_liveness else {}),
+            **({"liveness": cls._verified_liveness(frame_liveness)} if frame_liveness is not None else {}),
             "match_threshold": policy.threshold,
             "processing_time_ms": duration_ms,
             "detection_time_ms": detection_ms,
             "recognition_time_ms": recognition_ms,
         }
+
+    @staticmethod
+    def _verified_liveness(proof: FrameLivenessResult) -> Dict[str, Any]:
+        liveness: Dict[str, Any] = {"status": "verified"}
+        if proof.expires_in_seconds is not None:
+            liveness["expires_in_seconds"] = proof.expires_in_seconds
+        return liveness
 
     @staticmethod
     def _liveness_response(

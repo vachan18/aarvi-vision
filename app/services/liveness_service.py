@@ -5,7 +5,7 @@ import secrets
 import threading
 import time
 from collections import Counter, OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Hashable, List, Optional, Sequence, Tuple
 
 import cv2
@@ -28,6 +28,8 @@ CHALLENGE_TTL_SECONDS = 20.0
 # How long a verification may run once its frames arrived: gunicorn's request timeout.
 VERIFICATION_TIMEOUT_SECONDS = 120.0
 PROOF_TTL_SECONDS = 8.0
+# Frames that keep passing renew the proof, but never beyond this after the challenge.
+PROOF_MAX_SECONDS = 60.0
 TRACK_COSINE_THRESHOLD = 0.30
 MAX_STREAMS = 512
 
@@ -143,6 +145,7 @@ class FrameLivenessResult:
     target_index: Optional[int] = None
     embedding: Optional[np.ndarray] = None
     proof_id: Optional[str] = None
+    expires_in_seconds: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +160,7 @@ class _Proof:
     proof_id: str
     embedding: np.ndarray
     expires_at: float
+    hard_expires_at: float
 
 
 class LivenessService:
@@ -296,10 +300,12 @@ class LivenessService:
             log.exception("Liveness challenge verification failed.")
             raise
 
+        verified_at = self._clock()
         proof = _Proof(
             proof_id=secrets.token_urlsafe(18),
             embedding=embeddings[-1].reshape(-1).copy(),
-            expires_at=self._clock() + self.proof_ttl_seconds,
+            expires_at=verified_at + self.proof_ttl_seconds,
+            hard_expires_at=verified_at + PROOF_MAX_SECONDS,
         )
         with self._lock:
             completed_at = self._clock()
@@ -363,14 +369,18 @@ class LivenessService:
             return FrameLivenessResult(status="rejected")
 
         with self._lock:
+            checked_at = self._clock()
             current = self._proofs.get(stream_key)
-            if current is None or current.proof_id != proof.proof_id or self._clock() >= current.expires_at:
+            if current is None or current.proof_id != proof.proof_id or checked_at >= current.expires_at:
                 return FrameLivenessResult(status="required")
+            expires_at = min(checked_at + self.proof_ttl_seconds, current.hard_expires_at)
+            self._proofs[stream_key] = replace(current, expires_at=expires_at)
         return FrameLivenessResult(
             status="verified",
             target_index=target_index,
             embedding=embedding,
             proof_id=proof.proof_id,
+            expires_in_seconds=int(expires_at - checked_at),
         )
 
     def _invalidate_proof(self, stream_key: Hashable, proof_id: str) -> None:
