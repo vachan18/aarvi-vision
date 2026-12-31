@@ -4,7 +4,7 @@ import os
 import secrets
 import threading
 import time
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Hashable, List, Optional, Sequence, Tuple
 
@@ -22,6 +22,8 @@ PAD_LOGIT_THRESHOLD = 0.0
 MIN_FACE_SIZE = 64
 MIN_CHALLENGE_FRAMES = 8
 MAX_CHALLENGE_FRAMES = 24
+# Share of frames without exactly one usable face (blur, a passer-by) that is ignored.
+MAX_SKIPPED_FRAME_SHARE = 0.2
 CHALLENGE_TTL_SECONDS = 20.0
 # How long a verification may run once its frames arrived: gunicorn's request timeout.
 VERIFICATION_TIMEOUT_SECONDS = 120.0
@@ -32,6 +34,19 @@ MAX_STREAMS = 512
 CHALLENGE_PROMPTS = {
     "turn_head": "Please turn your head gently to one side, then face the camera again.",
     "smile": "Please relax your face, then smile for the camera.",
+}
+
+# Why a check failed, as the client shows and speaks it.
+FAILURE_MESSAGES = {
+    "expired": "The live check ran out of time. Please try again.",
+    "no_face": "I could not see a face clearly. Face the camera in good light and try again.",
+    "multiple_faces": "I can see more than one person. Please try with one person in view.",
+    "too_far": "Please move closer to the camera and try again.",
+    "action_not_seen": "I did not see the movement. Follow the spoken direction and try again.",
+    "not_live": (
+        "I could not confirm a live person. Please move away from photos or screens "
+        "and follow the voice challenge."
+    ),
 }
 
 
@@ -225,7 +240,7 @@ class LivenessService:
             or received_at >= challenge.expires_at
             or not MIN_CHALLENGE_FRAMES <= len(frames_bgr) <= MAX_CHALLENGE_FRAMES
         ):
-            return self._failed_verification()
+            return self._failed_verification("expired")
 
         try:
             detector = self._detector_getter()
@@ -237,6 +252,11 @@ class LivenessService:
             happy_values: List[float] = []
             embeddings: List[np.ndarray] = []
             pad_scores: List[float] = []
+            skipped: "Counter[str]" = Counter()
+            max_skipped = min(
+                int(len(frames_bgr) * MAX_SKIPPED_FRAME_SHARE),
+                len(frames_bgr) - MIN_CHALLENGE_FRAMES,
+            )
 
             for frame in frames_bgr:
                 if (
@@ -245,13 +265,15 @@ class LivenessService:
                     or frame.shape[2] != 3
                     or frame.size == 0
                 ):
-                    return self._failed_verification()
+                    return self._failed_verification("no_face")
                 faces = detector.detect_faces(frame)
-                if len(faces) != 1:
-                    return self._failed_verification()
+                problem = self._frame_problem(faces)
+                if problem is not None:
+                    skipped[problem] += 1
+                    if sum(skipped.values()) > max_skipped:
+                        return self._failed_verification(skipped.most_common(1)[0][0])
+                    continue
                 face = faces[0]
-                if min(face["box"]["width"], face["box"]["height"]) < MIN_FACE_SIZE:
-                    return self._failed_verification()
                 pad_scores.append(self.classifier.score(frame, face["box"]))
                 embeddings.append(recognizer.extract_feature(frame, face["raw_face"]))
                 yaw_values.append(self._yaw(face.get("landmarks")))
@@ -263,13 +285,13 @@ class LivenessService:
 
             real_frames_required = int(np.ceil(len(pad_scores) * 0.8))
             if sum(score >= PAD_LOGIT_THRESHOLD for score in pad_scores) < real_frames_required:
-                return self._failed_verification()
+                return self._failed_verification("not_live")
             if not self._same_face(embeddings, recognizer):
-                return self._failed_verification()
+                return self._failed_verification("not_live")
             if challenge.action == "turn_head" and not self._turned_head(yaw_values):
-                return self._failed_verification()
+                return self._failed_verification("action_not_seen")
             if challenge.action == "smile" and not self._smiled(happy_values):
-                return self._failed_verification()
+                return self._failed_verification("action_not_seen")
         except Exception:
             log.exception("Liveness challenge verification failed.")
             raise
@@ -288,7 +310,7 @@ class LivenessService:
                 or current_epoch[0] != challenge_id
                 or stream_key in self._challenges
             ):
-                return self._failed_verification()
+                return self._failed_verification("expired")
             self._proofs[stream_key] = proof
             self._proofs.move_to_end(stream_key)
             self._cap(self._proofs)
@@ -379,9 +401,12 @@ class LivenessService:
     def _smiled(happy_values: Sequence[float]) -> bool:
         if len(happy_values) < 6:
             return False
-        baseline = float(np.mean(happy_values[:3]))
-        peak = max(happy_values[3:])
-        return peak >= 0.5 and peak - baseline >= 0.2
+        # Any relaxed moment before the smile counts, so someone already smiling can pass.
+        return any(
+            value >= 0.5 and value - float(np.mean(sorted(happy_values[:index])[:2])) >= 0.2
+            for index, value in enumerate(happy_values)
+            if index >= 2
+        )
 
     @staticmethod
     def _same_face(embeddings: Sequence[np.ndarray], recognizer: Any) -> bool:
@@ -394,14 +419,23 @@ class LivenessService:
         )
 
     @staticmethod
-    def _failed_verification() -> Dict[str, Any]:
+    def _frame_problem(faces: Sequence[Dict[str, Any]]) -> Optional[str]:
+        """Why a challenge frame is unusable, or None. With several faces none is picked:
+        a live person must not vouch for a photo held beside them."""
+        if not faces:
+            return "no_face"
+        if len(faces) > 1:
+            return "multiple_faces"
+        box = faces[0]["box"]
+        return "too_far" if min(box["width"], box["height"]) < MIN_FACE_SIZE else None
+
+    @staticmethod
+    def _failed_verification(reason: str) -> Dict[str, Any]:
         return {
             "status": "ok",
             "verified": False,
-            "message": (
-                "I could not confirm a live person. Please move away from photos or screens "
-                "and follow the voice challenge."
-            ),
+            "reason": reason,
+            "message": FAILURE_MESSAGES[reason],
         }
 
     def _purge(self, now: float) -> None:

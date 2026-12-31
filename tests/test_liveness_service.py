@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 
 from app.services import liveness_service as liveness
 
@@ -224,3 +225,99 @@ def test_a_newer_challenge_invalidates_the_one_being_processed(monkeypatch):
     challenge = service.issue_challenge(key)
 
     assert service.verify_challenge(key, challenge["challenge_id"], passing_frames())["verified"] is False
+
+
+NO_FACE, TWO_FACES, FAR_FACE = 1, 2, 3
+
+
+class ImperfectDetector(FakeDetector):
+    """Frames marked by :func:`bad` have no face, two faces, or one that is too small."""
+
+    def detect_faces(self, image):
+        faces = super().detect_faces(image)
+        kind = int(image[0, 1, 0])
+        if kind == NO_FACE:
+            return []
+        if kind == TWO_FACES:
+            return faces * 2
+        if kind == FAR_FACE:
+            faces[0]["box"] = {"x": 20, "y": 20, "width": 40, "height": 40}
+        return faces
+
+
+def bad(kind):
+    result = frame()
+    result[0, 1, 0] = kind
+    return result
+
+
+def verify(monkeypatch, frames, action="turn_head"):
+    monkeypatch.setattr(liveness.secrets, "choice", lambda actions: action)
+    service = make_service()
+    service._detector_getter = ImperfectDetector
+    key = ("client", "stream-0010")
+    return service.verify_challenge(key, service.issue_challenge(key)["challenge_id"], frames)
+
+
+@pytest.mark.parametrize("kind", [NO_FACE, TWO_FACES, FAR_FACE])
+def test_two_bad_frames_in_ten_do_not_fail_a_live_person(monkeypatch, kind):
+    frames = passing_frames()
+    result = verify(monkeypatch, [frames[0], bad(kind), *frames[1:5], bad(kind), *frames[5:]])
+
+    assert result["verified"] is True
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [(NO_FACE, "no_face"), (TWO_FACES, "multiple_faces"), (FAR_FACE, "too_far")],
+)
+def test_more_bad_frames_fail_and_say_why(monkeypatch, kind, reason):
+    result = verify(monkeypatch, [*passing_frames(), *[bad(kind)] * 3])
+
+    assert result["verified"] is False
+    assert result["reason"] == reason
+    assert result["message"] == liveness.FAILURE_MESSAGES[reason]
+
+
+def test_skipped_frames_never_leave_fewer_than_the_minimum(monkeypatch):
+    result = verify(monkeypatch, [*passing_frames()[1:], bad(NO_FACE)])
+
+    assert result["verified"] is False
+
+
+def test_a_second_person_in_every_frame_is_never_verified(monkeypatch):
+    result = verify(monkeypatch, [bad(TWO_FACES)] * 10)
+
+    assert (result["verified"], result["reason"]) == (False, "multiple_faces")
+
+
+def test_someone_already_smiling_can_relax_and_smile_again(monkeypatch):
+    smiling, neutral = frame(happy=220), frame()
+    result = verify(monkeypatch, [smiling] * 3 + [neutral] * 3 + [smiling] * 4, action="smile")
+
+    assert result["verified"] is True
+
+
+@pytest.mark.parametrize("happy", [0, 220])
+def test_an_unchanging_face_does_not_pass_the_smile_check(monkeypatch, happy):
+    result = verify(monkeypatch, [frame(happy=happy)] * 10, action="smile")
+
+    assert (result["verified"], result["reason"]) == (False, "action_not_seen")
+
+
+def test_a_smile_that_only_fades_does_not_pass(monkeypatch):
+    result = verify(monkeypatch, [frame(happy=220)] * 5 + [frame()] * 5, action="smile")
+
+    assert (result["verified"], result["reason"]) == (False, "action_not_seen")
+
+
+def test_spoofed_and_expired_checks_have_their_own_reasons(monkeypatch):
+    assert verify(monkeypatch, [frame(spoof=1)] * 10)["reason"] == "not_live"
+
+    service = make_service()
+    key = ("client", "stream-0011")
+    challenge = service.issue_challenge(key)
+    late = service.verify_challenge(
+        key, challenge["challenge_id"], passing_frames(), received_at=liveness.CHALLENGE_TTL_SECONDS
+    )
+    assert late["reason"] == "expired"
