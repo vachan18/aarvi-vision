@@ -1,6 +1,6 @@
 # Fix: live check rejects registered people on the slow live server
 
-Status: approved by the owner on 2026-12-31; in progress.
+Status: approved by the owner on 2026-12-31; implemented; webcam and live-site checks are still open.
 
 ## Context
 
@@ -47,22 +47,22 @@ Model thresholds, the match policy and 2-frame name confirmation do not change.
 ### 1. Do not count processing time (backend)
 Files: `app/services/liveness_service.py`, `app/routes/api.py`, `app/__init__.py`, `tests/test_liveness_service.py`, `tests/test_liveness_api.py`
 
-- [ ] Failing tests, using the existing fake `Clock`:
+- [x] Failing tests, using the existing fake `Clock`:
   - a detector that advances the clock 5 s per frame still gives `verified: True`, including when another stream calls `issue_challenge` (which runs `_purge`) during processing;
   - frames received at 20 s or later are rejected;
   - a new challenge for the same stream issued during processing still invalidates the old one.
-- [ ] `verify_challenge(..., received_at: Optional[float] = None)`: test expiry against `received_at`, or the clock if None. Remove the `completed_at >= challenge.expires_at` condition; keep the epoch and newer-challenge checks.
-- [ ] When verification starts, move that stream's `_challenge_epochs` deadline to now + 120 s (the gunicorn timeout). Otherwise `_purge` deletes it mid-check and verification still fails.
-- [ ] In `liveness_verify`, take `time.monotonic()` immediately **after** `request.get_json()` and before decoding. Taking it earlier would let a client hold the upload open to gain time.
-- [ ] `create_app`: `cv2.setNumThreads(1)`, with a comment that the frame queue already runs two workers. Test: `cv2.getNumThreads() == 1` after app creation.
+- [x] `verify_challenge(..., received_at: Optional[float] = None)`: test expiry against `received_at`, or the clock if None. Remove the `completed_at >= challenge.expires_at` condition; keep the epoch and newer-challenge checks.
+- [x] When verification starts, move that stream's `_challenge_epochs` deadline to now + 120 s (the gunicorn timeout). Otherwise `_purge` deletes it mid-check and verification still fails.
+- [x] In `liveness_verify`, take `time.monotonic()` immediately **after** `request.get_json()` and before decoding. Taking it earlier would let a client hold the upload open to gain time.
+- [x] `create_app`: `cv2.setNumThreads(1)`, with a comment that the frame queue already runs two workers. Test: `cv2.getNumThreads() == 1` after app creation.
 
 ### 2. Tolerate a few bad frames and give a reason (backend)
 Files: `app/services/liveness_service.py`, `tests/test_liveness_service.py`
 
-- [ ] Failing tests: 10 frames with 2 empty pass; 3 empty fail; a second person in every frame fails; smile -> neutral -> smile passes; constant smile and static photo fail; each failure has the right `reason`.
-- [ ] Skip a frame with no face, several faces, or a face under `MIN_FACE_SIZE`. Fail if more than 20% are skipped or fewer than 8 remain. Several faces are skipped, never "pick the largest", so a live person cannot vouch for a photo held beside them.
-- [ ] `_smiled`: some frame has happy >= 0.5 and is >= 0.2 above the mean of the two lowest **earlier** frames.
-- [ ] `_failed_verification(reason)` adds `reason` and a matching message. Additive, so older clients keep working:
+- [x] Failing tests: 10 frames with 2 empty pass; 3 empty fail; a second person in every frame fails; smile -> neutral -> smile passes; constant smile and static photo fail; each failure has the right `reason`.
+- [x] Skip a frame with no face, several faces, or a face under `MIN_FACE_SIZE`. Fail if more than 20% are skipped or fewer than 8 remain. Several faces are skipped, never "pick the largest", so a live person cannot vouch for a photo held beside them.
+- [x] `_smiled`: some frame has happy >= 0.5 and is >= 0.2 above the mean of the two lowest **earlier** frames.
+- [x] `_failed_verification(reason)` adds `reason` and a matching message. Additive, so older clients keep working:
 
 | reason | message |
 |---|---|
@@ -78,26 +78,26 @@ For skipped frames, use the most common skip cause.
 ### 3. Keep a passed check valid up to 60 s (backend)
 Files: `app/services/liveness_service.py`, `app/services/recognition_service.py`, `tests/test_liveness_service.py`, `tests/test_liveness_api.py`
 
-- [ ] Failing tests: passing frames every 5 s stay verified past 8 s with the same `proof_id`; at 60 s the status is `required`; a gap over 8 s expires it; a spoof frame or different face still ends it at once.
-- [ ] `_Proof` gains `hard_expires_at`. A passing `verify_frame` sets `expires_at = min(now + 8, hard_expires_at)` under the lock. Keep `proof_id`, because the name tracker is keyed on it.
-- [ ] `FrameLivenessResult.expires_in_seconds: Optional[int] = None`; `/api/recognize` returns it inside `liveness` when set. The default keeps the `verified_liveness` test fixture working.
+- [x] Failing tests: passing frames every 5 s stay verified past 8 s with the same `proof_id`; at 60 s the status is `required`; a gap over 8 s expires it; a spoof frame or different face still ends it at once.
+- [x] `_Proof` gains `hard_expires_at`. A passing `verify_frame` sets `expires_at = min(now + 8, hard_expires_at)` under the lock. Keep `proof_id`, because the name tracker is keyed on it.
+- [x] `FrameLivenessResult.expires_in_seconds: Optional[int] = None`; `/api/recognize` returns it inside `liveness` when set. The default keeps the `verified_liveness` test fixture working.
 
 ### 4. React live page
 Files, in `frontend/src/`: `features/live-vision/useRecognitionLoop.ts`, `features/live-vision/LiveVisionPage.tsx`, `services/api/recognition.ts`, and `useRecognitionLoop.test.ts`
 
-- [ ] Failing tests: pressing scan right after a rejection starts a new challenge; live mode still waits 5 s; an extended proof causes no new challenge; the server's rejection message reaches the page.
-- [ ] Schemas: optional `reason` on verification, optional `expires_in_seconds` on `liveness`.
-- [ ] Put the 5 s wait in `livenessRetryAt`, respected only by live `tick()`. `backoffUntil` remains for 429/503/dropped and still blocks everything.
-- [ ] After a verified recognition with `expires_in_seconds`, extend `livenessExpiresAt`, minus the existing `PROOF_EXPIRY_MARGIN_MS`.
-- [ ] `onLivenessStatus(status, message?)`: show and speak the server's message, falling back to the current text.
-- [ ] Capture 10 frames every 640 ms. Speak only the prompt, without "Blink once."
-- [ ] For `required` on a camera frame (`frame.image` unset), say the live check ran out, not "still image".
+- [x] Failing tests: pressing scan right after a rejection starts a new challenge; live mode still waits 5 s; an extended proof causes no new challenge; the server's rejection message reaches the page.
+- [x] Schemas: optional `reason` on verification, optional `expires_in_seconds` on `liveness`.
+- [x] Put the 5 s wait in `livenessRetryAt`, respected only by live `tick()`. `backoffUntil` remains for 429/503/dropped and still blocks everything.
+- [x] After a verified recognition with `expires_in_seconds`, extend `livenessExpiresAt`, minus the existing `PROOF_EXPIRY_MARGIN_MS`.
+- [x] `onLivenessStatus(status, message?)`: show and speak the server's message, falling back to the current text.
+- [x] Capture 10 frames every 640 ms. Speak only the prompt, without "Blink once."
+- [x] For `required` on a camera frame (`frame.image` unset), say the live check ran out, not "still image".
 
 ### 5. Classic live page
 File: `app/static/js/recognition.js`
 
-- [ ] Same frame count and pace, no "Blink once", extend `liveProofExpiresAt` from the response, show the server's message, same "ran out" wording for camera frames. Its button already clears the retry wait.
-- [ ] Covered by the classic-page test in `frontend/e2e/live.spec.ts`; add an assertion for 10 frames and the spoken prompt.
+- [x] Same frame count and pace, no "Blink once", extend `liveProofExpiresAt` from the response, show the server's message, same "ran out" wording for camera frames. Its button already clears the retry wait.
+- [x] Covered by the classic-page test in `frontend/e2e/live.spec.ts`; add an assertion for 10 frames and the spoken prompt.
 
 ### 6. Docs
 Update the limits and behaviour in `docs/recognition-pipeline.md`, `docs/architecture.md`, `docs/threat-model.md` (record the 60 s extension and its tradeoff) and `docs/eye-blink-detection.md` (blink no longer requested).
@@ -128,3 +128,9 @@ Delivery: push and open a PR only when you say so. Only you merge.
 
 | Task | Result | Commit | Deviations |
 |---|---|---|---|
+| 1 | Done | 216a71b | None |
+| 2 | Done | ada5905 | None |
+| 3 | Done | 780fc70 | None |
+| 4-6 | Done | a68f084 | One commit instead of three: both pages, their tests and the docs change together |
+| Verification 1-4 | See the pull request | | Real models at 0.1 CPU with 16 OpenCV threads: rejected after 39 s before, verified after 38.9 s now; 13.1 s with the new single thread |
+| Verification 5-6 | Not run | | Need the owner's webcam and a deploy |
