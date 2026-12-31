@@ -160,3 +160,67 @@ def test_pinned_pad_model_loads_and_returns_a_finite_score(app, sample_face_byte
     score = classifier.score(image, face["box"])
 
     assert np.isfinite(score)
+
+
+def passing_frames():
+    return [frame() for _ in range(4)] + [frame(100) for _ in range(4)]
+
+
+def slow_service(clock, during_detection=lambda service: None):
+    """A service whose detector takes 5 s per frame, like a small shared CPU."""
+
+    class SlowDetector(FakeDetector):
+        def detect_faces(self, image):
+            clock.now += 5.0
+            during_detection(service)
+            return super().detect_faces(image)
+
+    service = liveness.LivenessService(
+        FakeClassifier(),
+        detector_getter=SlowDetector,
+        recognizer_getter=FakeRecognizer,
+        expression_getter=FakeExpressionClassifier,
+        clock=clock,
+    )
+    return service
+
+
+def test_slow_processing_does_not_expire_a_challenge_answered_in_time(monkeypatch):
+    monkeypatch.setattr(liveness.secrets, "choice", lambda actions: "turn_head")
+    clock = Clock()
+    # Another client's challenge purges expired state while this one is being processed.
+    service = slow_service(clock, lambda s: s.issue_challenge(("other", "stream-9999")))
+    challenge = service.issue_challenge(("client", "stream-0005"))
+
+    result = service.verify_challenge(("client", "stream-0005"), challenge["challenge_id"], passing_frames())
+
+    assert clock.now > liveness.CHALLENGE_TTL_SECONDS
+    assert result["verified"] is True
+
+
+def test_challenge_expiry_uses_the_time_the_frames_were_received(monkeypatch):
+    monkeypatch.setattr(liveness.secrets, "choice", lambda actions: "turn_head")
+    clock = Clock()
+    service = make_service(clock)
+    key = ("client", "stream-0006")
+
+    challenge = service.issue_challenge(key)
+    clock.now = 30.0  # waited in the queue
+    assert service.verify_challenge(
+        key, challenge["challenge_id"], passing_frames(), received_at=19.0
+    )["verified"] is True
+
+    challenge = service.issue_challenge(key)
+    late = clock.now + liveness.CHALLENGE_TTL_SECONDS
+    assert service.verify_challenge(
+        key, challenge["challenge_id"], passing_frames(), received_at=late
+    )["verified"] is False
+
+
+def test_a_newer_challenge_invalidates_the_one_being_processed(monkeypatch):
+    monkeypatch.setattr(liveness.secrets, "choice", lambda actions: "turn_head")
+    key = ("client", "stream-0007")
+    service = slow_service(Clock(), lambda s: s.issue_challenge(key))
+    challenge = service.issue_challenge(key)
+
+    assert service.verify_challenge(key, challenge["challenge_id"], passing_frames())["verified"] is False

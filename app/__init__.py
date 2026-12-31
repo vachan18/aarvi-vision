@@ -1,4 +1,5 @@
 """Application factory for AARVI."""
+import cv2
 from flask import Flask
 
 from .auth import register_api_auth
@@ -27,6 +28,10 @@ def create_app(config_object=Config) -> Flask:
     app.json.sort_keys = False  # keep response fields in a readable order
 
     setup_structured_logging(app)
+
+    # The frame queue already runs two workers. More OpenCV threads only fight over the
+    # fraction of a CPU a small host gives, which made live checks several times slower.
+    cv2.setNumThreads(1)
 
     # Secure-by-default: production refuses to start without its secrets, before
     # any data directory or database is touched ([H4] #78).

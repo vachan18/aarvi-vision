@@ -23,6 +23,8 @@ MIN_FACE_SIZE = 64
 MIN_CHALLENGE_FRAMES = 8
 MAX_CHALLENGE_FRAMES = 24
 CHALLENGE_TTL_SECONDS = 20.0
+# How long a verification may run once its frames arrived: gunicorn's request timeout.
+VERIFICATION_TIMEOUT_SECONDS = 120.0
 PROOF_TTL_SECONDS = 8.0
 TRACK_COSINE_THRESHOLD = 0.30
 MAX_STREAMS = 512
@@ -198,18 +200,29 @@ class LivenessService:
         stream_key: Hashable,
         challenge_id: str,
         frames_bgr: Sequence[np.ndarray],
+        received_at: Optional[float] = None,
     ) -> Dict[str, Any]:
+        """Check the frames of one challenge.
+
+        The time limit applies to ``received_at`` (``time.monotonic()`` when the frames
+        had fully arrived), so a slow server never fails a person who answered in time.
+        """
         now = self._clock()
+        if received_at is None:
+            received_at = now
         with self._lock:
             challenge = self._challenges.pop(stream_key, None)
             epoch = self._challenge_epochs.get(stream_key)
+            if epoch is not None and epoch[0] == challenge_id:
+                # Keep the epoch while the frames are processed, or _purge would drop it.
+                self._challenge_epochs[stream_key] = (challenge_id, now + VERIFICATION_TIMEOUT_SECONDS)
             self._proofs.pop(stream_key, None)
         if (
             challenge is None
             or challenge.challenge_id != challenge_id
             or epoch is None
             or epoch[0] != challenge_id
-            or now >= challenge.expires_at
+            or received_at >= challenge.expires_at
             or not MIN_CHALLENGE_FRAMES <= len(frames_bgr) <= MAX_CHALLENGE_FRAMES
         ):
             return self._failed_verification()
@@ -274,7 +287,6 @@ class LivenessService:
                 current_epoch is None
                 or current_epoch[0] != challenge_id
                 or stream_key in self._challenges
-                or completed_at >= challenge.expires_at
             ):
                 return self._failed_verification()
             self._proofs[stream_key] = proof
