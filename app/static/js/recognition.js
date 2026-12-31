@@ -76,8 +76,10 @@
   let livenessRetryAt = 0;
   // The server starts a proof's clock before its answer arrives, so renew the proof a little early.
   const PROOF_EXPIRY_MARGIN_MS = 1000;
-  // 16 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it.
-  const LIVENESS_FRAME_INTERVAL_MS = 400;
+  // 10 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it.
+  // The server checks every frame, so more frames make a slow server slower.
+  const LIVENESS_FRAME_COUNT = 10;
+  const LIVENESS_FRAME_INTERVAL_MS = 640;
 
   function newStreamId() {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -574,7 +576,9 @@
       liveProofExpiresAt = 0;
       livenessRetryAt = Date.now() + 5000;
       const message = data.liveness.status === 'required'
-        ? 'AARVI cannot identify a person from a still image. Turn on the camera and follow the spoken live check.'
+        ? (data.fromCamera
+          ? 'The live check ran out of time. Please try again.'
+          : 'AARVI cannot identify a person from a still image. Turn on the camera and follow the spoken live check.')
         : 'AARVI could not confirm a live person. Move away from photos or screens and follow the spoken direction.';
       speakAnnouncement(message, true);
       return;
@@ -1020,11 +1024,11 @@
     });
     if (!challengeResponse.ok) throw new Error('Could not start the live identity check.');
     const challenge = await challengeResponse.json();
-    speakAnnouncement('Blink once. ' + challenge.prompt, true);
+    speakAnnouncement(challenge.prompt, true);
 
     await new Promise(resolve => window.setTimeout(resolve, 900));
     const frames = [];
-    for (let index = 0; index < 16; index++) {
+    for (let index = 0; index < LIVENESS_FRAME_COUNT; index++) {
       if (signal.aborted) return false;
       const frame = captureLivenessFrame();
       if (!frame) throw new Error('The camera is not ready for the live identity check.');
@@ -1047,7 +1051,8 @@
     if (!verification.verified) {
       liveProofExpiresAt = 0;
       livenessRetryAt = Date.now() + 5000;
-      showLivenessStatus('Live check not confirmed. Follow the spoken direction and try again.');
+      showLivenessStatus('Live check not confirmed. '
+        + (verification.message || 'Follow the spoken direction and try again.'));
       speakAnnouncement(
         verification.message || 'AARVI could not confirm a live person. Please follow the spoken direction.',
         true
@@ -1128,6 +1133,11 @@
 
       if (resp.status === 200 && data.status === 'ok') {
         data.faces = (data.faces || []).map(applyConfirmation);
+        data.fromCamera = Boolean(streamId);
+        // Each passing frame renews the server's proof.
+        if (streamId && data.liveness && data.liveness.status === 'verified' && data.liveness.expires_in_seconds) {
+          liveProofExpiresAt = Date.now() + data.liveness.expires_in_seconds * 1000 - PROOF_EXPIRY_MARGIN_MS;
+        }
         updateResultsUI(data);
         drawDetections(data.faces, originalWidth, originalHeight);
       } else {

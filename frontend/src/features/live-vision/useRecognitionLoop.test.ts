@@ -120,7 +120,7 @@ function setup(captureFrame: () => Frame | null = () => FRAME) {
       onError,
     }),
   );
-  return { hook, onResult, onError };
+  return { hook, onResult, onError, onLivenessStatus };
 }
 
 async function answerLiveness(server: ReturnType<typeof fakeServer>) {
@@ -280,6 +280,68 @@ describe('useRecognitionLoop', () => {
     await server.answer({ status: 'ok', verified: false });
     expect(server.calls).toBe(2);
     expect(onResult).not.toHaveBeenCalled();
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
+  it('passes on why the check failed, and lets the user retry at once', async () => {
+    const server = fakeServer();
+    const { hook, onLivenessStatus } = setup();
+    const scan = () =>
+      act(async () => {
+        void hook.result.current.scanOnce();
+        await Promise.resolve();
+      });
+    await scan();
+    await server.answer();
+    await advance(0);
+    await server.answer({ status: 'ok', verified: false, reason: 'too_far', message: 'Please move closer.' });
+    expect(onLivenessStatus).toHaveBeenLastCalledWith('rejected', 'Please move closer.');
+
+    await scan();
+    expect(server.calls).toBe(3);
+    expect(server.lastUrl).toContain('/api/liveness/challenge');
+  });
+
+  it('continuous mode waits 5 s after a failed check, also when the page becomes visible', async () => {
+    const server = fakeServer();
+    const { hook } = setup();
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    await server.answer();
+    await advance(0);
+    await server.answer({ status: 'ok', verified: false });
+    await advance(4000);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await advance(900);
+    expect(server.calls).toBe(2);
+    await advance(200);
+    expect(server.calls).toBe(3);
+    act(() => {
+      hook.result.current.setLive(false);
+    });
+  });
+
+  it('asks for no new live check while the server keeps renewing the proof', async () => {
+    const server = fakeServer();
+    const { hook } = setup();
+    const renewed = { ...OK, liveness: { status: 'verified', expires_in_seconds: 8 } };
+    await act(async () => {
+      hook.result.current.setLive(true);
+      await Promise.resolve();
+    });
+    await answerLiveness(server);
+    await server.answer(renewed);
+    for (let index = 0; index < 10; index++) {
+      await advance(LIVE_INTERVAL_MS); // 12 s in all, longer than one proof
+      expect(server.lastUrl).toContain('/api/recognize');
+      await server.answer(renewed);
+    }
     act(() => {
       hook.result.current.setLive(false);
     });

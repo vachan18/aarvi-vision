@@ -147,9 +147,11 @@ test('classic Live Vision shows a rejected live check without a stale identity',
  */
 async function answerAsVerified(page: Page) {
   let frames = 0;
-  await page.route('**/api/liveness/verify', (route) =>
-    route.fulfill({ json: { status: 'ok', verified: true, expires_in_seconds: 8 } }),
-  );
+  await page.route('**/api/liveness/verify', (route) => {
+    const body = route.request().postDataJSON() as { frames: string[] };
+    expect(body.frames).toHaveLength(10);
+    return route.fulfill({ json: { status: 'ok', verified: true, expires_in_seconds: 8 } });
+  });
   await page.route('**/api/recognize', (route) => {
     frames++;
     const confirmed = frames >= 2;
@@ -199,6 +201,10 @@ test('classic Live Vision: one scan names a verified person', async ({ page }) =
     return !!video && video.videoWidth > 0 && video.readyState >= 2;
   });
   await page.locator('#recognize-btn').click();
+  // Only what the server checks is asked for: a head turn or a smile, never a blink.
+  await expect(page.locator('#latest-announcement-text')).toHaveText(
+    /^Please (turn your head|relax your face)/,
+  );
   await expect(page.locator('#result-person')).toContainText(PERSON, { timeout: 15_000 });
   expect(framesSent()).toBe(2);
 });

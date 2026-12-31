@@ -74,7 +74,13 @@ const recognitionOkSchema = z.object({
   status: z.literal('ok'),
   faces_count: z.number().int(),
   faces: z.array(faceSchema),
-  liveness: z.object({ status: z.enum(['required', 'rejected', 'verified']) }).optional(),
+  liveness: z
+    .object({
+      status: z.enum(['required', 'rejected', 'verified']),
+      /** How long the server still accepts this live check; each passing frame renews it. */
+      expires_in_seconds: z.number().int().optional(),
+    })
+    .optional(),
   /** The server's similarity cutoff for a match (RECOGNITION_COSINE_THRESHOLD). */
   match_threshold: z.number().optional(),
   processing_time_ms: z.number(),
@@ -104,6 +110,8 @@ const livenessVerificationSchema = z.object({
   status: z.literal('ok'),
   verified: z.boolean(),
   expires_in_seconds: z.number().int().optional(),
+  /** Why it failed: expired, no_face, multiple_faces, too_far, action_not_seen or not_live. */
+  reason: z.string().optional(),
   message: z.string().optional(),
 });
 

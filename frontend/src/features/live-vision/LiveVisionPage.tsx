@@ -60,8 +60,12 @@ const CAMERA_STATUS_TEXT = {
   error: 'Camera needs attention',
 } as const;
 
-/** 16 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it. */
-const LIVENESS_FRAME_INTERVAL_MS = 400;
+/**
+ * 10 frames at this pace cover about 6 s, long enough to hear the spoken direction and follow it.
+ * The server checks every frame, so more frames make a slow server slower.
+ */
+const LIVENESS_FRAME_COUNT = 10;
+const LIVENESS_FRAME_INTERVAL_MS = 640;
 
 export function LiveVisionPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -127,7 +131,9 @@ export function LiveVisionPage() {
       if (data.liveness && data.liveness.status !== 'verified') {
         const message =
           data.liveness.status === 'required'
-            ? 'AARVI cannot identify a person from a still image. Turn on the camera and follow the spoken live check.'
+            ? frame.image // only uploads carry their picture
+              ? 'AARVI cannot identify a person from a still image. Turn on the camera and follow the spoken live check.'
+              : 'The live check ran out of time. Please try again.'
             : 'AARVI could not confirm a live person. Please move away from photos or screens and follow the spoken direction.';
         setNotice(message);
         announcementState.current = INITIAL_ANNOUNCEMENT_STATE;
@@ -192,7 +198,7 @@ export function LiveVisionPage() {
       if (!video || camera.status !== 'on') throw new Error('The camera is not ready for a live check.');
       const frames: string[] = [];
       await new Promise<void>((resolve) => window.setTimeout(resolve, 900));
-      for (let index = 0; index < 16; index++) {
+      for (let index = 0; index < LIVENESS_FRAME_COUNT; index++) {
         if (signal.aborted) return [];
         const frame = captureVideoFrame(
           video,
@@ -211,14 +217,14 @@ export function LiveVisionPage() {
 
   const onLivenessPrompt = useCallback(
     (prompt: string) => {
-      voice.announce(`Blink once. ${prompt}`, 'urgent');
+      voice.announce(prompt, 'urgent');
       setNotice('Follow the spoken direction to confirm a live person.');
     },
     [voice],
   );
 
   const onLivenessStatus = useCallback(
-    (status: 'checking' | 'verified' | 'rejected') => {
+    (status: 'checking' | 'verified' | 'rejected', serverMessage?: string) => {
       if (status === 'checking') {
         setResult(null);
         setLivenessStatus('checking');
@@ -229,6 +235,7 @@ export function LiveVisionPage() {
       } else {
         setLivenessStatus('rejected');
         const message =
+          serverMessage ??
           'AARVI could not confirm a live person. Please move away from photos or screens and try the spoken direction again.';
         setNotice(message);
         voice.announce(message, 'urgent');
