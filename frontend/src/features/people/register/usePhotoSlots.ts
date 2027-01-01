@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { readAsDataUrl } from '../shared/dataUrl';
+import { preparePhoto } from '../shared/preparePhoto';
 import { POSE_SLOTS } from './poses';
 
 export interface SlotPhoto {
@@ -36,8 +37,9 @@ export function usePhotoSlots() {
     async (index: number, blob: Blob, filename: string, source: SlotPhoto['source']): Promise<boolean> => {
       const version = bump(versions.current, index);
       try {
-        const previewUrl = await readAsDataUrl(blob);
-        if (versions.current[index] === version) setSlot(index, { blob, filename, previewUrl, source });
+        const photo = await preparePhoto(blob, filename);
+        const previewUrl = await readAsDataUrl(photo.blob);
+        if (versions.current[index] === version) setSlot(index, { ...photo, previewUrl, source });
         return true;
       } catch {
         return false;
