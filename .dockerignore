@@ -7,8 +7,7 @@ __pycache__
 .git
 .github
 data/app.db
-data/faces/*
-!data/faces/.gitkeep
+data/faces
 tests/
 # Never bake a local photo encryption key into the image ([H1] #75)
 data/.encryption_key*
