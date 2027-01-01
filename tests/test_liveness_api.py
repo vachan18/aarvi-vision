@@ -163,3 +163,58 @@ def test_recognition_tells_the_client_how_long_the_proof_lasts(client, sample_fa
     )
 
     assert response.get_json()["liveness"] == {"status": "verified", "expires_in_seconds": 8}
+
+
+def _from_ip(app, ip):
+    """A browser at this address; the session and stream id may outlive the address."""
+    client = app.test_client()
+    client.environ_base["REMOTE_ADDR"] = ip
+    return client
+
+
+def _verify_from_another_address(app, stream_id, image_bytes):
+    encoded = f"data:image/jpeg;base64,{base64.b64encode(image_bytes).decode('ascii')}"
+    challenge = _from_ip(app, "203.0.113.5").post(
+        "/api/liveness/challenge", json={"stream_id": stream_id}
+    ).get_json()
+    return _from_ip(app, "198.51.100.9").post(
+        "/api/liveness/verify",
+        json={"stream_id": stream_id, "challenge_id": challenge["challenge_id"], "frames": [encoded] * 10},
+    ).get_json()
+
+
+def test_a_changed_address_does_not_end_a_live_check(app, sample_face_bytes):
+    """Phones switch between networks, and IPv4 and IPv6, in the middle of a check."""
+    result = _verify_from_another_address(app, "0123456789abcdef" * 2, sample_face_bytes)
+
+    # The still photo is judged on its frames instead of being lost with the old address.
+    assert result["reason"] in {"not_live", "action_not_seen"}
+
+
+def test_a_guessable_stream_id_stays_bound_to_its_address(app, sample_face_bytes):
+    result = _verify_from_another_address(app, "short-stream-001", sample_face_bytes)
+
+    assert (result["verified"], result["reason"]) == (False, "interrupted")
+
+
+def test_recognition_uses_the_same_stream_key_as_the_live_check(app, sample_face_bytes, monkeypatch):
+    keys = []
+
+    class Service:
+        def issue_challenge(self, stream_key):
+            keys.append(stream_key)
+            return {"status": "ok"}
+
+        def verify_frame(self, stream_key, image_bgr, detected_faces):
+            keys.append(stream_key)
+            return FrameLivenessResult("required")
+
+    monkeypatch.setattr("app.routes.api.get_liveness_service", Service)
+    monkeypatch.setattr("app.services.recognition_service.get_liveness_service", Service)
+    stream_id = "fedcba9876543210" * 2
+    encoded = base64.b64encode(sample_face_bytes).decode("ascii")
+    _from_ip(app, "203.0.113.5").post("/api/liveness/challenge", json={"stream_id": stream_id})
+    _from_ip(app, "198.51.100.9").post("/api/recognize", json={"image": encoded, "stream_id": stream_id})
+
+    assert len(keys) == 2
+    assert keys[0] == keys[1]

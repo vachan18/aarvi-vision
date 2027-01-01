@@ -168,11 +168,11 @@ def passing_frames():
 
 
 def slow_service(clock, during_detection=lambda service: None):
-    """A service whose detector takes 5 s per frame, like a small shared CPU."""
+    """A service whose detector takes 10 s per frame, like a small shared CPU."""
 
     class SlowDetector(FakeDetector):
         def detect_faces(self, image):
-            clock.now += 5.0
+            clock.now += 10.0
             during_detection(service)
             return super().detect_faces(image)
 
@@ -375,3 +375,51 @@ def test_a_spoof_or_another_face_ends_an_extended_proof(monkeypatch):
     assert check().status == "rejected"
     monkeypatch.undo()
     assert check().status == "required"
+
+
+def test_a_lost_or_replaced_challenge_is_not_called_a_timeout():
+    service = make_service()
+    key = ("client", "stream-0013")
+    lost = service.verify_challenge(key, "a" * 32, passing_frames())
+    assert (lost["verified"], lost["reason"]) == (False, "interrupted")
+    assert lost["message"] == "The live check was interrupted. Please try again."
+
+    old = service.issue_challenge(key)
+    service.issue_challenge(key)
+    assert service.verify_challenge(key, old["challenge_id"], passing_frames())["reason"] == "interrupted"
+
+
+def test_a_challenge_purged_after_its_deadline_is_still_called_a_timeout():
+    clock = Clock()
+    service = make_service(clock)
+    key = ("client", "stream-0014")
+    challenge = service.issue_challenge(key)
+    clock.now = liveness.CHALLENGE_TTL_SECONDS + 1
+    service.issue_challenge(("other", "stream-9999"))  # purges expired challenges
+
+    late = service.verify_challenge(key, challenge["challenge_id"], passing_frames())
+    assert late["reason"] == "expired"
+
+
+def test_a_slow_upload_has_time_to_arrive(monkeypatch):
+    monkeypatch.setattr(liveness.secrets, "choice", lambda actions: "turn_head")
+    service = make_service()
+    key = ("client", "stream-0015")
+    challenge = service.issue_challenge(key)
+
+    assert challenge["expires_in_seconds"] == 40
+    assert service.verify_challenge(
+        key, challenge["challenge_id"], passing_frames(), received_at=39.0
+    )["verified"] is True
+
+
+def test_a_failed_check_logs_why_without_identifying_anyone(caplog):
+    service = make_service()
+    key = ("203.0.113.5", "stream-0016")
+    challenge = service.issue_challenge(key)
+    with caplog.at_level("INFO", logger=liveness.__name__):
+        service.verify_challenge(key, challenge["challenge_id"], passing_frames(), received_at=45.0)
+
+    assert "expired" in caplog.text and "45.0" in caplog.text
+    for private in ("203.0.113.5", "stream-0016", challenge["challenge_id"]):
+        assert private not in caplog.text
