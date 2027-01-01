@@ -37,7 +37,9 @@ RUN python scripts/download_models.py --verify-only
 
 # Code stays owned by root and read-only for the app user; only data/ is writable.
 # chmod also clears the read-only bit a Windows build context can carry ([I6] #211).
-RUN mkdir -p data/faces \
+# data/faces must not be in the image: overlayfs cannot rename a directory from an image
+# layer (EXDEV), and a restore renames it. The app creates it on start.
+RUN mkdir -p data \
     && groupadd -r appuser && useradd -r -g appuser -d /app appuser \
     && chown -R appuser:appuser data \
     && chmod -R u+rwX,go-rwx data

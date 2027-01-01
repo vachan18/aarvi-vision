@@ -228,6 +228,19 @@ jobs:
           docker stop -t 30 aarvi-smoke
           test "$(docker inspect -f '{{.State.ExitCode}}' aarvi-smoke)" = 0
 
+      # On the image's own data directory, as on Render: a restore renames data/faces,
+      # which fails if that directory comes from an image layer.
+      - name: Restore a backup inside the image
+        run: |
+          docker run --rm -i -e APP_ENV=development aarvi-vision:ci python - <<'PY'
+          from app import create_app
+          from app.services.backup_service import BackupService
+
+          with create_app().app_context():
+              archive, _ = BackupService.export_backup()
+              print(BackupService.import_backup(archive.getvalue()))
+          PY
+
       - name: Container logs
         if: failure()
         run: docker logs aarvi-smoke || true
