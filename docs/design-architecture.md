@@ -222,11 +222,12 @@ Care has four tabs, nouns, fixed order: **Home** (`/`), **People** (`/manage`, `
 │ │      Who's here?        │ │  120 px marigold, full width
 │ └─────────────────────────┘ │
 │  Keep watching  ( switch )  │
+│  Count eye blinks ( switch )│
 └─────────────────────────────┘
 ```
 
 - Tapping the answer field repeats the announcement.
-- **More** opens an in-page sheet with: recognise from a photo, choose camera, save snapshot, auto-snapshot, blink counter, expression estimate and similarity (all existing features).
+- **More** opens an in-page sheet with: recognise from a photo, choose camera, save snapshot, auto-snapshot, expression estimate and similarity (all existing features).
 - Camera off: the answer field shows "Camera is off" in neutral, and "Who's here?" starts the camera and scans.
 - Several people: the field splits into stacked colour bands, one per person, largest face first; speech says "Alice and Ben, and someone I don't know".
 - Desktop: answer field on the left two-thirds, camera and controls on the right third; tablet landscape the same; phone as drawn.

@@ -1,6 +1,7 @@
 # Eye-blink detection
 
-AARVI offers optional, browser-side blink detection on the Dashboard. It uses the
+AARVI offers optional, browser-side blink detection on the live page (**Count eye blinks**, below
+**Keep watching**, or **Recognize continuously** on the classic page; off until switched on). It uses the
 MediaPipe Face Landmarker model to estimate left- and right-eye blink blendshape
 scores, then counts a blink only after a short closed-to-open transition.
 
