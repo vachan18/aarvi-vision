@@ -1,19 +1,9 @@
-import {
-  EyeIcon,
-  PulseIcon,
-  UserCheckIcon,
-  UserCircleDashedIcon,
-  UsersThreeIcon,
-} from '@phosphor-icons/react';
+import { PulseIcon, UserCheckIcon, UserCircleDashedIcon, UsersThreeIcon } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useId } from 'react';
 
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/cn';
 import type { Face, RecognitionResult } from '@/services/api/recognition';
-
-import type { FaceBlinks } from '../useEyeBlink';
 
 /** Shown only until the first answer arrives: the server sends its own cutoff (match_threshold). */
 export const DEFAULT_MATCH_CUTOFF = 0.4;
@@ -184,17 +174,9 @@ interface ResultsPanelProps {
   result: RecognitionResult | null;
   cameraOn: boolean;
   scanning: boolean;
-  blink: {
-    enabled: boolean;
-    onToggle: (on: boolean) => void;
-    count: number;
-    faces: FaceBlinks[];
-    status: string;
-  };
 }
 
-export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanelProps) {
-  const blinkFacesHeadingId = useId();
+export function ResultsPanel({ result, cameraOn, scanning }: ResultsPanelProps) {
   const faces = result?.faces ?? [];
   const known = faces.filter((f) => f.status === 'recognized');
   const notKnown = faces.length - known.length;
@@ -306,45 +288,6 @@ export function ResultsPanel({ result, cameraOn, scanning, blink }: ResultsPanel
             only after several frames agree. Expressions are probabilistic visual cues, not proof of how
             someone feels.
           </p>
-        </details>
-
-        <details className="rounded-md border border-border bg-raised">
-          <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-sm font-medium text-text">
-            <EyeIcon aria-hidden="true" className="size-4 text-text-3" />
-            Eye blink detection
-          </summary>
-          <div className="flex flex-col gap-2 px-3 pb-3">
-            <Switch
-              label="Detect blinks on this device"
-              checked={blink.enabled}
-              onChange={(event) => {
-                blink.onToggle(event.target.checked);
-              }}
-            />
-            <p className="text-sm text-text">
-              <strong className="tabular">{blink.count}</strong> blinks this camera session
-            </p>
-            {blink.faces.length > 1 && (
-              <div>
-                <h3 id={blinkFacesHeadingId} className="mb-2 text-sm font-semibold text-text-3">
-                  Blinks per face, left to right
-                </h3>
-                <ul aria-labelledby={blinkFacesHeadingId} className="flex flex-col gap-2 text-sm text-text">
-                  {blink.faces.map((face, index) => (
-                    <li key={face.trackId}>
-                      <span className="text-text-2">Face {index + 1}:</span>{' '}
-                      <strong className="tabular">{face.count}</strong>{' '}
-                      {face.count === 1 ? 'blink' : 'blinks'}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <p className="text-sm text-text-2" role="status" aria-live="polite">
-              {blink.status}
-            </p>
-            <p className="text-sm text-text-2">Optional. Blink counts stay in memory and are not saved.</p>
-          </div>
         </details>
       </div>
     </section>

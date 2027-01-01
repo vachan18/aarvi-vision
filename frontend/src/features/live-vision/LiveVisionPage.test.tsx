@@ -75,6 +75,9 @@ describe('Live Vision page', () => {
     expect(screen.getByRole('button', { name: "Who's here?" })).toBeDisabled();
     expect(screen.getByRole('switch', { name: /Keep watching/ })).toBeDisabled();
 
+    // The optional blink counter is in plain view and starts off.
+    expect(screen.getByRole('switch', { name: 'Count eye blinks' })).not.toBeChecked();
+
     // Details and voice settings sit behind More.
     expect(screen.queryByRole('heading', { name: 'Recognition' })).not.toBeInTheDocument();
     const more = screen.getByRole('button', { name: 'More' });
