@@ -35,6 +35,8 @@ export const authStatusSchema = z.object({
   api_key_required: z.boolean().default(false),
   /** This browser holds a key (or admin) session, or no key is required. */
   api_authenticated: z.boolean().default(true),
+  /** An encrypted copy is kept with an outside provider: privacy text must say so. */
+  offsite_copy: z.boolean().default(false),
 });
 export type AuthStatus = z.infer<typeof authStatusSchema>;
 

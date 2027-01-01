@@ -11,7 +11,7 @@ Update this document in the same pull request whenever you change a data flow, a
 
 ## 1. System and data flows
 
-AARVI is a single Flask process (Gunicorn, 1 worker, 4 threads). The browser sends camera frames to it, and it detects, recognises and announces faces. All face processing happens on the server you run. No frame, embedding or name is sent to a third party.
+AARVI is a single Flask process (Gunicorn, 1 worker, 4 threads). The browser sends camera frames to it, and it detects, recognises and announces faces. All face processing happens on the server you run. No frame, embedding or name is sent to a third party, unless the optional [outside copy](deployment.md#outside-copy-supabase) is on: then an encrypted copy is kept with a database provider that does not get the key.
 
 ```mermaid
 flowchart LR
@@ -84,8 +84,10 @@ Trust boundaries:
 | Names and recognition history | `persons`, `recognition_logs` | API key (optional) and admin for exports; ids only in events and audit logs | Personal data |
 | Session cookie and `SECRET_KEY` | Browser cookie / environment | Signed, HttpOnly, SameSite=Lax, Secure in production; revocable epochs | Grants access |
 | `ENCRYPTION_KEY` | Environment or `data/.encryption_key` (0600) | Required in production; never in backups or the image; `keys status` and `keys verify-backup-copy` check it (#206) | Unlocks every photo, thumbnail, embedding and backup; signs backups |
+| `SNAPSHOT_DATABASE_URL` | Environment | Never logged or shown in errors | Lets its holder delete or replace the encrypted copy |
 | `API_KEY`, `ADMIN_PASSCODE` hash | Environment | Constant-time compare; Werkzeug hash only in production; redacted from logs | Grants access |
 | Backup ZIPs | Admin's download folder | Database and photos encrypted as one payload bound to an HMAC-signed manifest that holds no personal data (#205) | Contains all of the above except the key |
+| Outside copy (optional, `SNAPSHOT_DATABASE_URL`) | Schema `aarvi_private` in an outside PostgreSQL | Photos as stored (AES-256-GCM); database sealed under a subkey of the photo key; HMAC-signed manifest; TLS with certificate and host name checks; only the newest server may write | Contains all of the above except the key. The provider can delete it or return an older version, which is not detected |
 | Erasure ledger | `erasure_ledger` table | One fingerprint per erased person (hash of id and timestamps), no name (#207) | Low: proves an erasure, identifies no one |
 | Logs | stdout, then the host's sink | Face data, vectors and credentials redacted; client IP pseudonymised (`LOG_CLIENT_IP=hashed`) | Operational, low after redaction |
 | ONNX model weights | `models/` | Pinned upstream revisions and SHA-256; MiniFASNet V2 SE from `facenox/face-antispoof-onnx` v1.0.0 | Integrity of liveness and every match |
@@ -143,7 +145,7 @@ Status values: **Mitigated**; **Partial** (some exposure remains, described in t
 | D2 | A backup ZIP bomb fills memory or disk | Backup import | 50 MB upload cap on the import and batch routes only, 10 MB everywhere else (#211); refused if it expands past `BACKUP_MAX_UNCOMPRESSED_BYTES` (512 MB) or has more than `BACKUP_MAX_ENTRIES` files (#116) | Mitigated |
 | D3 | Live-event streams hold every server thread | SSE | `SSE_MAX_SUBSCRIBERS` (2) and a 300 s stream lifetime (#84) | Mitigated |
 | D4 | Batch upload and unknown-face enrolment have no rate limit | Admin routes | Admin-only, 50 MB cap on batch archives | Accepted risk |
-| D5 | A restart or deploy loses every enrolled person, photo, history row and the erasure ledger | `data/` on the live service | `PERSISTENT_STORAGE=false` logs a warning on every start; [disaster-recovery.md](disaster-recovery.md#ephemeral-hosts-render-free-plan) gives the export-and-restore routine | Accepted risk: production readiness not met |
+| D5 | A restart or deploy loses every enrolled person, photo, history row and the erasure ledger | `data/` on the live service | `PERSISTENT_STORAGE=false` logs a warning on every start; [disaster-recovery.md](disaster-recovery.md#ephemeral-hosts-render-free-plan) gives the export-and-restore routine; the optional [outside copy](deployment.md#outside-copy-supabase) restores everything on start | Accepted risk: production readiness not met until `SNAPSHOT_DATABASE_URL` is set |
 | E1 | Open mode (no `ADMIN_PASSCODE`) makes every caller an admin | All writes | Production refuses to start without a hashed passcode (#78); open mode logs a warning | Mitigated |
 | E2 | A new route forgets `@admin_required` | All writes | `tests/test_admin_route_policy.py` fails on any unsafe `/api` route without it (#76) | Mitigated |
 | E3 | CORS lets another site act with the admin's cookie | Session | CORS off by default; `*` never with credentials (#77) | Mitigated |
@@ -162,7 +164,7 @@ Each accepted risk names who accepted it (the maintainer, as part of #116) and w
 | I15 | Affects only the legacy classic UI, which the React app is replacing (#138). Google sees an IP and a font request, not face data. | The classic UI stays after the React migration. |
 | I17 | One instance on a free plan, with the host's secret store as the only key store. A KMS (#217) would add an outside dependency, cost and a network call at startup, and protect only against someone who can already read the service's environment, which on this host means the owner's account. Closed as won't-do on 2026-12-12. | More than one instance, a paid or self-managed host, or a requirement for key rotation without a redeploy. |
 | D4 | Both routes need an admin session, and their inputs are size-capped. An admin flooding their own server is outside the threat model. | Non-admin roles can reach these routes. |
-| D5 | The owner keeps the live service on Render's free plan, which has no disk (#188, #211). The live site is a demo until a disk is attached. | Real people are enrolled on the live service. |
+| D5 | The owner keeps the live service on Render's free plan, which has no disk (#188, #211). The live site is a demo until a disk is attached or the outside copy is set up. | Real people are enrolled on the live service. |
 
 ## 6. Production hardening checklist
 

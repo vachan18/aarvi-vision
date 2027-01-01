@@ -17,6 +17,7 @@ from .security import (
 )
 from .services.embedding_crypto import run_embedding_migration
 from .services.image_encryption_service import init_photo_encryption
+from .services.offsite_snapshot_service import start_offsite_snapshot
 from .services.recognition_log_service import init_history_thumbnails
 from .services.scheduler_service import start_maintenance_scheduler
 from .startup_checks import enforce_deployment_checks, enforce_startup_policy
@@ -53,6 +54,8 @@ def create_app(config_object=Config) -> Flask:
     init_history_thumbnails(app)
     # Needs the photo key: encrypts face embeddings stored in plaintext before [H9] #145.
     run_embedding_migration(app)
+    # Before the scheduler and the first request: an empty server gets its people back.
+    start_offsite_snapshot(app)
     # Runs before authentication: a cross-site write is rejected whatever its credentials ([H10] #146).
     register_csrf_protection(app)
     register_api_auth(app)

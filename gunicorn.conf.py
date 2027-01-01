@@ -27,7 +27,7 @@ control_socket_disable = True
 
 
 def worker_exit(server, worker):
-    """Stop the maintenance scheduler so a purge in progress ends cleanly."""
+    """Stop the maintenance scheduler cleanly, then save the outside copy a last time."""
     # The app this worker loaded; absent when the worker failed to boot, and
     # it must not be imported again here.
     app = getattr(worker, "wsgi", None)
@@ -41,3 +41,11 @@ def worker_exit(server, worker):
             scheduler.stop(5.0)
     except Exception as exc:  # Shutdown must never hang on this.
         server.log.warning("Could not stop the maintenance scheduler: %s", exc)
+    try:
+        from app.services.offsite_snapshot_service import EXTENSION_KEY as OFFSITE_KEY
+
+        offsite = app.extensions.get(OFFSITE_KEY)
+        if offsite is not None:
+            offsite.stop()
+    except Exception as exc:
+        server.log.warning("Could not save the outside copy on shutdown: %s", type(exc).__name__)

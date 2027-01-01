@@ -221,6 +221,42 @@
     });
   }
 
+  var BACKUP_KEY = 'aarvi_backup_state';
+  var BACKUP_WARNINGS = {
+    pending: 'This change is not yet backed up. It could be undone if the server restarts.',
+    partial: 'Some people agreed to the older consent text, so they are not backed up. Register them again with their consent.'
+  };
+
+  /** Show the server's backup warning (header X-AARVI-Backup) at the top of the page. */
+  function showBackupState(state) {
+    var message = BACKUP_WARNINGS[state];
+    var box = document.getElementById('backup-warning');
+    if (!message) {
+      if (state === 'saved') {
+        sessionStorage.removeItem(BACKUP_KEY);
+        if (box) box.remove();
+      }
+      return;
+    }
+    sessionStorage.setItem(BACKUP_KEY, state);
+    if (!box) {
+      box = document.createElement('p');
+      box.id = 'backup-warning';
+      box.className = 'alert alert--danger';
+      box.style.marginBottom = 'var(--s-4)';
+      box.setAttribute('role', 'alert');
+      document.getElementById('main').prepend(box);
+    }
+    box.textContent = message;
+  }
+
+  /** Some pages move on right after a change: show its warning once on the next page too. */
+  function showEarlierBackupState() {
+    var state = sessionStorage.getItem(BACKUP_KEY);
+    showBackupState(state);
+    sessionStorage.removeItem(BACKUP_KEY);
+  }
+
   /**
    * fetch() that prompts for the API key (401) or admin passcode (403) and
    * retries. Each kind is prompted at most once, so it cannot loop.
@@ -230,7 +266,10 @@
     var done = asked || {};
     return window.fetch(url, options).then(function (resp) {
       return signInNeeded(resp).then(function (kind) {
-        if (!kind || done[kind]) return resp;
+        if (!kind || done[kind]) {
+          showBackupState(resp.headers.get('X-AARVI-Backup'));
+          return resp;
+        }
         done[kind] = true;
         return prompt(kind).then(function (ok) {
           return ok ? adminFetch(url, opts, done) : resp;
@@ -277,6 +316,7 @@
   }
 
   function init() {
+    showEarlierBackupState();
     dialog = document.getElementById('admin-passcode-modal');
     if (!dialog) return;
     titleEl = document.getElementById('admin-passcode-title');

@@ -36,7 +36,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const notify = useCallback(
     (message: string, tone: ToastTone = 'info') => {
       const id = nextId.current++;
-      setToasts((list) => [...list.slice(-3), { id, tone, message }]);
+      setToasts((list) => {
+        // Errors stay until dismissed, so a repeated one replaces itself.
+        const others = list.filter((t) => t.tone !== 'error' || t.message !== message);
+        return [...others.slice(-3), { id, tone, message }];
+      });
       if (tone !== 'error')
         window.setTimeout(() => {
           dismiss(id);

@@ -2,7 +2,7 @@
 
 This page covers running AARVI on a server: the Docker image, Render, storage, models and health checks. Before exposing it beyond `localhost`, also work through the [production hardening checklist](threat-model.md#6-production-hardening-checklist).
 
-> **Production readiness is not met on the current Render service.** It runs on Render's free plan, which has no persistent disk. Every deploy or restart starts from an empty `data/` directory: enrolled people, photos, history and the erasure ledger are lost. The owner chose this knowingly ([#188](https://github.com/vachan18/aarvi-vision/issues/188), [#211](https://github.com/vachan18/aarvi-vision/issues/211)). Until a disk is attached, treat the live site as a demo, and use the [backup routine for ephemeral hosts](disaster-recovery.md#ephemeral-hosts-render-free-plan) if its data matters.
+> **Production readiness is not met on the current Render service.** It runs on Render's free plan, which has no persistent disk. Every deploy or restart starts from an empty `data/` directory: enrolled people, photos, history and the erasure ledger are lost. The owner chose this knowingly ([#188](https://github.com/vachan18/aarvi-vision/issues/188), [#211](https://github.com/vachan18/aarvi-vision/issues/211)). Setting up the [outside copy](#outside-copy-supabase) keeps people across restarts. Until that or a disk is in place, treat the live site as a demo, and use the [backup routine for ephemeral hosts](disaster-recovery.md#ephemeral-hosts-render-free-plan) if its data matters.
 
 ## What runs
 
@@ -35,6 +35,8 @@ Optional deployment settings:
 | Variable | Default | Meaning |
 |---|---|---|
 | `PERSISTENT_STORAGE` | `true` | Set `false` on hosts without a persistent disk. Production then logs a warning on every start that data is lost on restart. It does not stop the app. |
+| `SNAPSHOT_DATABASE_URL` | unset | PostgreSQL address for an encrypted copy of everything. See [Outside copy](#outside-copy-supabase). |
+| `SNAPSHOT_DATABASE_CA_CERT` | unset | PEM certificate of the database provider's own CA. Supabase needs it. |
 | `GUNICORN_THREADS` | `4` | Worker threads. Keep `SSE_MAX_SUBSCRIBERS` below it. |
 | `GUNICORN_GRACEFUL_TIMEOUT` | `25` | Seconds to finish in-flight requests after `SIGTERM`. Keep it below the platform's stop grace (Docker 10 s by default: use `docker stop -t 30`; Render 30 s). Open live-event streams are cut and browsers reconnect. |
 | `TRUSTED_PROXY_COUNT` | `0` | Proxies in front of the app. Render behind Cloudflare: `2`. See [Client IP behind a proxy](#client-ip-behind-a-proxy). |
@@ -61,6 +63,29 @@ The image has a `HEALTHCHECK` that calls `/api/health/ready` every 30 s; `docker
 - **Health check path:** `/api/health/ready`. Render only routes traffic to a new deploy once it answers 200.
 - **To make it production-ready:** move to a paid plan, add a disk mounted at `/app/data`, and remove `PERSISTENT_STORAGE=false`. Then run the restart check under [Verify a deployment](#verify-a-deployment).
 
+## Outside copy (Supabase)
+
+For a host without a persistent disk. AARVI keeps using its local database, and copies every change to an outside PostgreSQL database before it answers. An empty server restores that copy when it starts.
+
+**Set up**
+
+1. Create a free Supabase project. In **Connect**, copy the **Session pooler** address (port 5432) and put your database password in it. The direct address may need IPv6, which Render does not offer.
+2. In **Database settings > SSL configuration**, download the certificate.
+3. In Render, set `SNAPSHOT_DATABASE_URL` to the address and `SNAPSHOT_DATABASE_CA_CERT` to the certificate's full text. Treat the address as a password.
+4. Keep `ENCRYPTION_KEY` unchanged and saved somewhere else. Without it the copy cannot be opened.
+5. Deploy, then follow [Verify a deployment](#verify-a-deployment).
+
+**How it behaves**
+
+- Photos, names, face data and history are encrypted before they leave the server. The provider sees sizes, times and a signed list of random file names. The tables are in the schema `aarvi_private`, which Supabase's public API does not serve.
+- Only new photos are sent. People changes are saved before the page says they are done. History is saved every 10 minutes and at shutdown, so a crash can lose up to 10 minutes of it.
+- If a save fails, the page says the change is not yet backed up, and AARVI retries every minute.
+- If the copy cannot be read at startup, AARVI refuses to start: an empty server would replace the copy. Supabase pauses free projects after about a week without use; resume the project in its dashboard, then restart AARVI.
+- While a new version is being deployed, changes made on the old server are not saved, and the page says so.
+- Use one database per server. A server that already has its own people refuses to take over another server's copy.
+- The register pages and the consent record change to say that a copy is kept. People who agreed to the older text are not copied until they are registered again.
+- Erasing a person removes them from the copy. The provider's own backups, if your plan has them, keep older versions for their retention time.
+
 ## Health endpoints
 
 | Endpoint | Auth | Answers |
@@ -85,7 +110,7 @@ To roll back a failed upgrade: stop the app, deploy the previous image, and repl
 
 1. `curl -s https://<host>/api/health/ready` returns `{"status":"ready"}`.
 2. `curl -s -o /dev/null -w '%{http_code}' https://<host>/api/persons` returns `401`: the API key and admin rules are active.
-3. Sign in as the carer, enrol a test person, restart the service, and check the person is still there and recognised. On the free Render plan this step fails by design: see the warning at the top.
+3. Sign in as the carer, enrol a test person, restart the service, and check the person is still there and recognised. On the free Render plan this needs the [outside copy](#outside-copy-supabase).
 4. `flask --app run keys status` (in a shell on the host) exits 0.
 
 ## Client IP behind a proxy

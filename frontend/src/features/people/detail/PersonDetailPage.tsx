@@ -333,7 +333,7 @@ function Gallery({ person, onReplace }: { person: Person; onReplace: () => void 
       )}
       <p className="mt-3 flex items-center gap-1.5 text-sm text-text-2">
         <LockSimpleIcon aria-hidden="true" className="size-4" />
-        Encrypted on this computer.
+        Stored encrypted.
       </p>
       <ConfirmDialog
         open={pending !== null}
@@ -483,8 +483,8 @@ function DangerZone({ person }: { person: Person }) {
           Remove {person.name}
         </h2>
         <p className="mt-0.5 text-text-2">
-          Deletes their profile, {photos} and face data from this computer. Their past sightings stay in
-          history unless you delete them too.
+          Deletes their profile, {photos} and face data from AARVI. Their past sightings stay in history
+          unless you delete them too.
         </p>
         {error && (
           <p role="alert" className="mt-2 text-danger">

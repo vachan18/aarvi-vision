@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { findPage, pageByPath, SECTION_PAGES, type TabId } from '@/app/router/navigation';
 import { RouteAnnouncer } from '@/components/layout/RouteAnnouncer';
 import { SearchDialog } from '@/components/layout/SearchDialog';
@@ -46,6 +47,7 @@ const skipLink =
  * Who's here (/live) gets its own minimal screen: the page draws its own bar.
  */
 export function AppShell() {
+  const offsite = useAuth().status?.offsite_copy;
   const location = useLocation();
   const page = findPage(location.pathname);
   const pageTitle = page?.title ?? 'Page not found';
@@ -88,7 +90,12 @@ export function AppShell() {
         <Outlet />
       </main>
       <footer className="mx-auto hidden max-w-[90rem] px-7 pb-8 text-sm text-text-3 md:block">
-        AARVI · Faces are processed by AARVI itself and never sent to another company.
+        AARVI · Faces are processed by AARVI itself
+        {offsite === false
+          ? ' and never sent to another company.'
+          : offsite
+            ? '. An encrypted copy is kept with a storage provider, which cannot read it.'
+            : '.'}
       </footer>
       <BottomTabs current={page?.tab ?? null} />
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />

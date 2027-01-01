@@ -43,6 +43,7 @@ from app.auth import (
 )
 from app.services.benchmark_service import BenchmarkService
 from app.services.consent_service import ConsentService
+from app.services.offsite_snapshot_service import copies_offsite
 from app.services.event_bus import SubscriberLimitReached, get_event_bus
 from app.services.frame_queue import FrameQueueFullError, get_frame_queue
 from app.services.image_encryption_service import ImageEncryptionService
@@ -226,6 +227,7 @@ def list_persons():
 @api_bp.post("/persons")
 @admin_required
 @rate_limit(window_seconds=60.0)
+@copies_offsite
 def create_person():
     """Register a new person with name, biometric consent, and 1 to 5 facial images ([C2] Issue #27, [E4] Issue #56, [E5] Issue #57)."""
     is_guest = False
@@ -354,6 +356,7 @@ def get_person(person_id: int):
 
 @api_bp.put("/persons/<int:person_id>")
 @admin_required
+@copies_offsite
 def update_person(person_id: int):
     """Update a person's name."""
     if request.is_json:
@@ -377,6 +380,7 @@ def update_person(person_id: int):
 
 @api_bp.post("/persons/<int:person_id>/image")
 @admin_required
+@copies_offsite
 def replace_person_image(person_id: int):
     """Replace one of a person's facial images and regenerate its embedding.
 
@@ -430,6 +434,7 @@ def replace_person_image(person_id: int):
 
 @api_bp.delete("/persons/<int:person_id>")
 @admin_required
+@copies_offsite
 def delete_person(person_id: int):
     """Delete a person, associated facial images, and feature embeddings."""
     deleted = PersonService.delete_person(person_id)
@@ -442,6 +447,7 @@ def delete_person(person_id: int):
 
 @api_bp.post("/persons/<int:person_id>/consent/withdraw")
 @admin_required
+@copies_offsite
 def withdraw_person_consent(person_id: int):
     """Record a withdrawal of biometric consent and erase the person completely ([H15] #207).
 
@@ -497,6 +503,7 @@ def list_person_images(person_id: int):
 
 @api_bp.post("/persons/<int:person_id>/images")
 @admin_required
+@copies_offsite
 def add_person_image(person_id: int):
     """Add an additional facial photo and embedding to an existing person ([C2] Issue #27)."""
     existing = PersonService.get_person(person_id)
@@ -569,6 +576,7 @@ def get_specific_person_image(person_id: int, image_id: int):
 
 @api_bp.delete("/persons/<int:person_id>/images/<int:image_id>")
 @admin_required
+@copies_offsite
 def delete_specific_person_image(person_id: int, image_id: int):
     """Delete an individual facial image and its associated embedding ([C2] Issue #27)."""
     try:
@@ -882,6 +890,7 @@ def get_history_thumbnail(log_id: int):
 
 @api_bp.delete("/history/<int:log_id>")
 @admin_required
+@copies_offsite
 def delete_history_item(log_id: int):
     """Delete a specific recognition log entry."""
     deleted = RecognitionLogService.delete_log(log_id)
@@ -892,6 +901,7 @@ def delete_history_item(log_id: int):
 
 @api_bp.delete("/history")
 @admin_required
+@copies_offsite
 def clear_history():
     """Delete all recognition history records."""
     count = RecognitionLogService.clear_logs()
@@ -929,6 +939,7 @@ def export_database():
 @api_bp.post("/database/import")
 @admin_required
 @rate_limit(limit=5, window_seconds=60.0)
+@copies_offsite
 def import_database():
     """Safely restore or merge profiles from an uploaded backup ZIP archive."""
     # Backups may be larger than the app-wide 10 MB request limit ([I6] #211).
@@ -984,6 +995,7 @@ def get_diagnostics():
 
 @api_bp.post("/diagnostics/recompute")
 @admin_required
+@copies_offsite
 def recompute_embeddings():
     """Recompute all face embeddings across the database."""
     try:
@@ -1012,6 +1024,7 @@ def clear_diagnostics_cache():
 @api_bp.post("/people/batch")
 @api_bp.post("/persons/batch")
 @admin_required
+@copies_offsite
 def batch_register_people():
     """Process a ZIP archive containing face images organized by person for batch enrollment."""
     # Batch archives may be larger than the app-wide 10 MB request limit ([I6] #211).
@@ -1078,6 +1091,7 @@ def get_unknown_suggestions():
 
 @api_bp.post("/suggestions/unknown/<cluster_id>/enroll")
 @admin_required
+@copies_offsite
 def enroll_unknown_suggestion(cluster_id: str):
     """Enroll a recurring unknown face cluster with a name and the person's consent.
 
@@ -1214,6 +1228,7 @@ def list_migrations():
 
 @api_bp.post("/diagnostics/reindex-embeddings")
 @admin_required
+@copies_offsite
 def reindex_embeddings():
     """Re-index all legacy facial embeddings with active model signature ([D6] Issue #47)."""
     try:
@@ -1251,6 +1266,7 @@ def run_performance_benchmark():
 
 @api_bp.post("/retention/purge")
 @admin_required
+@copies_offsite
 def purge_retention():
     """Trigger data retention policy check and purge expired profiles ([E3] Issue #55)."""
     dry_run = request.args.get("dry_run", "false").lower() in ("true", "1", "yes")
@@ -1409,6 +1425,8 @@ def admin_status():
             "is_admin": is_admin_authenticated(),
             "api_key_required": api_key_required,
             "api_authenticated": (not api_key_required) or has_api_session(),
+            # An encrypted copy is kept with an outside provider: privacy text must say so.
+            "offsite_copy": bool(current_app.config.get("SNAPSHOT_DATABASE_URL")),
         }
     ), 200
 

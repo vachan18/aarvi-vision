@@ -4,7 +4,7 @@
 {% block crumb %}Recognition history{% endblock %}
 
 {% block content %}
-{% call page_header('Activity', 'Recognition history', 'Every sighting AARVI has recorded, with the match score, estimated expression and a small face thumbnail. Stored locally.', 'history') %}
+{% call page_header('Activity', 'Recognition history', 'Every sighting AARVI has recorded, with the match score, estimated expression and a small face thumbnail. ' ~ ('An encrypted copy is kept with a storage provider, which cannot read it.' if config.SNAPSHOT_DATABASE_URL else 'Stored locally.'), 'history') %}
   <a href="{{ url_for('api.export_history_csv') }}" id="export-csv-btn" class="btn btn--secondary" download>{{ icon('download') }}<span id="export-btn-label">Export CSV</span></a>
   <button type="button" id="clear-logs-btn" class="btn btn--danger">{{ icon('trash') }}Clear history</button>
 {% endcall %}

@@ -32,7 +32,7 @@
   <div class="metric">
     <span class="metric__label">{{ icon('lock') }}Photo protection</span>
     <span class="metric__value metric__value--text">Encrypted</span>
-    <span class="metric__meta">AES-256-GCM at rest, never sent to a third party</span>
+    <span class="metric__meta">AES-256-GCM at rest, {% if config.SNAPSHOT_DATABASE_URL %}with a copy its storage provider cannot read{% else %}never sent to a third party{% endif %}</span>
   </div>
 </section>
 
@@ -221,7 +221,7 @@
         <label class="checkbox" for="batch-consent-checkbox">
           <input type="checkbox" id="batch-consent-checkbox" name="consent" value="true" class="checkbox-input" required aria-describedby="batch-consent-hint" />
           <span>
-            <strong>Everyone in this archive has consented.</strong> Each person gave explicit permission to store and process their facial image on this device. <span class="field__required" aria-hidden="true">*</span>
+            <strong>Everyone in this archive has consented.</strong> Each person gave explicit permission to store and process their facial image{% if config.SNAPSHOT_DATABASE_URL %}, and to keep an encrypted copy of their name, photos, face data and history with a storage provider that cannot read it.{% else %} on this device.{% endif %} <span class="field__required" aria-hidden="true">*</span>
             <span id="batch-consent-hint" class="field__hint">Required before registering biometric reference data.</span>
           </span>
         </label>

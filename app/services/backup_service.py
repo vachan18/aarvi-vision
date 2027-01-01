@@ -33,6 +33,7 @@ import sqlite3
 import threading
 import uuid
 import zipfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -179,7 +180,7 @@ def _read_erasure_ledger(db_path: str) -> List[LedgerEntry]:
         conn.close()
 
 
-def _count_persons(db_path: str) -> int:
+def count_persons(db_path: str) -> int:
     if not os.path.exists(db_path):
         return 0
     conn = connect(db_path)
@@ -276,6 +277,16 @@ def _remove_private_dir(path: str) -> None:
         for name in files:
             secure_remove(os.path.join(root, name))
     shutil.rmtree(path, ignore_errors=True)
+
+
+@contextmanager
+def private_stage():
+    """A private directory under DATA_DIR, overwritten and removed afterwards."""
+    stage = _private_dir(_data_dir())
+    try:
+        yield stage
+    finally:
+        _remove_private_dir(stage)
 
 
 # ---- Erasure ledger export ([I6] #211) ------------------------------------------
@@ -488,6 +499,12 @@ class BackupService:
         finally:
             _RESTORE_LOCK.release()
 
+    @classmethod
+    def restore_verified(cls, archive_path: str, manifest: Dict[str, Any]) -> Dict[str, Any]:
+        """Restore an archive of ``people.db`` and ``faces/`` whose manifest signature was verified."""
+        with _RESTORE_LOCK, zipfile.ZipFile(archive_path) as zf:
+            return cls._restore(zf, manifest, True, [])
+
     @staticmethod
     def _verify_members(zf: zipfile.ZipFile, manifest_data: Dict[str, Any], signed: bool) -> bytes:
         """Check the database and every photo against the manifest; return the database bytes."""
@@ -593,7 +610,7 @@ class BackupService:
             # Erased people stay erased ([H15] #207), including erasures recorded in a
             # ledger export from the instance the backup came from ([I6] #211).
             live_ledger = _read_erasure_ledger(live_db_path)
-            fresh_instance = not live_ledger and _count_persons(live_db_path) == 0
+            fresh_instance = not live_ledger and count_persons(live_db_path) == 0
 
             # A backup from an older version may lack newer columns or still hold
             # plaintext history thumbnails, embeddings or photos: upgrade and encrypt

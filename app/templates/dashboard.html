@@ -124,11 +124,11 @@
         <h2 id="privacy-title" class="panel__title">Local processing</h2>
         <p class="panel__subtitle">How AARVI handles faces</p>
       </div>
-      <span class="badge badge--success">On-device</span>
+      <span class="badge badge--success">{% if config.SNAPSHOT_DATABASE_URL %}Encrypted{% else %}On-device{% endif %}</span>
     </div>
     <ul class="privacy-list">
-      <li>{{ icon('shield-check') }}<div><strong>Faces never leave AARVI.</strong><span>Camera frames are analysed by AARVI on the computer or server where it runs, never by a third-party service.</span></div></li>
-      <li>{{ icon('lock') }}<div><strong>Photos are encrypted at rest.</strong><span>Reference photos are stored encrypted in the local database.</span></div></li>
+      <li>{{ icon('shield-check') }}<div><strong>{% if config.SNAPSHOT_DATABASE_URL %}Recognition happens inside AARVI.{% else %}Faces never leave AARVI.{% endif %}</strong><span>Camera frames are analysed by AARVI on the computer or server where it runs, never by a third-party service.</span></div></li>
+      <li>{{ icon('lock') }}<div><strong>Photos are encrypted at rest.</strong><span>Reference photos are stored encrypted{% if config.SNAPSHOT_DATABASE_URL %}. An encrypted copy is kept with a storage provider, which cannot read it.{% else %} in the local database.{% endif %}</span></div></li>
       <li>{{ icon('user-check') }}<div><strong>Consent before enrolment.</strong><span>People are registered only with their consent, and guest profiles can expire automatically.</span></div></li>
     </ul>
   </section>

@@ -108,7 +108,7 @@
       <div class="unknown-suggestion__consent">
         <label class="checkbox" for="unknown-quick-consent">
           <input type="checkbox" id="unknown-quick-consent" aria-describedby="unknown-quick-consent-error" />
-          <span><strong>I have this person’s consent.</strong> They agreed to have their face stored and recognised on this device.</span>
+          <span><strong>I have this person’s consent.</strong> {% if config.SNAPSHOT_DATABASE_URL %}They agreed to have their face stored and recognised, and to an encrypted copy of their name, photos, face data and history being kept with a storage provider that cannot read it.{% else %}They agreed to have their face stored and recognised on this device.{% endif %}</span>
         </label>
         <p id="unknown-quick-consent-error" class="field__error" hidden>Confirm that this person has agreed to be registered.</p>
       </div>

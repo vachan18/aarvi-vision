@@ -8,3 +8,5 @@ gunicorn>=27.0.1
 cryptography>=51.0.1
 flask-cors>=6.0.5
 websockets>=17.4
+# Pure-Python PostgreSQL driver for the optional outside copy (SNAPSHOT_DATABASE_URL)
+pg8000>=1.31.8

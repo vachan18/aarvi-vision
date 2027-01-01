@@ -13,13 +13,25 @@ import {
 } from 'react';
 
 import { activityKeys } from '@/services/api/activity';
-import { ApiError, setAdminPrompt, type SignInKind } from '@/services/api/client';
+import {
+  ApiError,
+  setAdminPrompt,
+  setBackupWarning,
+  type BackupWarning,
+  type SignInKind,
+} from '@/services/api/client';
 import { api, queryKeys } from '@/services/api/endpoints';
 import { peopleKeys } from '@/services/api/people';
 import type { AuthStatus } from '@/services/api/schemas';
 import type { PasscodeDialogKind } from '@/components/auth/PasscodeDialog';
 
 import { useToast } from './ToastProvider';
+
+const BACKUP_WARNINGS: Record<BackupWarning, string> = {
+  pending: 'This change is not yet backed up. It could be undone if the server restarts.',
+  partial:
+    'Some people agreed to the older consent text, so they are not backed up. Register them again with their consent.',
+};
 
 /** Cached data only an admin may read: names, photos, history, presence, suggestions ([I6] #211). */
 const ADMIN_DATA_KEYS: readonly (readonly unknown[])[] = [
@@ -113,6 +125,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         kind === 'key' && keyDismissed.current ? Promise.resolve(false) : requestSignIn(kind),
       ),
     [requestSignIn],
+  );
+
+  useEffect(
+    () =>
+      setBackupWarning((warning) => {
+        notify(BACKUP_WARNINGS[warning], 'error');
+      }),
+    [notify],
   );
 
   // Ask for the API key once per page load when the server needs it and this
