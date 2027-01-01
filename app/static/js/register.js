@@ -314,7 +314,27 @@
     });
   }
 
+  // Several phone photos together pass the server's 10 MB request limit, so large ones are
+  // shrunk first. Same numbers as frontend/src/features/people/shared/preparePhoto.ts.
+  async function preparePhoto(file) {
+    if (file.size <= 1024 * 1024) return file;
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    try {
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.9); });
+      if (!blob) throw new Error('The photo could not be read.');
+      return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+    } finally {
+      bitmap.close();
+    }
+  }
+
   function clearSlot(slot) {
+    slot.pending = null;
     slot.file = null;
     slot.dataUrl = null;
     slot.previewUrl = null;
@@ -341,9 +361,9 @@
       return;
     }
 
-    const maxBytes = 5 * 1024 * 1024;
+    const maxBytes = 25 * 1024 * 1024;
     if (file.size > maxBytes) {
-      showError('"' + file.name + '" exceeds the maximum allowed size of 5 MB.');
+      showError('"' + file.name + '" exceeds the maximum allowed size of 25 MB.');
       clearSlot(slot);
       return;
     }
@@ -354,23 +374,30 @@
       return;
     }
 
-    slot.file = file;
+    slot.file = null;
     slot.dataUrl = null;
     slot.previewUrl = null;
+    slot.pending = file;
     updateSlotUI(slot);
 
-    readFileAsDataUrl(file).then(function (dataUrl) {
+    preparePhoto(file).then(async function (photo) {
+      const dataUrl = await readFileAsDataUrl(photo);
       // Ignore a stale read: the slot was cleared or given another photo meanwhile.
-      if (slot.file !== file) return;
+      if (slot.pending !== file) return;
+      slot.pending = null;
+      slot.file = photo;
       slot.previewUrl = dataUrl;
       updateSlotUI(slot);
     }).catch(function () {
-      // The photo can still be submitted; only the preview is unavailable.
+      if (slot.pending !== file) return;
+      clearSlot(slot);
+      showError('"' + file.name + '" could not be read. Try another photo.');
     });
   }
 
   function setSlotDataUrl(slot, dataUrl) {
     clearFeedback();
+    slot.pending = null;
     slot.file = null;
     slot.dataUrl = dataUrl;
     slot.previewUrl = dataUrl;

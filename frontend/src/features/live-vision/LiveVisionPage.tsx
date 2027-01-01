@@ -34,6 +34,7 @@ import { getVoiceService } from '@/services/voice/voiceService';
 
 import { decideAnnouncement, INITIAL_ANNOUNCEMENT_STATE } from './announcement';
 import { AnswerCard } from './components/AnswerCard';
+import { BlinkPanel } from './components/BlinkPanel';
 import { ResultsPanel } from './components/ResultsPanel';
 import { UnknownVisitorBanner } from './components/UnknownVisitorBanner';
 import { VoicePanel } from './components/VoicePanel';
@@ -601,6 +602,13 @@ export function LiveVisionPage() {
               loop.setLive(e.target.checked);
             }}
           />
+          <BlinkPanel
+            enabled={blinkEnabled}
+            onToggle={setBlinkEnabled}
+            count={blink.count}
+            faces={blink.faces}
+            status={blink.status}
+          />
 
           <div id="live-more" hidden={!moreOpen} className="flex flex-col gap-4">
             <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-card">
@@ -647,18 +655,7 @@ export function LiveVisionPage() {
                 <span className="hidden sm:inline">Shortcuts: Space checks, C camera, M mute, R repeat.</span>
               </p>
             </div>
-            <ResultsPanel
-              result={result}
-              cameraOn={cameraOn}
-              scanning={loop.scanState === 'scanning'}
-              blink={{
-                enabled: blinkEnabled,
-                onToggle: setBlinkEnabled,
-                count: blink.count,
-                faces: blink.faces,
-                status: blink.status,
-              }}
-            />
+            <ResultsPanel result={result} cameraOn={cameraOn} scanning={loop.scanState === 'scanning'} />
             <VoicePanel quickControls={false} />
           </div>
         </div>

@@ -7,8 +7,8 @@ export const personNameSchema = z
   .min(1, 'Enter the person’s name to continue.')
   .max(100, 'Use 100 characters or fewer for the name.');
 
-/** The server limit (MAX_IMAGE_SIZE_BYTES default) and ALLOWED_IMAGE_EXTENSIONS. */
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+/** Limit for the chosen file: preparePhoto shrinks it before upload. Types: ALLOWED_IMAGE_EXTENSIONS. */
+export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_EXTENSION = /\.(jpe?g|png|webp)$/i;
 
@@ -18,7 +18,7 @@ export function photoProblem(file: File): string | null {
     return `“${file.name}” is not a supported format. Use a JPEG, PNG or WEBP photo.`;
   }
   if (file.size === 0) return `“${file.name}” is empty.`;
-  if (file.size > MAX_PHOTO_BYTES) return `“${file.name}” is larger than 5 MB. Choose a smaller photo.`;
+  if (file.size > MAX_PHOTO_BYTES) return `“${file.name}” is larger than 25 MB. Choose a smaller photo.`;
   return null;
 }
 

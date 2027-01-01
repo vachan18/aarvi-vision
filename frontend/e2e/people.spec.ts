@@ -182,6 +182,36 @@ test('form errors are announced, summarised and linked to their fields', async (
   await expect(page.getByRole('alert').filter({ hasText: 'Add at least one photo' })).toBeFocused();
 });
 
+/** A phone-sized file: a real photo followed by padding that picture decoders ignore. */
+const phonePhoto = (name: string) => ({
+  name,
+  mimeType: 'image/jpeg',
+  buffer: Buffer.concat([FACE, Buffer.alloc(3 * 1024 * 1024)]),
+});
+
+adminTest('four large phone photos register on both pages', async ({ page }) => {
+  await page.goto('/app/register');
+  await page.getByLabel(/Full name/).fill(uniqueName('Large Photos'));
+  await page.getByLabel(/I have this person’s consent/).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  for (let i = 0; i < 4; i++) await page.locator(`#photo-slot-${i}`).setInputFiles(phonePhoto(`p${i}.jpg`));
+  await expect(page.getByText('4 of 4 poses')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /^Register 4 photos/ }).click();
+  await expect(page.getByText(/Saved with 4 photos/)).toBeVisible({ timeout: 20_000 });
+
+  await page.goto('/register');
+  await page.locator('#person-name').fill(uniqueName('Large Classic'));
+  await page.locator('#consent-checkbox').check();
+  await page.getByRole('button', { name: 'Continue to photos' }).click();
+  const inputs = ['#person-image', '#person-image-left', '#person-image-right', '#person-image-smile'];
+  for (const input of inputs) await page.locator(input).setInputFiles(phonePhoto('p.jpg'));
+  await expect(page.locator('#coverage-badge')).toHaveText('4 of 4 poses');
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.locator('#submit-btn').click();
+  await expect(page.locator('#feedback-success-text')).toContainText('4 photos', { timeout: 20_000 });
+});
+
 test('the camera studio captures poses from the camera', async ({ page }) => {
   await page.goto('/app/register');
   await page.getByLabel(/Full name/).fill(uniqueName('Camera'));

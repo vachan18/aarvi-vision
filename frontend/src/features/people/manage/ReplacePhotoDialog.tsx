@@ -7,6 +7,7 @@ import { TextField } from '@/components/ui/form-field';
 import { ApiError } from '@/services/api/client';
 
 import { readAsDataUrl } from '../shared/dataUrl';
+import { preparePhoto } from '../shared/preparePhoto';
 import { usePersonMutations } from '../shared/usePersonMutations';
 import { photoProblem } from '../shared/validation';
 
@@ -29,9 +30,14 @@ export function ReplacePhotoDialog({ person, onClose }: ReplacePhotoDialogProps)
     setError(problem ?? undefined);
     setChoice(null);
     if (!chosen || problem) return;
-    readAsDataUrl(chosen).then(
-      (preview) => {
-        if (latestPick.current === chosen) setChoice({ file: chosen, preview });
+    const load = async () => {
+      const photo = await preparePhoto(chosen, chosen.name);
+      const file = new File([photo.blob], photo.filename, { type: photo.blob.type });
+      return { file, preview: await readAsDataUrl(file) };
+    };
+    load().then(
+      (loaded) => {
+        if (latestPick.current === chosen) setChoice(loaded);
       },
       () => {
         setError(`“${chosen.name}” could not be read. Try another photo.`);
@@ -87,7 +93,7 @@ export function ReplacePhotoDialog({ person, onClose }: ReplacePhotoDialogProps)
               label="New photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              hint="JPEG, PNG or WEBP, up to 5 MB, exactly one face."
+              hint="JPEG, PNG or WEBP, up to 25 MB, exactly one face."
               error={error}
               onChange={(event) => {
                 pick(event.target.files?.[0] ?? null);

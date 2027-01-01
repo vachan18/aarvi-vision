@@ -78,7 +78,7 @@ Trust boundaries:
 | Face embeddings (SFace, 128 floats) | `face_embeddings` table | AES-256-GCM, bound to their row; plaintext rows from older versions encrypted and the file compacted on start (#145); tagged with the model version | Biometric template |
 | History thumbnails | `recognition_logs.thumbnail_enc` | AES-256-GCM (#81); `HISTORY_THUMBNAILS=known_only` keeps none for unknown people | Biometric |
 | Unknown-face crops | Process memory, 15 minutes | Never written to disk; admin-only API (#116) | Biometric of people who never consented |
-| Liveness challenge state | Process memory, max 512 streams; challenge expires in 20 s, proof in 8 s unless a passing frame renews it (at most 60 s) | One-use challenge, client/stream binding; stores only transient face embeddings and proof metadata | Biometric template, short-lived |
+| Liveness challenge state | Process memory, max 512 streams; challenge expires in 40 s, to leave time for a slow upload, proof in 8 s unless a passing frame renews it (at most 60 s) | One-use challenge, bound to a 128-bit random stream id (a shorter id is also bound to the client address); stores only transient face embeddings and proof metadata | Biometric template, short-lived |
 | Liveness challenge frames | Request memory / bounded frame queue | Not persisted or logged; size, dimensions, and frame count are bounded | Biometric |
 | Consent records | `persons.consent_*`, `client_ip_hash` | Policy text hash, version, timestamp, keyed IP hash | Legal evidence |
 | Names and recognition history | `persons`, `recognition_logs` | API key (optional) and admin for exports; ids only in events and audit logs | Personal data |

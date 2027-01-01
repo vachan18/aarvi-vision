@@ -236,9 +236,7 @@ test('keyboard: Space starts a live challenge and M mutes when no control has fo
 
 test('on-device blink detection loads its worker under the CSP', async ({ page }) => {
   await startCamera(page);
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByText('Eye blink detection').click();
-  await page.getByRole('switch', { name: 'Detect blinks on this device' }).check();
+  await page.getByRole('switch', { name: 'Count eye blinks' }).check();
   await expect(
     page.getByText(/Blink detection is active|Detecting on this device|No face in view/),
   ).toBeVisible({

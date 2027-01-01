@@ -11,7 +11,7 @@ _MESSAGES = {
     401: "Sign in with the API key to view this page.",
     404: "The page or resource you asked for was not found.",
     405: "That method is not allowed for this address.",
-    413: "The request is too large.",
+    413: "This upload is too large. Use fewer or smaller files.",
     500: "Something went wrong on the server. Please try again.",
 }
 

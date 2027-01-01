@@ -121,7 +121,7 @@ Stage-by-stage flow, measured costs and ranked bottlenecks: [recognition-pipelin
   - Handles uncertainty (flags `uncertain` if top probability $< 0.45$) and degraded images (< 24px flags `unusable`).
   - Operates completely independently from identity recognition.
 - **Liveness verifier (`app/services/liveness_service.py`):**
-  - Issues a cryptographically random, one-use action challenge bound to a client and stream. Challenges expire after 20 seconds, measured when the frames have arrived. Proofs expire after 8 seconds; each passing identity frame renews them, for at most 60 seconds after the challenge.
+  - Issues a cryptographically random, one-use action challenge bound to one camera stream. Challenges expire after 40 seconds, measured when the frames have arrived. Proofs expire after 8 seconds; each passing identity frame renews them, for at most 60 seconds after the challenge.
   - Checks 8–24 bounded frames with YuNet, MiniFASNet PAD logits, SFace face continuity, and a server-selected head-turn or smile action. The verified face is bound to the short-lived proof; every identity frame is rechecked with PAD and SFace continuity.
   - Challenge frames are not retained or logged. A proof keeps only one transient face embedding in process memory; still uploads, legacy WebSocket recognition calls without proof, and failed challenges return no identity.
   - Client-side blink counting remains optional and is not trusted as server liveness evidence.
