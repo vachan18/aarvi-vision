@@ -76,6 +76,17 @@
       </div>
     </div>
 
+    <!-- Optional on-device counter; it never decides who is live -->
+    <div class="panel__body stack stack--sm">
+      <label class="switch" for="eye-blink-toggle">
+        <input type="checkbox" id="eye-blink-toggle" class="toggle-checkbox" role="switch" />
+        <span>Count eye blinks</span>
+      </label>
+      <p class="text-sm"><strong id="eye-blink-count" class="num">0</strong> blinks this camera session</p>
+      <p id="eye-blink-status" class="muted text-sm" role="status" aria-live="polite">Off. Switch on to count blinks on this device.</p>
+      <p class="muted text-sm">Optional. Blink counts stay in memory and are not saved.</p>
+    </div>
+
     <p class="alert alert--danger camera-error" id="camera-error" role="alert" hidden></p>
 
     <!-- Unknown face grouping & enrolment suggestion ([C14] Issue #39) -->
@@ -180,19 +191,6 @@
             <div><dt>Inference latency</dt><dd id="result-latency" class="mono">—</dd></div>
           </dl>
           <p class="muted text-sm">SFace cosine threshold ≥ {{ config.RECOGNITION_COSINE_THRESHOLD }} for an identity match. In continuous mode a name is shown only after several frames agree. Expressions are probabilistic visual cues, not proof of how someone feels.</p>
-        </details>
-
-        <details class="disclosure">
-          <summary>{{ icon('eye', 'icon--sm') }}Eye blink detection</summary>
-          <div class="stack stack--sm">
-            <label class="switch" for="eye-blink-toggle">
-              <input type="checkbox" id="eye-blink-toggle" class="toggle-checkbox" role="switch" />
-              <span>Detect blinks on this device</span>
-            </label>
-            <p class="text-sm"><strong id="eye-blink-count" class="num">0</strong> blinks this camera session</p>
-            <p id="eye-blink-status" class="muted text-sm" role="status" aria-live="polite">Off. Enable blink detection to analyze the live camera locally.</p>
-            <p class="muted text-sm">Optional. Blink counts stay in memory and are not saved.</p>
-          </div>
         </details>
       </div>
     </section>

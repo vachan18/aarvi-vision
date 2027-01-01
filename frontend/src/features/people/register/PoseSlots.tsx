@@ -103,7 +103,7 @@ export function PoseSlots({
         <div>
           <p className="font-medium text-text">Drop up to 4 photos to fill the poses automatically</p>
           <p id="photo-requirements" className="mt-1 text-sm text-text-2">
-            JPEG, PNG or WEBP, up to 5 MB each, exactly one face per photo.
+            JPEG, PNG or WEBP, up to 25 MB each, exactly one face per photo.
           </p>
         </div>
         <label

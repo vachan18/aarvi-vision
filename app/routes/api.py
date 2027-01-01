@@ -72,6 +72,22 @@ _MULTIPART_OVERHEAD = 1024 * 1024
 # A live camera session's id, chosen by the client (#92).
 _STREAM_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 _CHALLENGE_ID_RE = re.compile(r"[A-Za-z0-9_-]{24,64}")
+# Both live pages send 128 random bits as 32 hex characters.
+_UNGUESSABLE_STREAM_ID_LENGTH = 32
+
+
+def _live_stream_key(stream_id: str) -> tuple:
+    """The key of one camera stream's live check, proof and name tracks.
+
+    A long random id is its own secret, so it works alone: a phone that changes network
+    (or a proxy that reports another address) keeps its live check. A shorter id could be
+    guessed, so it stays bound to the client address.
+    """
+    if len(stream_id) >= _UNGUESSABLE_STREAM_ID_LENGTH:
+        return ("", stream_id)
+    return (get_client_identifier(), stream_id)
+
+
 _MAX_LIVENESS_FRAME_PIXELS = 2_000_000
 _MAX_LIVENESS_FRAME_SIDE = 640
 
@@ -588,7 +604,7 @@ def liveness_challenge():
         return _error_response("stream_id must be 8-64 letters, digits, '-' or '_'.", 400)
 
     try:
-        challenge = get_liveness_service().issue_challenge((get_client_identifier(), stream_id))
+        challenge = get_liveness_service().issue_challenge(_live_stream_key(stream_id))
         return jsonify(challenge), 200
     except LivenessModelNotLoadedError:
         current_app.logger.exception("Liveness model is unavailable.")
@@ -620,7 +636,7 @@ def liveness_verify():
         return _error_response(str(exc), 400)
 
     client_id = get_client_identifier()
-    stream_key = (client_id, stream_id)
+    stream_key = _live_stream_key(stream_id)
     app_obj = current_app._get_current_object()
     try:
         def _do_verification():
@@ -706,9 +722,8 @@ def recognize():
     try:
         client_id = get_client_identifier()
         app_obj = current_app._get_current_object()
-        # The client address is part of the key, so nobody can feed frames into
-        # another client's tracks by guessing its stream id.
-        stream_key = (client_id, stream_id) if stream_id else None
+        # Nobody can feed frames into another client's tracks by guessing its stream id.
+        stream_key = _live_stream_key(stream_id) if stream_id else None
 
         def _do_recognition():
             with app_obj.app_context():

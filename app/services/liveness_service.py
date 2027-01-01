@@ -24,7 +24,8 @@ MIN_CHALLENGE_FRAMES = 8
 MAX_CHALLENGE_FRAMES = 24
 # Share of frames without exactly one usable face (blur, a passer-by) that is ignored.
 MAX_SKIPPED_FRAME_SHARE = 0.2
-CHALLENGE_TTL_SECONDS = 20.0
+# About 7 s go to the action itself; the rest is for a slow phone connection to upload it.
+CHALLENGE_TTL_SECONDS = 40.0
 # How long a verification may run once its frames arrived: gunicorn's request timeout.
 VERIFICATION_TIMEOUT_SECONDS = 120.0
 PROOF_TTL_SECONDS = 8.0
@@ -41,6 +42,7 @@ CHALLENGE_PROMPTS = {
 # Why a check failed, as the client shows and speaks it.
 FAILURE_MESSAGES = {
     "expired": "The live check ran out of time. Please try again.",
+    "interrupted": "The live check was interrupted. Please try again.",
     "no_face": "I could not see a face clearly. Face the camera in good light and try again.",
     "multiple_faces": "I can see more than one person. Please try with one person in view.",
     "too_far": "Please move closer to the camera and try again.",
@@ -152,6 +154,7 @@ class FrameLivenessResult:
 class _Challenge:
     challenge_id: str
     action: str
+    issued_at: float
     expires_at: float
 
 
@@ -195,6 +198,7 @@ class LivenessService:
         challenge = _Challenge(
             challenge_id=secrets.token_urlsafe(24),
             action=action,
+            issued_at=now,
             expires_at=now + self.challenge_ttl_seconds,
         )
         with self._lock:
@@ -202,7 +206,10 @@ class LivenessService:
             self._proofs.pop(stream_key, None)
             self._challenges[stream_key] = challenge
             self._challenges.move_to_end(stream_key)
-            self._challenge_epochs[stream_key] = (challenge.challenge_id, challenge.expires_at)
+            self._challenge_epochs[stream_key] = (
+                challenge.challenge_id,
+                challenge.expires_at + VERIFICATION_TIMEOUT_SECONDS,
+            )
             self._challenge_epochs.move_to_end(stream_key)
             self._cap(self._challenges)
             self._cap(self._challenge_epochs)
@@ -229,6 +236,17 @@ class LivenessService:
         now = self._clock()
         if received_at is None:
             received_at = now
+
+        def fail(reason: str) -> Dict[str, Any]:
+            # No stream key or challenge id: both lead back to one person's browser.
+            log.info(
+                "Live check failed: %s; frames arrived %s after the challenge; %d frames.",
+                reason,
+                "at an unknown time" if challenge is None else f"{received_at - challenge.issued_at:.1f}s",
+                len(frames_bgr),
+            )
+            return self._failed_verification(reason)
+
         with self._lock:
             challenge = self._challenges.pop(stream_key, None)
             epoch = self._challenge_epochs.get(stream_key)
@@ -241,10 +259,12 @@ class LivenessService:
             or challenge.challenge_id != challenge_id
             or epoch is None
             or epoch[0] != challenge_id
-            or received_at >= challenge.expires_at
             or not MIN_CHALLENGE_FRAMES <= len(frames_bgr) <= MAX_CHALLENGE_FRAMES
         ):
-            return self._failed_verification("expired")
+            # Replaced, already used, or lost in a server restart: not a timeout.
+            return fail("interrupted")
+        if received_at >= challenge.expires_at:
+            return fail("expired")
 
         try:
             detector = self._detector_getter()
@@ -269,13 +289,13 @@ class LivenessService:
                     or frame.shape[2] != 3
                     or frame.size == 0
                 ):
-                    return self._failed_verification("no_face")
+                    return fail("no_face")
                 faces = detector.detect_faces(frame)
                 problem = self._frame_problem(faces)
                 if problem is not None:
                     skipped[problem] += 1
                     if sum(skipped.values()) > max_skipped:
-                        return self._failed_verification(skipped.most_common(1)[0][0])
+                        return fail(skipped.most_common(1)[0][0])
                     continue
                 face = faces[0]
                 pad_scores.append(self.classifier.score(frame, face["box"]))
@@ -289,13 +309,13 @@ class LivenessService:
 
             real_frames_required = int(np.ceil(len(pad_scores) * 0.8))
             if sum(score >= PAD_LOGIT_THRESHOLD for score in pad_scores) < real_frames_required:
-                return self._failed_verification("not_live")
+                return fail("not_live")
             if not self._same_face(embeddings, recognizer):
-                return self._failed_verification("not_live")
+                return fail("not_live")
             if challenge.action == "turn_head" and not self._turned_head(yaw_values):
-                return self._failed_verification("action_not_seen")
+                return fail("action_not_seen")
             if challenge.action == "smile" and not self._smiled(happy_values):
-                return self._failed_verification("action_not_seen")
+                return fail("action_not_seen")
         except Exception:
             log.exception("Liveness challenge verification failed.")
             raise
@@ -316,7 +336,7 @@ class LivenessService:
                 or current_epoch[0] != challenge_id
                 or stream_key in self._challenges
             ):
-                return self._failed_verification("expired")
+                return fail("interrupted")
             self._proofs[stream_key] = proof
             self._proofs.move_to_end(stream_key)
             self._cap(self._proofs)
@@ -450,7 +470,8 @@ class LivenessService:
 
     def _purge(self, now: float) -> None:
         for key in list(self._challenges):
-            if now >= self._challenges[key].expires_at:
+            # Kept a while past the deadline, so a late answer is told it was late.
+            if now >= self._challenges[key].expires_at + VERIFICATION_TIMEOUT_SECONDS:
                 self._challenges.pop(key, None)
         for key in list(self._proofs):
             if now >= self._proofs[key].expires_at:

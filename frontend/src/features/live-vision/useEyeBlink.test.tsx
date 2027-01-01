@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ResultsPanel } from './components/ResultsPanel';
+import { BlinkPanel } from './components/BlinkPanel';
 import { BlinkDetector, type FaceBlinks } from './useEyeBlink';
 
 class FakeWorker {
@@ -79,23 +79,16 @@ describe('BlinkDetector', () => {
   });
 });
 
-describe('ResultsPanel blink section', () => {
+describe('BlinkPanel', () => {
   const renderPanel = (faces: FaceBlinks[]) =>
-    render(
-      <ResultsPanel
-        result={null}
-        cameraOn
-        scanning={false}
-        blink={{ enabled: true, onToggle: vi.fn(), count: 4, faces, status: 'Detecting.' }}
-      />,
-    );
+    render(<BlinkPanel enabled onToggle={vi.fn()} count={4} faces={faces} status="Detecting." />);
 
   it('lists blinks per face when two or more faces are in view', () => {
     renderPanel([
       { trackId: 2, count: 1 },
       { trackId: 1, count: 3 },
     ]);
-    const items = screen.getAllByRole('listitem', { hidden: true }).map((item) => item.textContent);
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent);
     expect(items).toEqual(['Face 1: 1 blink', 'Face 2: 3 blinks']);
   });
 

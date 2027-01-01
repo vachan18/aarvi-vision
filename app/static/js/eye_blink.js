@@ -208,5 +208,5 @@
   window.addEventListener('pagehide', () => {
     stopDetection('Blink detection stopped.');
   });
-  setStatus('Off. Enable blink detection to analyze the live camera locally.');
+  setStatus('Off. Switch on to count blinks on this device.');
 })();
