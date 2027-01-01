@@ -9,7 +9,8 @@ services:
     dockerfilePath: ./Dockerfile
     # Free plan: no persistent disk, so the filesystem (database, photos, history,
     # erasure ledger) is wiped on every deploy and restart (#185, kept by the owner's
-    # decision in #188). Export a backup and the erasure ledger before redeploying.
+    # decision in #188). SNAPSHOT_DATABASE_URL below keeps an encrypted copy elsewhere;
+    # without it, export a backup and the erasure ledger before redeploying.
     # This is NOT production-ready storage for biometric data: see docs/deployment.md.
     plan: free
     healthCheckPath: /api/health/ready
@@ -31,6 +32,12 @@ services:
       - key: ADMIN_PASSCODE
         sync: false
       - key: API_KEY
+        sync: false
+      # Encrypted copy of everything in an outside Postgres, restored on start. Without
+      # it, people are lost on every restart. Setup: docs/deployment.md, "Outside copy".
+      - key: SNAPSHOT_DATABASE_URL
+        sync: false
+      - key: SNAPSHOT_DATABASE_CA_CERT
         sync: false
       # Proxy hops that append to X-Forwarded-For ([H5] #79). Render requests pass
       # Cloudflare (appends the client IP) then Render's proxy (appends the

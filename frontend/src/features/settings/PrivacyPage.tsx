@@ -44,6 +44,7 @@ function WhatIsKept() {
     queryFn: ({ signal }) => systemApi.diagnostics(signal),
   });
   const db = diagnostics.data?.database;
+  const offsite = useAuth().status?.offsite_copy;
   return (
     <Card title="What AARVI keeps">
       {diagnostics.isError ? (
@@ -53,14 +54,20 @@ function WhatIsKept() {
       ) : (
         <ul className="divide-y divide-border">
           <li className="py-2.5 text-text">
-            {count(db?.persons_count, 'person', 'people')}, {count(db?.images_count, 'photo')}, encrypted on
-            this computer
+            {count(db?.persons_count, 'person', 'people')}, {count(db?.images_count, 'photo')}, stored
+            encrypted
           </li>
           <li className="py-2.5 text-text">
             {count(db?.logs_count, 'sighting')} in history; photos of people you don&apos;t know are not kept
             by default
           </li>
-          <li className="py-2.5 text-text">Nothing is sent to another company</li>
+          {offsite !== undefined && (
+            <li className="py-2.5 text-text">
+              {offsite
+                ? 'An encrypted copy is kept with a storage provider, which cannot read it'
+                : 'Nothing is sent to another company'}
+            </li>
+          )}
         </ul>
       )}
     </Card>
@@ -252,9 +259,17 @@ function Passcode() {
 
 /** Settings › Privacy & data (#194): what is kept, backups, retention and the passcode. */
 export function PrivacyPage() {
+  const offsite = useAuth().status?.offsite_copy;
   return (
     <>
-      <PageHeader title="Privacy & data" lead="Everything AARVI keeps stays on this computer." />
+      <PageHeader
+        title="Privacy & data"
+        lead={
+          offsite === false
+            ? 'Everything AARVI keeps stays on this computer.'
+            : 'What AARVI keeps, where it is kept, and how to remove it.'
+        }
+      />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <WhatIsKept />
         <BackUp />

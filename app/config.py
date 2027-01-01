@@ -102,6 +102,12 @@ class Config:
     DATABASE_PATH = os.environ.get("DATABASE_PATH") or os.path.join(DATA_DIR, "app.db")
     UPLOAD_DIR = os.environ.get("UPLOAD_DIR") or os.path.join(DATA_DIR, "faces")
 
+    # Encrypted copy of everything in an outside Postgres database, for hosts without a
+    # persistent disk (app/services/offsite_snapshot_service.py). Unset: no copy.
+    SNAPSHOT_DATABASE_URL = os.environ.get("SNAPSHOT_DATABASE_URL", "").strip() or None
+    # PEM certificate of the provider's own CA (Supabase signs with one).
+    SNAPSHOT_DATABASE_CA_CERT = os.environ.get("SNAPSHOT_DATABASE_CA_CERT", "").strip()
+
     # Built React app (frontend/, `npm run build`), served at /app/* ([O1] #140).
     FRONTEND_DIST_DIR = os.environ.get("FRONTEND_DIST_DIR") or os.path.join(_BASE_DIR, "frontend", "dist")
 
@@ -265,6 +271,7 @@ class TestingConfig(Config):
     TRUSTED_PROXY_COUNT = 0
     # Keep tests hermetic regardless of the developer's shell environment.
     APP_ENV = "development"
+    SNAPSHOT_DATABASE_URL = None
     ENCRYPTION_KEY = None
     ENCRYPTION_KEY_PREVIOUS = None
     ADMIN_SESSION_TTL_SECONDS = 86400

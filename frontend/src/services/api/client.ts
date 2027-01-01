@@ -70,6 +70,18 @@ export function setAdminPrompt(prompt: AdminPrompt | null): () => void {
   };
 }
 
+/** Why a change is not (fully) in the outside copy: header X-AARVI-Backup. */
+export type BackupWarning = 'pending' | 'partial';
+let onBackupWarning: ((warning: BackupWarning) => void) | null = null;
+
+/** The auth provider shows the warning; returns an unregister function. */
+export function setBackupWarning(handler: (warning: BackupWarning) => void): () => void {
+  onBackupWarning = handler;
+  return () => {
+    if (onBackupWarning === handler) onBackupWarning = null;
+  };
+}
+
 export interface RequestOptions<T> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** JSON body (serialised) or FormData (sent as multipart). */
@@ -151,7 +163,11 @@ async function sendOk(path: string, options: Omit<RequestOptions<unknown>, 'sche
   const asked = new Set<SignInKind>();
   for (;;) {
     const response = await send(path, options);
-    if (response.ok) return response;
+    if (response.ok) {
+      const backup = response.headers.get('X-AARVI-Backup');
+      if (backup === 'pending' || backup === 'partial') onBackupWarning?.(backup);
+      return response;
+    }
 
     const error = await toApiError(response);
     const kind = error.signInKind;

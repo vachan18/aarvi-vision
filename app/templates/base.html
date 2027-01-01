@@ -94,11 +94,11 @@
       </nav>
 
       <div class="sidebar__foot">
-        <div class="privacy-card" title="Faces are processed by AARVI itself and never sent to a third-party service">
+        <div class="privacy-card" title="{% if config.SNAPSHOT_DATABASE_URL %}Faces are processed by AARVI itself. An encrypted copy is kept with a storage provider, which cannot read it{% else %}Faces are processed by AARVI itself and never sent to a third-party service{% endif %}">
           {{ icon('shield-check') }}
           <div class="privacy-card__body">
             <p class="privacy-card__title">Private processing</p>
-            <p class="privacy-card__text">Faces stay on the device or server running AARVI.</p>
+            <p class="privacy-card__text">{% if config.SNAPSHOT_DATABASE_URL %}An encrypted copy is kept with a storage provider, which cannot read it.{% else %}Faces stay on the device or server running AARVI.{% endif %}</p>
           </div>
         </div>
       </div>
@@ -137,7 +137,7 @@
       </main>
 
       <footer class="app-footer site-footer">
-        <p>AARVI · AI-powered assistive vision · Version {{ config.APP_VERSION }}. Faces are processed by AARVI itself and never sent to a third-party service.</p>
+        <p>AARVI · AI-powered assistive vision · Version {{ config.APP_VERSION }}. Faces are processed by AARVI itself{% if config.SNAPSHOT_DATABASE_URL %}. An encrypted copy is kept with a storage provider, which cannot read it.{% else %} and never sent to a third-party service.{% endif %}</p>
         <button type="button" id="replay-intro-btn" class="btn btn--ghost btn--sm" data-aarvi-intro-replay>{{ icon('play', 'icon--sm') }}Replay intro</button>
       </footer>
     </div>
@@ -223,7 +223,7 @@
       <div class="modal-body onboarding-modal-body">
         <div id="onboarding-step-icon" class="onboarding-icon" aria-hidden="true">&#128247;</div>
         <h2 id="onboarding-step-title" class="onboarding-title">Private Recognition</h2>
-        <p id="onboarding-step-desc" class="onboarding-desc">Open Live Vision and select "Start camera" to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.</p>
+        <p id="onboarding-step-desc" class="onboarding-desc">Open Live Vision and select "Start camera" to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. {% if config.SNAPSHOT_DATABASE_URL %}An encrypted copy is kept with a storage provider, which cannot read it.{% else %}Faces are never sent to a third-party service.{% endif %}</p>
         <div class="onboarding-dots-container" role="tablist" aria-label="Tour progress">
           <span class="onboarding-dot onboarding-dot--active" aria-current="step"></span>
           <span class="onboarding-dot"></span>

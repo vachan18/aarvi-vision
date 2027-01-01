@@ -59,6 +59,24 @@ afterEach(() => {
 });
 
 describe('Register page', () => {
+  it.each([
+    ['there is no outside copy', AUTH, /facial image on this device/],
+    [
+      'an outside copy is kept',
+      () => json({ status: 'ok', admin_protection_enabled: false, is_admin: true, offsite_copy: true }),
+      /encrypted copy of their name, photos, face data and history with a storage/,
+    ],
+    [
+      'the server has not said',
+      () => apiError(500, 'Failed.'),
+      /encrypted copy of their name, photos, face data and history with a storage/,
+    ],
+  ])('asks for the right consent when %s', async (_case, authStatus, text) => {
+    mockFetch({ 'GET /api/auth/status': authStatus, 'GET /api/persons': NO_PEOPLE });
+    renderRegister();
+    expect(await screen.findByLabelText(text)).toBeInTheDocument();
+  });
+
   it('shows step 1 with no axe violations', async () => {
     mockFetch({ 'GET /api/auth/status': AUTH, 'GET /api/persons': NO_PEOPLE });
     renderRegister();

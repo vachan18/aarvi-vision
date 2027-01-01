@@ -25,7 +25,8 @@
     {
       badge: 'Step 1 of 3: Camera & Privacy',
       title: 'Private Recognition',
-      desc: 'Open Live Vision and select "Start camera" to turn on your webcam. AARVI processes camera frames itself, on the computer or server where it runs. Faces are never sent to a third-party service.',
+      // From the page: the server knows whether an encrypted copy is kept elsewhere.
+      desc: stepDesc ? stepDesc.textContent : '',
       icon: '&#128247;'
     },
     {

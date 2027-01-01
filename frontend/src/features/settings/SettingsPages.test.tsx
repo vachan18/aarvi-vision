@@ -88,7 +88,8 @@ describe('Privacy & data', () => {
       'GET /api/diagnostics': () => json(DIAGNOSTICS),
     });
     const { container, user } = renderRoute('/privacy');
-    expect(await screen.findByText(/8 people, 29 photos, encrypted on this computer/)).toBeInTheDocument();
+    expect(await screen.findByText(/8 people, 29 photos, stored encrypted/)).toBeInTheDocument();
+    expect(screen.getByText('Nothing is sent to another company')).toBeInTheDocument();
     expect(screen.getByText('90 days')).toBeInTheDocument();
 
     const choose = screen.getByRole('button', { name: 'Choose backup file' });
@@ -97,6 +98,21 @@ describe('Privacy & data', () => {
     expect(choose).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Download backup' })).toBeEnabled();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says so when an encrypted copy is kept with a storage provider', async () => {
+    mockFetch({
+      ...SHELL_ROUTES,
+      'GET /api/auth/status': () =>
+        json({ status: 'ok', admin_protection_enabled: false, is_admin: false, offsite_copy: true }),
+      'GET /api/persons': NO_PEOPLE,
+      'GET /api/diagnostics': () => json(DIAGNOSTICS),
+    });
+    renderRoute('/privacy');
+    expect(
+      await screen.findByText('An encrypted copy is kept with a storage provider, which cannot read it'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is sent to another company|stays on this computer/)).toBeNull();
   });
 });
 

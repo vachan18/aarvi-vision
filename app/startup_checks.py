@@ -157,7 +157,7 @@ def enforce_deployment_checks(app: Flask) -> None:
         raise InsecureConfigError(message)
     for problem in missing:
         app.logger.error("Model unavailable: %s. Recognition will not work until it is restored.", problem)
-    if not config.get("PERSISTENT_STORAGE", True):
+    if not config.get("PERSISTENT_STORAGE", True) and not config.get("SNAPSHOT_DATABASE_URL"):
         app.logger.warning(
             "PERSISTENT_STORAGE is off: the database, encrypted face photos and the erasure "
             "ledger are on storage that is wiped on every deploy or restart. Export a backup "

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -67,6 +68,8 @@ function describeSubmitError(error: unknown): string {
 
 /** Three-step registration (port of register.js and register_wizard.js). */
 export function RegisterPage() {
+  // Until the server has answered, ask for the wider consent: it covers both cases.
+  const offsite = useAuth().status?.offsite_copy ?? true;
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>(1);
   const [detailsAttempted, setDetailsAttempted] = useState(0);
@@ -321,7 +324,10 @@ export function RegisterPage() {
                 label={
                   <>
                     <strong>I have this person’s consent.</strong> They have given explicit permission to
-                    store and process their facial image on this device.
+                    store and process their facial image
+                    {offsite
+                      ? ', and to keep an encrypted copy of their name, photos, face data and history with a storage provider that cannot read it.'
+                      : ' on this device.'}
                   </>
                 }
                 error={errors.consent?.message}
@@ -356,8 +362,11 @@ export function RegisterPage() {
                   <h3 className="font-semibold text-text">Biometric data &amp; privacy</h3>
                   <p className="mt-1 text-sm text-text-2">
                     Facial images are sensitive biometric data. Registered photos are encrypted, stored by
-                    AARVI and used only to recognise this person. They are never sent to a third-party
-                    service. Deleting the person from Manage people removes their photos and face data.
+                    AARVI and used only to recognise this person.{' '}
+                    {offsite
+                      ? 'An encrypted copy is kept with a storage provider, which cannot read it.'
+                      : 'They are never sent to a third-party service.'}{' '}
+                    Deleting the person from Manage people removes their photos and face data.
                   </p>
                 </div>
               </aside>
@@ -510,8 +519,11 @@ export function RegisterPage() {
             Their face, their say
           </h2>
           <p className="mt-2 text-sm text-text-2">
-            Photos are encrypted, stay on this computer and are used only to recognise them. They can ask for
-            everything to be removed at any time.
+            Photos are encrypted and used only to recognise them.{' '}
+            {offsite
+              ? 'An encrypted copy is kept with a storage provider, which cannot read it.'
+              : 'They stay on this computer.'}{' '}
+            They can ask for everything to be removed at any time.
           </p>
         </div>
         <div className="rounded-lg border border-border bg-surface p-5 shadow-card">

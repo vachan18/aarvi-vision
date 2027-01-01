@@ -7,7 +7,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppProviders } from '@/app/providers/AppProviders';
 import { routes } from '@/app/router/router';
-import { setAdminPrompt } from '@/services/api/client';
+import { apiRequest, setAdminPrompt } from '@/services/api/client';
+import { okMessageSchema } from '@/services/api/schemas';
 import { apiError, json, mockFetch } from '@/test/fetchMock';
 
 const HEALTH = {
@@ -189,6 +190,52 @@ describe('AppShell', () => {
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeInTheDocument();
     expect(document.title).toBe('Insights | AARVI');
+  });
+
+  it('warns when a change is saved here but not yet backed up', async () => {
+    mockFetch({
+      'GET /api/auth/status': () => status(false, false),
+      ...HOME_ROUTES,
+      'DELETE /api/history': () =>
+        new Response(JSON.stringify({ status: 'ok', message: 'Cleared.' }), {
+          headers: { 'Content-Type': 'application/json', 'X-AARVI-Backup': 'pending' },
+        }),
+    });
+    renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: /^Home:/ });
+    await apiRequest('/api/history', { method: 'DELETE', schema: okMessageSchema });
+    expect(await screen.findByText(/This change is not yet backed up/)).toBeInTheDocument();
+  });
+
+  it('keeps one copy of a repeated backup warning', async () => {
+    mockFetch({
+      'GET /api/auth/status': () => status(false, false),
+      ...HOME_ROUTES,
+      'DELETE /api/history': () =>
+        new Response(JSON.stringify({ status: 'ok', message: 'Cleared.' }), {
+          headers: { 'Content-Type': 'application/json', 'X-AARVI-Backup': 'partial' },
+        }),
+    });
+    renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: /^Home:/ });
+    for (let i = 0; i < 2; i++)
+      await apiRequest('/api/history', { method: 'DELETE', schema: okMessageSchema });
+    await waitFor(() => {
+      expect(screen.getAllByText(/Some people agreed to the older consent text/)).toHaveLength(1);
+    });
+  });
+
+  it.each([
+    [false, 'AARVI is running on this computer. Faces never leave it.'],
+    [true, /^Recognition runs inside AARVI\. An encrypted copy is kept/],
+  ])('says on Home where the data is kept (outside copy: %s)', async (offsite, text) => {
+    mockFetch({
+      'GET /api/auth/status': () =>
+        json({ status: 'ok', admin_protection_enabled: false, is_admin: false, offsite_copy: offsite }),
+      ...HOME_ROUTES,
+    });
+    renderApp('/');
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
   it('toggles the theme from the carer menu with the shared storage key', async () => {

@@ -30,7 +30,7 @@
 {%- endmacro %}
 
 {% block content %}
-{% call page_header('Enrolment', 'Register a person', 'Three short steps: who they are and their consent, a few reference photos, then a final review. Photos are encrypted and never leave AARVI.', 'user-plus') %}
+{% call page_header('Enrolment', 'Register a person', 'Three short steps: who they are and their consent, a few reference photos, then a final review. ' ~ ('Photos are encrypted.' if config.SNAPSHOT_DATABASE_URL else 'Photos are encrypted and never leave AARVI.'), 'user-plus') %}
   <a href="{{ url_for('pages.manage_people') }}" class="btn btn--ghost">{{ icon('users') }}View people</a>
 {% endcall %}
 
@@ -110,7 +110,7 @@
           <label class="checkbox" for="consent-checkbox">
             <input type="checkbox" id="consent-checkbox" name="consent" class="checkbox-input" required aria-describedby="consent-hint consent-error" />
             <span>
-              <strong>I have this person’s consent.</strong> They have given explicit permission to store and process their facial image on this device. <span class="field__required" aria-hidden="true">*</span>
+              <strong>I have this person’s consent.</strong> They have given explicit permission to {% if config.SNAPSHOT_DATABASE_URL %}store and process their facial image, and to keep an encrypted copy of their name, photos, face data and history with a storage provider that cannot read it.{% else %}store and process their facial image on this device.{% endif %} <span class="field__required" aria-hidden="true">*</span>
               <span id="consent-hint" class="field__hint option-card__hint">Required before registering biometric reference data.</span>
             </span>
           </label>
@@ -135,7 +135,7 @@
           {{ icon('shield-check') }}
           <div>
             <h3 id="privacy-heading" class="notice__title">Biometric data &amp; privacy</h3>
-            <p class="notice__text">Facial images are sensitive biometric data. Registered photos are encrypted, stored by AARVI and used only to recognise this person. They are never sent to a third-party service. Deleting the person from Manage people removes their photos and face data.</p>
+            <p class="notice__text">Facial images are sensitive biometric data. Registered photos are encrypted, stored by AARVI and used only to recognise this person. {% if config.SNAPSHOT_DATABASE_URL %}An encrypted copy is kept with a storage provider, which cannot read it.{% else %}They are never sent to a third-party service.{% endif %} Deleting the person from Manage people removes their photos and face data.</p>
           </div>
         </aside>
       </div>

@@ -95,6 +95,7 @@ function TodayBand({
   sightings: number | null;
   people: readonly PersonSummary[] | null;
 }) {
+  const offsite = useAuth().status?.offsite_copy;
   const now = new Date();
   const came = knownToday === null ? null : knownToday + (newToday ? 1 : 0);
   const headline =
@@ -131,7 +132,12 @@ function TodayBand({
       >
         <span className="sr-only">Home:</span> {headline}
       </h1>
-      <p className="mt-1 text-on-deep-2">AARVI is running on this computer. Faces never leave it.</p>
+      <p className="mt-1 text-on-deep-2">
+        {offsite === false
+          ? 'AARVI is running on this computer. Faces never leave it.'
+          : 'Recognition runs inside AARVI.'}
+        {offsite && ' An encrypted copy is kept with a storage provider, which cannot read it.'}
+      </p>
       <dl className="mt-6 grid grid-cols-2 gap-y-5 border-t border-white/15 pt-5 sm:grid-cols-4">
         {kpis.map((kpi, i) => (
           <div

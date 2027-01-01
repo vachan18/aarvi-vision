@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { useToast } from '@/app/providers/ToastProvider';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -25,6 +26,8 @@ const ACTION_LABEL: Partial<Record<string, string>> = {
 
 /** Register many people from a ZIP with one folder per person (POST /api/people/batch). */
 export function BatchUploadDialog({ open, onClose }: BatchUploadDialogProps) {
+  // Until the server has answered, ask for the wider consent: it covers both cases.
+  const offsite = useAuth().status?.offsite_copy ?? true;
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const [file, setFile] = useState<File | null>(null);
@@ -115,7 +118,11 @@ export function BatchUploadDialog({ open, onClose }: BatchUploadDialogProps) {
               id="batch-consent"
               required
               label="Everyone in this archive has consented"
-              hint="Each person gave explicit permission to store and process their facial image on this device."
+              hint={`Each person gave explicit permission to store and process their facial image${
+                offsite
+                  ? ', and to keep an encrypted copy of their name, photos, face data and history with a storage provider that cannot read it.'
+                  : ' on this device.'
+              }`}
               error={consentError}
               checked={consent}
               onChange={(event) => {

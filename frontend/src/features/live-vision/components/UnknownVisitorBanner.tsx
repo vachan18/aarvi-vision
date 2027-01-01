@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserIcon, XIcon } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 
+import { useAuth } from '@/app/providers/AuthProvider';
 import { useToast } from '@/app/providers/ToastProvider';
 import { Button, IconButton } from '@/components/ui/button';
 import { ApiError } from '@/services/api/client';
@@ -17,6 +18,8 @@ interface Props {
  * Registration needs that person's consent, so the user must confirm it first.
  */
 export function UnknownVisitorBanner({ suggestion, onRegistered }: Props) {
+  // Until the server has answered, ask for the wider consent: it covers both cases.
+  const offsite = useAuth().status?.offsite_copy ?? true;
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const [name, setName] = useState('');
@@ -129,7 +132,10 @@ export function UnknownVisitorBanner({ suggestion, onRegistered }: Props) {
             className="mt-1 size-4 accent-[var(--c-accent)]"
           />
           <label htmlFor={consentId} className="text-sm text-text">
-            This person has agreed to have their face stored and recognised by AARVI.
+            This person has agreed to have their face stored and recognised by AARVI
+            {offsite
+              ? ', and to an encrypted copy of their name, photos, face data and history being kept with a storage provider that cannot read it.'
+              : '.'}
           </label>
         </div>
         {error && (

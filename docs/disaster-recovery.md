@@ -45,12 +45,14 @@ A new instance has an empty erasure ledger, so it cannot know who was erased aft
 
 ## Ephemeral hosts (Render free plan)
 
-The live service has no persistent disk, so every deploy or restart starts empty ([deployment.md](deployment.md)). If its data matters:
+With the [outside copy](deployment.md#outside-copy-supabase) set up, people, photos, history and the erasure ledger come back on their own after a restart. Still export a backup now and then: the copy follows every change, including mistakes.
+
+Without it, every deploy or restart starts empty ([deployment.md](deployment.md)). If the data matters:
 
 1. Before each deploy: export a backup and the erasure ledger.
 2. After the deploy is live: restore the backup with the ledger.
 
-Anything enrolled or erased between the export and the restart is lost or, for erasures, missing from the ledger. That is why this setup does not meet production readiness.
+Anything enrolled or erased between the export and the restart is lost or, for erasures, missing from the ledger. That is why this setup does not meet production readiness without the outside copy.
 
 ## Lost or rotated keys
 
